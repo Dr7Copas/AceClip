@@ -33,6 +33,13 @@
 - Logs passam a usar `AppPaths.logs_dir`; removido o cálculo provisório de `logging_bootstrap.py`.
 - 9 novos testes de caminhos.
 
+### Fase 0 — Etapa 0.5 (inicialização)
+- `core/bootstrap.py`: `bootstrap_runtime` monta pastas, logs e hooks e devolve `AppContext`.
+- `core/application.py`: `run()` separa criação do `QApplication`, configuração e janela; devolve o código de saída. Removido o atributo privado `_aceclip_main_window`.
+- `main.py` usa `run()`; início e encerramento registrados no log.
+- Fixture `isolated_logging` movida para `tests/conftest.py` e passa a remover o handler de mensagens do Qt.
+- 5 novos testes, incluindo o ciclo completo `run()` com ambiente isolado.
+
 ## 0.1.0 — Fundação inicial
 - Identidade AceClip padronizada.
 - Estrutura de camadas e documentação.

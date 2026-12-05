@@ -1,30 +1,51 @@
+"""Ciclo de vida da aplicação Qt do AceClip."""
+
 import logging
+import os
 import sys
+from collections.abc import Mapping, Sequence
 
 from PySide6.QtWidgets import QApplication
 
-from app.core.logging_bootstrap import setup_logging
-from app.infrastructure.filesystem import resolve_app_paths_with_fallback
-from app.infrastructure.logging.qt_messages import install_qt_message_handler
+from app.core.bootstrap import AppContext, bootstrap_runtime
 from app.ui.main_window import MainWindow
+
+APP_NAME = "AceClip"
+QT_STYLE = "Fusion"
 
 _logger = logging.getLogger(__name__)
 
 
-def create_application() -> QApplication:
-    paths, paths_warning = resolve_app_paths_with_fallback()
-    setup_logging(paths.logs_dir)
-    if paths_warning:
-        _logger.warning(paths_warning)
-    _logger.info(
-        "Pastas: config=%s dados=%s cache=%s", paths.config_dir, paths.data_dir, paths.cache_dir
-    )
-    install_qt_message_handler()
-    app = QApplication(sys.argv)
-    app.setApplicationName("AceClip")
-    app.setOrganizationName("AceClip")
-    app.setStyle("Fusion")
-    window = MainWindow()
+def configure_qt_application(qt_app: QApplication) -> None:
+    qt_app.setApplicationName(APP_NAME)
+    qt_app.setApplicationDisplayName(APP_NAME)
+    qt_app.setOrganizationName(APP_NAME)
+    qt_app.setStyle(QT_STYLE)
+
+
+def get_or_create_qt_application(argv: Sequence[str]) -> QApplication:
+    existing = QApplication.instance()
+    if isinstance(existing, QApplication):
+        return existing
+    return QApplication(list(argv))
+
+
+def create_main_window(context: AppContext) -> MainWindow:
+    # O contexto chegará aos widgets via controladores/serviços nas próximas etapas.
+    del context
+    return MainWindow()
+
+
+def run(argv: Sequence[str] | None = None, environ: Mapping[str, str] = os.environ) -> int:
+    """Executa o AceClip e devolve o código de saída do processo."""
+    context = bootstrap_runtime(environ)
+    qt_app = get_or_create_qt_application(sys.argv if argv is None else argv)
+    configure_qt_application(qt_app)
+
+    window = create_main_window(context)
     window.show()
-    app._aceclip_main_window = window
-    return app
+    _logger.info("Janela principal aberta")
+
+    exit_code = qt_app.exec()
+    _logger.info("AceClip encerrado (código %s)", exit_code)
+    return exit_code

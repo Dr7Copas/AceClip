@@ -10,6 +10,13 @@
 ## Serviços centrais planejados
 `MediaProbeService`, `PreviewService`, `TimelineEngine`, `EditingEngine`, `RenderManager`, `HardwareDetectionService`, `AIEngine` e `ProjectRepository`.
 
+## Inicialização (implementado na Fase 0.5)
+`main.py` → `app.core.application.run()`:
+1. `app/core/bootstrap.py::bootstrap_runtime` resolve as pastas, configura logs e hooks e devolve um `AppContext` (sem widgets). É a raiz de composição: serviços futuros (configurações, repositório de projetos, tarefas) são criados aqui e passados adiante, nunca instanciados por widgets.
+2. `application.py` cria/reutiliza o `QApplication`, aplica identidade e estilo, abre a `MainWindow` e devolve o código de saída do `exec()`.
+
+`run(argv, environ)` aceita ambiente injetado, o que permite testar o ciclo completo com `ACECLIP_HOME` temporário.
+
 ## Logs (implementado na Fase 0.3)
 - `app/infrastructure/logging`: `configure_logging` (arquivo rotativo `aceclip.log`, 5 MB × 5, UTF-8, mais console), `install_exception_hooks` (exceções não tratadas da thread principal e de threads) e `qt_messages` (mensagens do Qt → `logging`, logger `app.qt`).
 - `app/core/logging_bootstrap.py` liga tudo na inicialização, antes de criar o `QApplication`.

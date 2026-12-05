@@ -7,6 +7,21 @@
 - `app/modules`: Gameplay Clips, Music Edits, Manual Editor, legendas, reframe, biblioteca e exportação.
 - `app/ai`: engine, providers, serviços e gerenciador de modelos.
 
+- `app/core`: raiz de composição (inicialização, `AppContext`, CLI de diagnóstico); pode importar todas as camadas.
+
+## Dependências entre camadas (verificadas por `tests/unit/test_architecture.py`)
+
+| Camada | Não pode importar |
+|---|---|
+| `domain` | nenhuma outra camada do app; só biblioteca padrão |
+| `application` | `ui`, `modules`, `core` |
+| `infrastructure` | `application`, `ui`, `modules`, `core` |
+| `ui` | `infrastructure`, `core` |
+| `modules` | `infrastructure`, `core` |
+| `ai` | `ui`, `modules`, `core` |
+
+Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório de ambiente recebe `FFmpegInstallation`), sempre com as implementações injetadas. Se esse acoplamento crescer, introduzir interfaces (`Protocol`) na aplicação.
+
 ## Serviços centrais planejados
 `MediaProbeService`, `PreviewService`, `TimelineEngine`, `EditingEngine`, `RenderManager`, `HardwareDetectionService`, `AIEngine` e `ProjectRepository`.
 

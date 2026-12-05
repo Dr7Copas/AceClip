@@ -1,5 +1,6 @@
 # Decisões
 
+## Produto e plataforma
 - Nome oficial único: AceClip.
 - Desktop Windows 10/11 x64.
 - Python + PySide6 como base inicial.
@@ -8,7 +9,16 @@
 - Detecção de GPU NVIDIA/AMD/Intel com fallback CPU.
 - Projetos não destrutivos `.aceclip`.
 - Repositório GitHub inicialmente privado.
-- Desenvolvimento em Python 3.12 (mínimo suportado continua 3.11).
-- FFmpeg de desenvolvimento: build GPL do Gyan via winget. **Pendente:** decidir build LGPL ou GPL para distribuição antes da Fase 8.
+- **Licença do código: proprietária** (2026-12-05). Ver `LICENSE`; `pyproject.toml` usa `LicenseRef-Proprietary` e o classificador `Private :: Do Not Upload`. Componentes de terceiros mantêm suas licenças.
+
+## Arquitetura
+- **Domínio em dataclasses puras** (2026-12-05): `app/domain` usa só a biblioteca padrão. Validação e serialização do `.aceclip` ficam na infraestrutura (pydantic permitido lá). O `AceClipProject` atual ainda é pydantic e será migrado na Etapa 1.1; essa exceção está registrada em `tests/unit/test_architecture.py`.
+- **Regras de dependência entre camadas** são verificadas por `tests/unit/test_architecture.py` (detalhes em `ARCHITECTURE.md`).
+- **`app/modules`** são áreas por funcionalidade (Gameplay Clips, Music Edits...). Podem usar `domain`, `application` e `ui`, mas não `infrastructure` nem `core`; serviços concretos chegam por injeção a partir de `core/bootstrap.py`.
+- Imports sempre absolutos (`from app...`).
+
+## Ambiente e ferramentas
+- Desenvolvimento em Python 3.12; mínimo suportado 3.11. O `ruff` usa `target-version = "py311"` e rejeita sintaxe exclusiva do 3.12. APIs da biblioteca padrão novas no 3.12 **não** são detectadas: um teste real em 3.11 (CI) continua pendente.
+- FFmpeg de desenvolvimento: build GPL do Gyan via winget. **Pendente:** decidir build LGPL ou GPL para distribuição antes da Fase 8 (afeta o que pode ser redistribuído junto com um app proprietário).
 - FFmpeg é localizado na ordem `ACECLIP_FFMPEG_DIR` → pasta empacotada → PATH; o app lê a licença da build pela linha `configuration`.
 - Encoders devem ser validados por encode de teste: o FFmpeg lista `*_amf`/`*_qsv` mesmo sem GPU AMD/Intel (validado em 2026-12-05: só NVENC funcionou nesta máquina).

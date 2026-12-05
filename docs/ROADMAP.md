@@ -1,6 +1,6 @@
 # Roadmap
 
-- **Fase 0 — Fundação:** estrutura, identidade, ambiente, logs e testes.
+- **Fase 0 — Fundação:** estrutura, identidade, ambiente, logs e testes. ✅ **Concluída em 2026-12-05** (ver CHANGELOG). Entregue: ambiente validado, git, lint/testes, logs, pastas do app, inicialização com `AppContext`, localização do FFmpeg, diagnóstico e testes de arquitetura. Não inclui: validação de encoders, detecção de GPU no app, CI.
 - **Fase 1 — Aplicativo/projetos:** navegação, criar/abrir/salvar `.aceclip`, migrações, configurações e tarefas.
 - **Fase 2 — Mídia/timeline:** importação, metadados, thumbnails, preview, timeline básica e render inicial.
 - **Fase 3 — Editor avançado:** keyframes, efeitos, transições, velocidade, áudio, snapping e undo/redo.

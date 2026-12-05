@@ -47,6 +47,13 @@
 - 27 novos testes unitários e 1 de integração (FFmpeg real, pulado se ausente).
 - Fora do escopo: validação de encoders e detecção de GPU dentro do app.
 
+### Fase 0 — Etapa 0.7 (fechamento)
+- Licença proprietária (`LICENSE`, `pyproject.toml` com `LicenseRef-Proprietary`).
+- Decisões registradas: domínio em dataclasses (migração na 1.1), regra de `app/modules`, imports absolutos.
+- Testes de arquitetura verificam dependências entre camadas e que o domínio usa só a biblioteca padrão (com exceção temporária para o `AceClipProject`).
+- Pendências do instalador documentadas em `INSTALLATION.md`.
+- **Fase 0 concluída.**
+
 ## 0.1.0 — Fundação inicial
 - Identidade AceClip padronizada.
 - Estrutura de camadas e documentação.

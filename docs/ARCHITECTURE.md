@@ -38,5 +38,12 @@
 - `resolve_app_paths` só calcula; pastas são criadas sob demanda (`ensure_dirs`, ou pelo próprio serviço que as usa).
 - Configuração fica no perfil roaming por ser pequena; dados, cache e logs ficam locais porque podem ser grandes.
 
+## FFmpeg e diagnóstico (implementado na Fase 0.6)
+- `app/infrastructure/ffmpeg/process.py`: `run_command` executa processos com lista de argumentos (sem shell), timeout, UTF-8 e sem abrir console (`CREATE_NO_WINDOW`).
+- `app/infrastructure/ffmpeg/locator.py`: localiza `ffmpeg`/`ffprobe` na ordem `ACECLIP_FFMPEG_DIR` → pasta empacotada (futura) → PATH; lê versão, `configuration` e licença (LGPL/GPL/nonfree). `ACECLIP_FFMPEG_DIR` inválido é erro, não é ignorado.
+- `app/application/services/environment_report.py`: monta o relatório (Python, PySide6, FFmpeg, licença, pastas) com fontes injetadas.
+- `python -m app.core.diagnostics_cli`: imprime o relatório; saída 1 se houver ERRO. `scripts/check_environment.ps1` acrescenta Windows, Git, launcher `py` e GPU.
+- **Ainda não implementado:** validação de encoders (encode de teste) e detecção de hardware no app; o script só informa a GPU.
+
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

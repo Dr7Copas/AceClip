@@ -23,6 +23,14 @@ winget install --id Gyan.FFmpeg -e
 ### Variáveis de ambiente
 - `ACECLIP_LOG_LEVEL`: `DEBUG`, `INFO` (padrão), `WARNING`, `ERROR` ou `CRITICAL`.
 - `ACECLIP_HOME`: caminho absoluto para guardar configuração, dados, cache e logs numa única pasta.
+- `ACECLIP_FFMPEG_DIR`: pasta com `ffmpeg.exe` e `ffprobe.exe`, usada no lugar do PATH.
+
+### Diagnóstico do ambiente
+
+```powershell
+.\scripts\check_environment.ps1
+.\.venv\Scripts\python.exe -m app.core.diagnostics_cli
+```
 
 ### Testes e qualidade
 

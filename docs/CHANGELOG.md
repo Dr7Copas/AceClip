@@ -40,6 +40,13 @@
 - Fixture `isolated_logging` movida para `tests/conftest.py` e passa a remover o handler de mensagens do Qt.
 - 5 novos testes, incluindo o ciclo completo `run()` com ambiente isolado.
 
+### Fase 0 — Etapa 0.6 (FFmpeg e diagnóstico)
+- Localização de `ffmpeg`/`ffprobe` (`ACECLIP_FFMPEG_DIR` → pasta empacotada → PATH), versão, configuração e licença da build.
+- Execução de processos externos sem shell, com timeout e sem janela de console.
+- Relatório de ambiente (`python -m app.core.diagnostics_cli`) e `scripts/check_environment.ps1` reescrito, com código de saída.
+- 27 novos testes unitários e 1 de integração (FFmpeg real, pulado se ausente).
+- Fora do escopo: validação de encoders e detecção de GPU dentro do app.
+
 ## 0.1.0 — Fundação inicial
 - Identidade AceClip padronizada.
 - Estrutura de camadas e documentação.

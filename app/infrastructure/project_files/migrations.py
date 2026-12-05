@@ -1,0 +1,103 @@
+"""Migrações explícitas do formato ``.aceclip``, uma versão por vez (N → N+1).
+
+Hoje só existe a versão 1, então o registro está vazio. Para criar a versão 2,
+veja "Como adicionar uma versão" em ``docs/PROJECT_FORMAT.md``.
+
+Contrato de cada migração:
+- recebe uma cópia do documento na versão N (dict já com ``format_version == N``);
+- devolve o documento na versão N+1, com ``format_version`` atualizado;
+- é pura: não lê arquivos, relógio nem rede;
+- não precisa validar o resultado: a validação completa acontece depois da última etapa.
+"""
+
+import copy
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from app.infrastructure.project_files.codec import CURRENT_FORMAT_VERSION, read_format_version
+from app.infrastructure.project_files.errors import (
+    ProjectFormatError,
+    UnsupportedProjectVersionError,
+)
+
+Document = dict[str, Any]
+Migration = Callable[[Document], Document]
+
+# versão de origem -> função que leva à versão seguinte
+MIGRATIONS: Mapping[int, Migration] = {}
+
+
+@dataclass(frozen=True)
+class MigrationResult:
+    document: Document
+    source_version: int
+    applied: tuple[int, ...]  # versões de origem de cada etapa aplicada
+
+    @property
+    def migrated(self) -> bool:
+        return bool(self.applied)
+
+
+def migrate_to_current(
+    data: object,
+    path: Path | None = None,
+    *,
+    migrations: Mapping[int, Migration] = MIGRATIONS,
+    current_version: int = CURRENT_FORMAT_VERSION,
+) -> MigrationResult:
+    """Leva um documento de qualquer versão suportada até ``current_version``.
+
+    O documento original nunca é alterado.
+    """
+    source_version = read_format_version(data, path, current_version=current_version)
+    assert isinstance(data, dict)  # garantido por read_format_version
+
+    if source_version == current_version:
+        return MigrationResult(data, source_version, ())
+
+    document: Document = copy.deepcopy(data)
+    applied: list[int] = []
+    version = source_version
+    while version < current_version:
+        migration = migrations.get(version)
+        if migration is None:
+            raise UnsupportedProjectVersionError(
+                f"Projetos no formato versão {version} não podem mais ser abertos "
+                "por esta versão do AceClip.",
+                path,
+                version,
+            )
+        try:
+            document = migration(document)
+        except (KeyError, TypeError, ValueError) as error:
+            raise ProjectFormatError(
+                f"Não foi possível converter o projeto da versão {version} para "
+                f"{version + 1}: {error}",
+                path,
+            ) from error
+        if not isinstance(document, dict) or document.get("format_version") != version + 1:
+            raise RuntimeError(
+                f"Migração {version}→{version + 1} não atualizou format_version corretamente"
+            )
+        applied.append(version)
+        version += 1
+
+    return MigrationResult(document, source_version, tuple(applied))
+
+
+def check_migration_chain(
+    migrations: Mapping[int, Migration] = MIGRATIONS,
+    current_version: int = CURRENT_FORMAT_VERSION,
+) -> None:
+    """Garante que as migrações formam uma cadeia contínua até a versão atual.
+
+    Levanta ``ValueError`` descrevendo o problema. Usado pelos testes.
+    """
+    if not migrations:
+        return
+    versions = sorted(migrations)
+    expected = list(range(versions[0], current_version))
+    if versions != expected:
+        raise ValueError(f"Cadeia de migrações incompleta: existem {versions}, esperado {expected}")

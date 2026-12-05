@@ -2,6 +2,8 @@
 
 import json
 import logging
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from app.domain.project import AceClipProject
@@ -14,6 +16,7 @@ from app.infrastructure.project_files.errors import (
     ProjectStorageError,
     ProjectWriteError,
 )
+from app.infrastructure.project_files.migrations import MigrationResult, migrate_to_current
 
 PROJECT_EXTENSION = ".aceclip"
 # Um projeto sem mídia embutida é pequeno; um limite evita carregar arquivos errados enormes.
@@ -21,8 +24,20 @@ MAX_PROJECT_FILE_BYTES = 50 * 1024 * 1024
 
 _logger = logging.getLogger(__name__)
 
+Migrator = Callable[[object, Path], MigrationResult]
+
+
+@dataclass(frozen=True)
+class LoadedProject:
+    project: AceClipProject
+    source_version: int
+    migrated: bool  # True: salvar vai gravar no formato atual (versões antigas não abrem mais)
+
 
 class JsonProjectRepository:
+    def __init__(self, migrate: Migrator = migrate_to_current) -> None:
+        self._migrate = migrate
+
     def save(self, project: AceClipProject, path: Path) -> None:
         _require_extension(path)
         if not path.parent.is_dir():
@@ -41,6 +56,13 @@ class JsonProjectRepository:
         _logger.info("Projeto %s salvo em %s", project.project_id, path)
 
     def load(self, path: Path) -> AceClipProject:
+        return self.open(path).project
+
+    def open(self, path: Path) -> LoadedProject:
+        """Abre o projeto, migrando versões antigas do formato em memória.
+
+        O arquivo em disco não é alterado; quem salvar decide se faz backup antes.
+        """
         _require_extension(path)
         raw = _read_bytes(path)
         try:
@@ -53,9 +75,17 @@ class JsonProjectRepository:
                 f"O arquivo está corrompido (JSON inválido na linha {error.lineno}).", path
             ) from error
 
-        project = document_to_project(data, path)
+        migration = self._migrate(data, path)
+        project = document_to_project(migration.document, path)
+        if migration.migrated:
+            _logger.info(
+                "Projeto %s migrado do formato %s (etapas: %s)",
+                project.project_id,
+                migration.source_version,
+                migration.applied,
+            )
         _logger.info("Projeto %s aberto de %s", project.project_id, path)
-        return project
+        return LoadedProject(project, migration.source_version, migration.migrated)
 
 
 def _require_extension(path: Path) -> None:

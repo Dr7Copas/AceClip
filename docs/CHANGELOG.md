@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+### Fase 1 — Etapa 1.3 (migrações de formato)
+- Mecanismo de migração em `project_files/migrations.py`: cadeia N→N+1 em memória, sem alterar o original, com erros distintos para etapa ausente, dado inesperado e migração defeituosa.
+- `JsonProjectRepository.open()` devolve `LoadedProject` com versão de origem e indicação de migração; `load()` mantido.
+- Registro real vazio (só existe a v1); mecanismo testado com cadeia simulada v1→v2→v3.
+- Testes de proteção: cadeia sem buracos, arquivo de referência da versão atual presente e todas as referências antigas abrindo.
+- Procedimento "Como adicionar uma versão do formato" em `PROJECT_FORMAT.md`.
+- 14 novos testes.
+
 ### Fase 1 — Etapa 1.2 (salvar e abrir `.aceclip`)
 - `JsonProjectRepository` em `app/infrastructure/project_files`: salva e abre projetos no formato v1.
 - Esquema v1 estrito (pydantic): campos desconhecidos e tipos errados são recusados com mensagem que indica o campo.

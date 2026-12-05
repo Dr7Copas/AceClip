@@ -42,7 +42,9 @@ def project_to_document(project: AceClipProject) -> dict[str, Any]:
     }
 
 
-def read_format_version(data: object, path: Path | None = None) -> int:
+def read_format_version(
+    data: object, path: Path | None = None, *, current_version: int = CURRENT_FORMAT_VERSION
+) -> int:
     """Confere identidade e versão antes da validação completa (necessário para migrar)."""
     if not isinstance(data, dict):
         raise ProjectFormatError("O arquivo não contém um projeto AceClip (objeto JSON).", path)
@@ -54,10 +56,10 @@ def read_format_version(data: object, path: Path | None = None) -> int:
         raise UnsupportedProjectVersionError(
             f"Versão de formato inválida: {version!r}.", path, version
         )
-    if version > CURRENT_FORMAT_VERSION:
+    if version > current_version:
         raise UnsupportedProjectVersionError(
             f"Este projeto usa o formato versão {version}, mais novo que o suportado "
-            f"({CURRENT_FORMAT_VERSION}). Atualize o AceClip para abri-lo.",
+            f"({current_version}). Atualize o AceClip para abri-lo.",
             path,
             version,
         )

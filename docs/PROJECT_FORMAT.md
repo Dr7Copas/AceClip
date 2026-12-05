@@ -5,7 +5,7 @@ Documento JSON UTF-8 com extensão `.aceclip`. Campos obrigatórios: `format_nam
 ## Situação
 - **Modelo de domínio (Etapa 1.1, implementado):** `app/domain/project/` — `AceClipProject`, `FrameRate`, `Resolution`. Dataclasses puras, sem dependência de formato de arquivo.
 - **Serialização e repositório (Etapa 1.2, implementado):** `app/infrastructure/project_files/` — `JsonProjectRepository.save/load`, esquema v1 em pydantic, gravação atômica em `app/infrastructure/filesystem/atomic_write.py`.
-- **Migrações:** ainda não implementadas (Etapa 1.3). Hoje só existe a versão 1; versões maiores são recusadas com pedido de atualização do app.
+- **Migrações (Etapa 1.3, mecanismo implementado):** `app/infrastructure/project_files/migrations.py`. Como só existe a versão 1, o registro `MIGRATIONS` está vazio; o mecanismo é testado com um registro simulado (v1→v2→v3). Versões maiores que a atual são recusadas com pedido de atualização do app.
 
 ## Versão 1 (atual)
 
@@ -36,6 +36,22 @@ Exemplo (é o arquivo de referência `tests/fixtures/projects/v1_reference.acecl
 - **Abertura:** limite de 50 MB; ordem de verificação: arquivo existe → UTF-8 → JSON → `format_name` → `format_version` → estrutura → regras do domínio.
 - Erros (`app/infrastructure/project_files/errors.py`), todos com mensagem para o usuário e o caminho do arquivo: `ProjectNotFoundError`, `ProjectReadError`, `ProjectFormatError`, `UnsupportedProjectVersionError`, `ProjectWriteError`.
 - Ainda não há: backup da versão anterior, recuperação após falha, bloqueio contra edição simultânea.
+
+## Migrações
+- Ao abrir, `JsonProjectRepository.open()` lê `format_version` e aplica as migrações em sequência (N→N+1→…→atual) **em memória**; o arquivo em disco não muda. Depois valida o resultado com o esquema atual e as regras do domínio.
+- `open()` devolve `LoadedProject(project, source_version, migrated)`. `load()` devolve só o projeto.
+- Migração ausente na cadeia → `UnsupportedProjectVersionError` ("não podem mais ser abertos"). Dado inesperado durante a migração → `ProjectFormatError` indicando as versões. Migração que não atualiza `format_version` → `RuntimeError` (bug do AceClip, não do arquivo).
+- Não há conversão para versões **anteriores** (downgrade).
+- **Requisito para a Etapa 1.4:** ao salvar um projeto com `migrated == True`, o caso de uso deve primeiro copiar o arquivo original (ex.: `nome.v1-backup.aceclip`), porque versões antigas do AceClip não abrirão o arquivo regravado.
+
+### Como adicionar uma versão do formato
+1. Criar `schema_v{N+1}.py` com o novo esquema; manter os anteriores.
+2. Em `codec.py`, apontar `CURRENT_FORMAT_VERSION` e `project_to_document`/`document_to_project` para a nova versão.
+3. Em `migrations.py`, escrever uma função pura `_v{N}_to_v{N+1}(document) -> document` que atualiza `format_version` e registrá-la em `MIGRATIONS[N]`.
+4. Adicionar `tests/fixtures/projects/v{N+1}_reference.aceclip` e **manter** os arquivos de referência antigos: `test_every_reference_version_still_opens` garante que todos continuam abrindo.
+5. Testes específicos da migração (campos convertidos, valores padrão) e atualização deste documento e do CHANGELOG.
+
+`test_real_migration_chain_is_complete` falha se a cadeia tiver buracos; `test_reference_fixture_exists_for_current_version` falha se faltar o arquivo de referência da versão atual.
 
 ## Regras do modelo (validadas no domínio)
 | Campo | Regra |

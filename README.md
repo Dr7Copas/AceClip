@@ -20,6 +20,10 @@ winget install --id Gyan.FFmpeg -e
 .\scripts\run_dev.ps1
 ```
 
+### Variáveis de ambiente
+- `ACECLIP_LOG_LEVEL`: `DEBUG`, `INFO` (padrão), `WARNING`, `ERROR` ou `CRITICAL`.
+- `ACECLIP_HOME`: caminho absoluto para guardar configuração, dados, cache e logs numa única pasta.
+
 ### Testes e qualidade
 
 ```powershell

@@ -21,24 +21,15 @@ LOG_LEVEL_ENV = "ACECLIP_LOG_LEVEL"
 _logger = logging.getLogger(__name__)
 
 
-def default_log_dir(environ: Mapping[str, str] = os.environ) -> Path:
-    # Provisório: a Etapa 0.4 centraliza os caminhos do app em infrastructure/filesystem.
-    base = environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-    return Path(base) / "AceClip" / "logs"
-
-
-def setup_logging(
-    environ: Mapping[str, str] = os.environ, log_dir: Path | None = None
-) -> Path | None:
+def setup_logging(log_dir: Path, environ: Mapping[str, str] = os.environ) -> Path | None:
     """Configura logs e hooks de exceção. Retorna o arquivo de log, ou ``None`` se
     só o console estiver disponível (a falha é registrada, mas não impede o app de abrir).
     """
     raw_level = environ.get(LOG_LEVEL_ENV)
     level = parse_log_level(raw_level)
-    target_dir = log_dir or default_log_dir(environ)
 
     try:
-        log_file = configure_logging(target_dir, level)
+        log_file = configure_logging(log_dir, level)
     except LoggingSetupError:
         logging.basicConfig(level=level)
         _logger.exception("Logs em arquivo indisponíveis; usando apenas o console")

@@ -27,6 +27,12 @@
 - 26 novos testes (níveis, configuração, hooks, mensagens Qt, inicialização).
 - Limitação: a pasta de logs ainda é calculada em `core/logging_bootstrap.py`; a Etapa 0.4 centraliza os caminhos.
 
+### Fase 0 — Etapa 0.4 (pastas do aplicativo)
+- `AppPaths`: configuração em `%APPDATA%\AceClip`; dados, cache e logs em `%LOCALAPPDATA%\AceClip`.
+- `ACECLIP_HOME` coloca todas as pastas sob uma raiz (modo portátil/testes); valor relativo é rejeitado com aviso e fallback.
+- Logs passam a usar `AppPaths.logs_dir`; removido o cálculo provisório de `logging_bootstrap.py`.
+- 9 novos testes de caminhos.
+
 ## 0.1.0 — Fundação inicial
 - Identidade AceClip padronizada.
 - Estrutura de camadas e documentação.

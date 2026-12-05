@@ -14,8 +14,22 @@
 - `app/infrastructure/logging`: `configure_logging` (arquivo rotativo `aceclip.log`, 5 MB × 5, UTF-8, mais console), `install_exception_hooks` (exceções não tratadas da thread principal e de threads) e `qt_messages` (mensagens do Qt → `logging`, logger `app.qt`).
 - `app/core/logging_bootstrap.py` liga tudo na inicialização, antes de criar o `QApplication`.
 - Nível via variável de ambiente `ACECLIP_LOG_LEVEL` (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`); valor inválido usa `INFO` e registra aviso. O arquivo `.env` **não** é carregado automaticamente.
-- Destino padrão: `%LOCALAPPDATA%\AceClip\logs\aceclip.log`. Se a pasta não puder ser criada, o app continua só com console.
+- Destino: `AppPaths.logs_dir` (ver abaixo). Se a pasta não puder ser criada, o app continua só com console.
 - Módulos usam `logging.getLogger(__name__)`; não configure handlers fora da infraestrutura.
+
+## Pastas do aplicativo (implementado na Fase 0.4)
+`app/infrastructure/filesystem/app_paths.py` é a única fonte das pastas do AceClip (sem Qt). Nenhum outro módulo deve montar caminhos a partir de `APPDATA`/`LOCALAPPDATA`.
+
+| Pasta | Padrão | Com `ACECLIP_HOME` |
+|---|---|---|
+| Configuração | `%APPDATA%\AceClip` | `<home>\config` |
+| Dados (ex.: modelos) | `%LOCALAPPDATA%\AceClip\data` | `<home>\data` |
+| Cache | `%LOCALAPPDATA%\AceClip\cache` | `<home>\cache` |
+| Logs | `%LOCALAPPDATA%\AceClip\logs` | `<home>\logs` |
+
+- `ACECLIP_HOME` precisa ser absoluto; valor inválido usa o padrão e registra aviso no log.
+- `resolve_app_paths` só calcula; pastas são criadas sob demanda (`ensure_dirs`, ou pelo próprio serviço que as usa).
+- Configuração fica no perfil roaming por ser pequena; dados, cache e logs ficam locais porque podem ser grandes.
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

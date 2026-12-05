@@ -1,4 +1,19 @@
-from PySide6.QtWidgets import QMainWindow, QWidget, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QFrame
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+WINDOW_STYLESHEET = (
+    "QMainWindow,QWidget{background:#171a20;color:#edf0f5;} "
+    "QPushButton{padding:10px;background:#343c4b;border:0;border-radius:7px;} "
+    "QPushButton:disabled{color:#aab2c0;}"
+)
+
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -39,10 +54,13 @@ class MainWindow(QMainWindow):
             box.addWidget(button)
             cards.addWidget(card)
         layout.addLayout(cards)
-        note = QLabel("Fundação inicial: os módulos de edição, análise e renderização serão implementados por etapas.")
+        note = QLabel(
+            "Fundação inicial: os módulos de edição, análise e renderização "
+            "serão implementados por etapas."
+        )
         note.setWordWrap(True)
         note.setStyleSheet("color:#aab2c0;")
         layout.addWidget(note)
         layout.addStretch()
         self.setCentralWidget(root)
-        self.setStyleSheet("QMainWindow,QWidget{background:#171a20;color:#edf0f5;} QPushButton{padding:10px;background:#343c4b;border:0;border-radius:7px;} QPushButton:disabled{color:#aab2c0;}")
+        self.setStyleSheet(WINDOW_STYLESHEET)

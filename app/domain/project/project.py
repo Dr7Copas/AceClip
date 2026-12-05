@@ -1,13 +1,15 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from pydantic import BaseModel, Field
+
 
 class AceClipProject(BaseModel):
     format_name: str = "AceClip"
     format_version: int = 1
     project_id: str
     name: str = "Novo Projeto"
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    modified_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    modified_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     frame_rate: float = 30.0
     width: int = 1920
     height: int = 1080

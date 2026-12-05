@@ -9,6 +9,15 @@
 - README documenta instalação de Python e FFmpeg via winget.
 - Ambiente validado: Python 3.12.10, FFmpeg 9.1 (build GPL do Gyan), PySide6 6.12.1, pytest 9.2.
 
+### Fase 0 — Etapa 0.2 (correções e ferramentas)
+- `.env.example` corrigido (tinha `\n` literal).
+- `requirements.txt` removido: `pyproject.toml` é a única fonte de dependências.
+- Ruff com regras explícitas (`E, W, F, I, UP, B, SIM, RUF`) e formatação verificada.
+- Pytest com `--strict-markers`, `--strict-config`, `--import-mode=importlib`, marcadores `ui` e `integration`.
+- `tests/conftest.py` força Qt `offscreen` nos testes; teste de modelo movido para `tests/unit/`.
+- Novos testes de UI da janela inicial (título, tamanho mínimo, modos desabilitados).
+- `main_window.py`: folha de estilo extraída para constante (sem mudança visual).
+
 ## 0.1.0 — Fundação inicial
 - Identidade AceClip padronizada.
 - Estrutura de camadas e documentação.

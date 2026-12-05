@@ -20,6 +20,20 @@ winget install --id Gyan.FFmpeg -e
 .\scripts\run_dev.ps1
 ```
 
+### Testes e qualidade
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest            # todos os testes
+.\.venv\Scripts\python.exe -m pytest -m "not ui" # sem testes de interface
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\ruff.exe format --check .
+```
+
+- `tests/unit`: domínio e aplicação, sem Qt nem ferramentas externas.
+- `tests/ui`: widgets Qt (marcador `ui`), executados em modo `offscreen` via `tests/conftest.py`.
+- `tests/integration`: dependem de ferramentas externas, como FFmpeg (marcador `integration`).
+- Mídias de teste devem ser geradas durante o teste, não versionadas (`.gitignore` bloqueia vídeo/áudio).
+
 O build FFmpeg do Gyan é GPL e serve apenas para desenvolvimento; a build distribuída ainda precisa de decisão de licença (ver `docs/DECISIONS.md`).
 
 Leia `CLAUDE.md` e `docs/` antes de implementar. Os recursos do roadmap ainda não estão implementados só por estarem documentados.

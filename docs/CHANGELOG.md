@@ -18,6 +18,15 @@
 - Novos testes de UI da janela inicial (título, tamanho mínimo, modos desabilitados).
 - `main_window.py`: folha de estilo extraída para constante (sem mudança visual).
 
+### Fase 0 — Etapa 0.3 (logs)
+- Logs em arquivo rotativo (`%LOCALAPPDATA%\AceClip\logs\aceclip.log`, 5 MB × 5) e console.
+- Nível configurável por `ACECLIP_LOG_LEVEL`, com fallback seguro para `INFO`.
+- Exceções não tratadas (thread principal e threads) registradas como `CRITICAL`.
+- Mensagens internas do Qt encaminhadas ao log (`app.qt`).
+- Se a pasta de logs falhar, o app abre mesmo assim, só com console.
+- 26 novos testes (níveis, configuração, hooks, mensagens Qt, inicialização).
+- Limitação: a pasta de logs ainda é calculada em `core/logging_bootstrap.py`; a Etapa 0.4 centraliza os caminhos.
+
 ## 0.1.0 — Fundação inicial
 - Identidade AceClip padronizada.
 - Estrutura de camadas e documentação.

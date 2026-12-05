@@ -1,0 +1,1 @@
+# Changelog\n\n## 0.1.0 — Fundação inicial\n- Identidade AceClip padronizada.\n- Estrutura de camadas e documentação.\n- Janela inicial mínima PySide6.\n- Modelo inicial de projeto.\n

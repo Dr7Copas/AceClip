@@ -12,7 +12,9 @@
 - **Licença do código: proprietária** (2026-12-05). Ver `LICENSE`; `pyproject.toml` usa `LicenseRef-Proprietary` e o classificador `Private :: Do Not Upload`. Componentes de terceiros mantêm suas licenças.
 
 ## Arquitetura
-- **Domínio em dataclasses puras** (2026-12-05): `app/domain` usa só a biblioteca padrão. Validação e serialização do `.aceclip` ficam na infraestrutura (pydantic permitido lá). O `AceClipProject` atual ainda é pydantic e será migrado na Etapa 1.1; essa exceção está registrada em `tests/unit/test_architecture.py`.
+- **Domínio em dataclasses puras** (2026-12-05): `app/domain` usa só a biblioteca padrão. Validação e serialização do `.aceclip` ficam na infraestrutura (pydantic permitido lá). Migração concluída na Etapa 1.1; o teste de arquitetura não tem mais exceções.
+- **Taxa de quadros como fração exata** e **resolução com dimensões pares** (2026-12-05): evita desvio de timecode com `float` e incompatibilidade com H.264/HEVC yuv420. Detalhes em `PROJECT_FORMAT.md`.
+- **Campos sem modelo definido foram removidos** (2026-12-05): `media`, `tracks` e `markers` eram `list[dict]` sem estrutura; voltam tipados na Fase 2.
 - **Regras de dependência entre camadas** são verificadas por `tests/unit/test_architecture.py` (detalhes em `ARCHITECTURE.md`).
 - **`app/modules`** são áreas por funcionalidade (Gameplay Clips, Music Edits...). Podem usar `domain`, `application` e `ui`, mas não `infrastructure` nem `core`; serviços concretos chegam por injeção a partir de `core/bootstrap.py`.
 - Imports sempre absolutos (`from app...`).

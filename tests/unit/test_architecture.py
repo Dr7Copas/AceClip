@@ -29,8 +29,8 @@ FORBIDDEN = {
 }
 
 # Bibliotecas de terceiros permitidas no domínio, por módulo, com prazo.
-# Decisão (DECISIONS.md): domínio em dataclasses puras; pydantic sai na Etapa 1.1.
-DOMAIN_THIRD_PARTY_EXCEPTIONS = {"app.domain.project.project": {"pydantic"}}
+# Decisão (DECISIONS.md): domínio em dataclasses puras. Hoje não há exceções.
+DOMAIN_THIRD_PARTY_EXCEPTIONS: dict[str, set[str]] = {}
 
 
 def _module_name(path: Path) -> str:

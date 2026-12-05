@@ -2,6 +2,13 @@
 
 ## Não lançado
 
+### Fase 1 — Etapa 1.1 (modelo de domínio)
+- `AceClipProject` reescrito como dataclass pura: UUID gerado, nome validado, datas com fuso obrigatórias, alterações atômicas que atualizam `modified_at`, igualdade por ID.
+- Novos value objects imutáveis: `FrameRate` (fração exata, presets 23,976–240 fps) e `Resolution` (pares, 16–16384 px, presets).
+- `DomainValidationError` para regras violadas.
+- Removidos do domínio: pydantic, `format_name`/`format_version` (vão para a serialização) e `media`/`tracks`/`markers` não tipados (voltam na Fase 2).
+- Teste de arquitetura sem exceções; 58 novos testes de domínio.
+
 ### Fase 0 — Etapa 0.1 (ambiente)
 - Repositório git inicializado (`main`), com `.gitattributes` para padronizar quebras de linha.
 - `.gitignore` passa a ignorar `*.egg-info/`.

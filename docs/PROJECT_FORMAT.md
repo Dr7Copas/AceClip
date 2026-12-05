@@ -35,14 +35,14 @@ Exemplo (é o arquivo de referência `tests/fixtures/projects/v1_reference.acecl
 - A pasta de destino precisa existir; o repositório não cria pastas.
 - **Abertura:** limite de 50 MB; ordem de verificação: arquivo existe → UTF-8 → JSON → `format_name` → `format_version` → estrutura → regras do domínio.
 - Erros (`app/infrastructure/project_files/errors.py`), todos com mensagem para o usuário e o caminho do arquivo: `ProjectNotFoundError`, `ProjectReadError`, `ProjectFormatError`, `UnsupportedProjectVersionError`, `ProjectWriteError`.
-- Ainda não há: backup da versão anterior, recuperação após falha, bloqueio contra edição simultânea.
+- Ainda não há: backup a cada salvamento normal, recuperação após falha (autosave), bloqueio contra edição simultânea.
 
 ## Migrações
 - Ao abrir, `JsonProjectRepository.open()` lê `format_version` e aplica as migrações em sequência (N→N+1→…→atual) **em memória**; o arquivo em disco não muda. Depois valida o resultado com o esquema atual e as regras do domínio.
 - `open()` devolve `LoadedProject(project, source_version, migrated)`. `load()` devolve só o projeto.
 - Migração ausente na cadeia → `UnsupportedProjectVersionError` ("não podem mais ser abertos"). Dado inesperado durante a migração → `ProjectFormatError` indicando as versões. Migração que não atualiza `format_version` → `RuntimeError` (bug do AceClip, não do arquivo).
 - Não há conversão para versões **anteriores** (downgrade).
-- **Requisito para a Etapa 1.4:** ao salvar um projeto com `migrated == True`, o caso de uso deve primeiro copiar o arquivo original (ex.: `nome.v1-backup.aceclip`), porque versões antigas do AceClip não abrirão o arquivo regravado.
+- **Backup antes de sobrescrever (Etapa 1.4, implementado):** ao salvar um projeto migrado **sobre o arquivo original**, `ProjectUseCases` primeiro copia o original para `<nome>.v<versão>-backup.aceclip` (ou `-2`, `-3`... sem nunca sobrescrever backups). Se o backup falhar, o original não é sobrescrito. "Salvar como" em outro arquivo não faz backup (o original fica intacto). O backup é feito uma vez por abertura.
 
 ### Como adicionar uma versão do formato
 1. Criar `schema_v{N+1}.py` com o novo esquema; manter os anteriores.

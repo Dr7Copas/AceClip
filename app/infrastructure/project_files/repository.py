@@ -1,5 +1,6 @@
 """Leitura e gravação de projetos em arquivos ``.aceclip`` (JSON UTF-8)."""
 
+import contextlib
 import json
 import logging
 from collections.abc import Callable
@@ -21,6 +22,7 @@ from app.infrastructure.project_files.migrations import MigrationResult, migrate
 PROJECT_EXTENSION = ".aceclip"
 # Um projeto sem mídia embutida é pequeno; um limite evita carregar arquivos errados enormes.
 MAX_PROJECT_FILE_BYTES = 50 * 1024 * 1024
+MAX_BACKUP_ATTEMPTS = 100
 
 _logger = logging.getLogger(__name__)
 
@@ -54,6 +56,33 @@ class JsonProjectRepository:
                 f"Não foi possível salvar o projeto: {error.strerror or error}", path
             ) from error
         _logger.info("Projeto %s salvo em %s", project.project_id, path)
+
+    def backup(self, path: Path, source_version: int) -> Path:
+        """Copia o arquivo para ``<nome>.v<versão>-backup.aceclip`` na mesma pasta, sem
+        sobrescrever backups existentes (usa ``-2``, ``-3``... se preciso). Devolve o caminho."""
+        _require_extension(path)
+        data = _read_bytes(path)
+        for attempt in range(1, MAX_BACKUP_ATTEMPTS + 1):
+            suffix = "" if attempt == 1 else f"-{attempt}"
+            target = path.with_name(
+                f"{path.stem}.v{source_version}-backup{suffix}{PROJECT_EXTENSION}"
+            )
+            try:
+                # "xb": criação exclusiva; nunca substitui um arquivo existente.
+                with target.open("xb") as handle:
+                    handle.write(data)
+            except FileExistsError:
+                continue
+            except OSError as error:
+                with contextlib.suppress(OSError):
+                    target.unlink()  # não deixar backup incompleto
+                raise ProjectWriteError(
+                    f"Não foi possível criar o backup do projeto: {error.strerror or error}",
+                    target,
+                ) from error
+            _logger.info("Backup do projeto criado em %s", target)
+            return target
+        raise ProjectWriteError(f"Backups demais para {path.name}; remova os antigos.", path)
 
     def load(self, path: Path) -> AceClipProject:
         return self.open(path).project

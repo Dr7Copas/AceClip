@@ -63,7 +63,14 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 ## Projetos `.aceclip` (implementado na Fase 1.2)
 - `app/infrastructure/project_files/`: `schema_v1.py` (estrutura), `codec.py` (projeto ↔ documento, versão), `repository.py` (`JsonProjectRepository`), `errors.py`.
 - `app/infrastructure/filesystem/atomic_write.py`: gravação atômica usada pelo repositório e disponível para configurações futuras.
-- Ainda chamado diretamente; a interface usada pela camada de aplicação vem com os casos de uso (Etapa 1.4). Detalhes do formato em `PROJECT_FORMAT.md`.
+- Detalhes do formato em `PROJECT_FORMAT.md`.
+
+## Casos de uso de projeto (implementado na Fase 1.4)
+- `app/application/ports/project_store.py`: porta `ProjectStore` (`open`, `save`, `backup`), implementada por `JsonProjectRepository`.
+- `app/application/use_cases/project_document.py`: `ProjectDocument` — projeto aberto, caminho, `has_unsaved_changes` (compara `modified_at` com o último salvamento) e backup pendente.
+- `app/application/use_cases/projects.py`: `ProjectUseCases.create/open/save/save_as`. Falhas chegam como `ProjectOperationError` (mensagem para o usuário + caminho). `save_as` torna o caminho absoluto e acrescenta `.aceclip` se faltar.
+- Ligado em `core/bootstrap.py` como `AppContext.projects`. A interface (Etapa 1.7) usa só isso, nunca o repositório.
+- Exceção documentada: `projects.py` importa `ProjectStorageError` da infraestrutura apenas para traduzir o erro.
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

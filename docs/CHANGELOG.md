@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+### Fase 1 — Etapa 1.4 (casos de uso de projeto)
+- `ProjectUseCases` (criar, abrir, salvar, salvar como) com `ProjectDocument` (caminho, alterações não salvas, backup pendente).
+- Porta `ProjectStore` na camada de aplicação; erros traduzidos para `ProjectOperationError` com mensagem ao usuário.
+- `save_as` normaliza caminho (absoluto) e acrescenta `.aceclip`.
+- Backup automático do arquivo original antes de sobrescrever um projeto migrado; `JsonProjectRepository.backup` nunca sobrescreve backups existentes.
+- `AppContext.projects` disponível para a interface.
+- 26 novos testes.
+
 ### Fase 1 — Etapa 1.3 (migrações de formato)
 - Mecanismo de migração em `project_files/migrations.py`: cadeia N→N+1 em memória, sem alterar o original, com erros distintos para etapa ausente, dado inesperado e migração defeituosa.
 - `JsonProjectRepository.open()` devolve `LoadedProject` com versão de origem e indicação de migração; `load()` mantido.

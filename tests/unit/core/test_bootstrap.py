@@ -20,3 +20,14 @@ def test_bootstrap_logs_invalid_home_after_logging_is_ready(isolated_logging, ca
     assert context.paths.logs_dir == tmp_path / "AceClip" / "logs"
     warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert any("relativo" in r.getMessage() for r in warnings)
+
+
+def test_bootstrap_provides_project_use_cases(tmp_path, isolated_logging):
+    from app.application.use_cases import ProjectUseCases
+
+    context = bootstrap_runtime({APP_HOME_ENV: str(tmp_path)})
+
+    assert isinstance(context.projects, ProjectUseCases)
+    document = context.projects.create("Via contexto")
+    result = context.projects.save_as(document, tmp_path / "ctx")
+    assert context.projects.open(result.path).display_name == "Via contexto"

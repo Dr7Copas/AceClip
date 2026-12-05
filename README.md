@@ -10,13 +10,16 @@ Editor de vídeo desktop para Windows 10/11 x64. Esta é a fundação inicial do
 - Pasta raiz e repositório: `AceClip`
 
 ## Desenvolvimento
-Requisitos: Python 3.11+, Git e Windows 10/11 x64.
+Requisitos: Windows 10/11 x64, Git, Python 3.11+ (3.12 recomendado) e FFmpeg no PATH.
 
 ```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-.\.venv\Scripts\python.exe main.py
+winget install --id Python.Python.3.12 -e
+winget install --id Gyan.FFmpeg -e
+.\scripts\setup_dev.ps1
+.\.venv\Scripts\python.exe -m pytest
+.\scripts\run_dev.ps1
 ```
+
+O build FFmpeg do Gyan é GPL e serve apenas para desenvolvimento; a build distribuída ainda precisa de decisão de licença (ver `docs/DECISIONS.md`).
 
 Leia `CLAUDE.md` e `docs/` antes de implementar. Os recursos do roadmap ainda não estão implementados só por estarem documentados.

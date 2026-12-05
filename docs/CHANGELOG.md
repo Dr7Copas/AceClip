@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+### Fase 1 — Etapa 1.2 (salvar e abrir `.aceclip`)
+- `JsonProjectRepository` em `app/infrastructure/project_files`: salva e abre projetos no formato v1.
+- Esquema v1 estrito (pydantic): campos desconhecidos e tipos errados são recusados com mensagem que indica o campo.
+- Verificação de identidade e versão antes da validação; versões futuras pedem atualização do app.
+- Gravação atômica reutilizável (`filesystem/atomic_write.py`) com `fsync` e novas tentativas em `PermissionError`.
+- Arquivo de referência v1 versionado em `tests/fixtures/projects/`; teste garante que o formato gravado não muda sem querer.
+- 54 novos testes.
+
 ### Fase 1 — Etapa 1.1 (modelo de domínio)
 - `AceClipProject` reescrito como dataclass pura: UUID gerado, nome validado, datas com fuso obrigatórias, alterações atômicas que atualizam `modified_at`, igualdade por ID.
 - Novos value objects imutáveis: `FrameRate` (fração exata, presets 23,976–240 fps) e `Resolution` (pares, 16–16384 px, presets).

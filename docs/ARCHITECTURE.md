@@ -60,5 +60,10 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - `python -m app.core.diagnostics_cli`: imprime o relatório; saída 1 se houver ERRO. `scripts/check_environment.ps1` acrescenta Windows, Git, launcher `py` e GPU.
 - **Ainda não implementado:** validação de encoders (encode de teste) e detecção de hardware no app; o script só informa a GPU.
 
+## Projetos `.aceclip` (implementado na Fase 1.2)
+- `app/infrastructure/project_files/`: `schema_v1.py` (estrutura), `codec.py` (projeto ↔ documento, versão), `repository.py` (`JsonProjectRepository`), `errors.py`.
+- `app/infrastructure/filesystem/atomic_write.py`: gravação atômica usada pelo repositório e disponível para configurações futuras.
+- Ainda chamado diretamente; a interface usada pela camada de aplicação vem com os casos de uso (Etapa 1.4). Detalhes do formato em `PROJECT_FORMAT.md`.
+
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

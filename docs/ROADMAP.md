@@ -1,7 +1,7 @@
 # Roadmap
 
 - **Fase 0 — Fundação:** estrutura, identidade, ambiente, logs e testes. ✅ **Concluída em 2026-12-05** (ver CHANGELOG). Entregue: ambiente validado, git, lint/testes, logs, pastas do app, inicialização com `AppContext`, localização do FFmpeg, diagnóstico e testes de arquitetura. Não inclui: validação de encoders, detecção de GPU no app, CI.
-- **Fase 1 — Aplicativo/projetos:** navegação, criar/abrir/salvar `.aceclip`, migrações, configurações e tarefas. 🚧 **Em andamento:** 1.1 modelo de domínio ✅; 1.2 salvar/abrir ✅; 1.3 migrações ✅ (mecanismo; ainda não há versão 2); 1.4 casos de uso ✅; 1.5 tarefas em background ✅ (núcleo e ponte Qt; sem painel na interface); próximas: 1.6 configurações e recentes, 1.7 navegação na interface.
+- **Fase 1 — Aplicativo/projetos:** navegação, criar/abrir/salvar `.aceclip`, migrações, configurações e tarefas. 🚧 **Em andamento:** 1.1 modelo de domínio ✅; 1.2 salvar/abrir ✅; 1.3 migrações ✅ (mecanismo; ainda não há versão 2); 1.4 casos de uso ✅; 1.5 tarefas em background ✅ (núcleo e ponte Qt; sem painel na interface); 1.6 configurações e recentes ✅ (armazenamento e casos de uso; sem tela nem lista na interface); próxima: 1.7 navegação na interface.
 - **Fase 2 — Mídia/timeline:** importação, metadados, thumbnails, preview, timeline básica e render inicial.
 - **Fase 3 — Editor avançado:** keyframes, efeitos, transições, velocidade, áudio, snapping e undo/redo.
 - **Fase 4 — Gameplay Clips:** análise, sugestões de highlights, legendas, smart reframe e exportação vertical.

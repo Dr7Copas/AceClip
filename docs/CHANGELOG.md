@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+### Fase 1 — Etapa 1.6 (configurações e projetos recentes)
+- `AppSettings` e `RecentProjects` em `app/domain/preferences`; `path_key` unifica a comparação de caminhos (sem diferenciar maiúsculas).
+- `JsonPreferencesStore`: `settings.json` e `recent_projects.json` versionados em `config_dir`; arquivos inválidos preservados como `*.corrupt.json`, versões mais novas nunca sobrescritas; nada gravado até haver alteração.
+- `SettingsUseCases` e `RecentProjectsUseCases` (listar com indicação de arquivo ausente, registrar, remover, limpar; seguro entre threads).
+- `ProjectUseCases.create()` usa os padrões das configurações; abrir e salvar com sucesso registram o projeto nos recentes, sem nunca falhar por causa disso.
+- `AppContext.settings` e `AppContext.recent_projects`.
+- 51 novos testes.
+
 ### Fase 1 — Etapa 1.5 (tarefas em background)
 - `TaskManager` em `app/application/task_manager`: execução em threads com progresso, cancelamento cooperativo, logs e erros; estados com transições atômicas e evento final único, entregue antes de `result()`/`wait()` retornarem.
 - `QtTaskBridge` em `app/ui/tasks`: reemite eventos de tarefas como sinais Qt na thread da interface.

@@ -14,6 +14,7 @@ from pathlib import Path
 from app.application.ports import ProjectStore
 from app.application.use_cases.project_document import ProjectDocument
 from app.domain.errors import DomainValidationError
+from app.domain.preferences import AppSettings, path_key
 from app.domain.project import DEFAULT_PROJECT_NAME, AceClipProject, FrameRate, Resolution
 from app.domain.project.project import utc_now
 
@@ -41,17 +42,36 @@ class SaveResult:
     backup_path: Path | None = None
 
 
+ProjectUsedCallback = Callable[[Path, str], None]
+
+
 class ProjectUseCases:
-    def __init__(self, store: ProjectStore, clock: Callable[[], datetime] = utc_now) -> None:
+    def __init__(
+        self,
+        store: ProjectStore,
+        clock: Callable[[], datetime] = utc_now,
+        *,
+        settings: Callable[[], AppSettings] = AppSettings,
+        on_project_used: ProjectUsedCallback | None = None,
+    ) -> None:
+        """``settings`` fornece os padrões de novos projetos; ``on_project_used`` é chamado
+        após abrir ou salvar com sucesso (ex.: registrar em projetos recentes)."""
         self._store = store
         self._clock = clock
+        self._settings = settings
+        self._on_project_used = on_project_used
 
     def create(
         self,
         name: str = DEFAULT_PROJECT_NAME,
-        frame_rate: FrameRate = FrameRate.FPS_30,
-        resolution: Resolution = Resolution.FULL_HD,
+        frame_rate: FrameRate | None = None,
+        resolution: Resolution | None = None,
     ) -> ProjectDocument:
+        """Sem ``frame_rate``/``resolution``, usa os padrões das configurações."""
+        if frame_rate is None or resolution is None:
+            defaults = self._settings()
+            frame_rate = frame_rate or defaults.new_project_frame_rate
+            resolution = resolution or defaults.new_project_resolution
         try:
             project = AceClipProject.create(name, frame_rate, resolution, clock=self._clock)
         except DomainValidationError as error:
@@ -65,12 +85,14 @@ class ProjectUseCases:
             loaded = self._store.open(path)
         except ProjectStorageError as error:
             raise ProjectOperationError(str(error), error.path or path) from error
-        return ProjectDocument(
+        document = ProjectDocument(
             project=loaded.project,
             path=path,
             saved_modified_at=loaded.project.modified_at,
             pending_backup_version=loaded.source_version if loaded.migrated else None,
         )
+        self._notify_used(path, loaded.project.name)
+        return document
 
     def save(self, document: ProjectDocument) -> SaveResult:
         if document.path is None:
@@ -98,7 +120,17 @@ class ProjectUseCases:
             document.pending_backup_version = None
         document.path = target
         document.saved_modified_at = document.project.modified_at
+        self._notify_used(target, document.project.name)
         return SaveResult(target, backup_path)
+
+    def _notify_used(self, path: Path, name: str) -> None:
+        if self._on_project_used is None:
+            return
+        try:
+            self._on_project_used(path, name)
+        except Exception:
+            # Efeito secundário (ex.: projetos recentes): nunca invalida abrir/salvar.
+            _logger.warning("Falha ao registrar uso do projeto %s", path, exc_info=True)
 
 
 def normalize_path(path: Path | str) -> Path:
@@ -113,4 +145,4 @@ def with_project_extension(path: Path) -> Path:
 
 def same_file(first: Path, second: Path) -> bool:
     # Windows não diferencia maiúsculas/minúsculas em caminhos.
-    return os.path.normcase(os.path.abspath(first)) == os.path.normcase(os.path.abspath(second))
+    return path_key(os.path.abspath(first)) == path_key(os.path.abspath(second))

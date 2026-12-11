@@ -39,3 +39,37 @@ def test_bootstrap_provides_task_manager(tmp_path, isolated_logging):
         assert context.tasks.submit("contexto", lambda ctx: 42).result(5) == 42
     finally:
         assert context.tasks.shutdown(wait=True, timeout=5)
+
+
+def test_bootstrap_writes_no_preferences_until_changed(tmp_path, isolated_logging):
+    context = bootstrap_runtime({APP_HOME_ENV: str(tmp_path)})
+    try:
+        config = tmp_path / "config"
+        assert not config.exists() or list(config.iterdir()) == []
+        assert context.recent_projects.list() == []
+    finally:
+        context.tasks.shutdown()
+
+
+def test_bootstrap_wires_settings_and_recent_projects(tmp_path, isolated_logging):
+    from app.domain.project import FrameRate
+
+    context = bootstrap_runtime({APP_HOME_ENV: str(tmp_path)})
+    try:
+        context.settings.update(new_project_frame_rate=FrameRate.FPS_60)
+        document = context.projects.create("Recente")
+        (tmp_path / "Área").mkdir()
+        result = context.projects.save_as(document, tmp_path / "Área" / "recente")
+
+        assert document.project.frame_rate == FrameRate.FPS_60
+        entries = context.recent_projects.list()
+        assert [(e.path, e.name, e.exists) for e in entries] == [(result.path, "Recente", True)]
+    finally:
+        context.tasks.shutdown()
+
+    reloaded = bootstrap_runtime({APP_HOME_ENV: str(tmp_path)})
+    try:
+        assert reloaded.settings.current.new_project_frame_rate == FrameRate.FPS_60
+        assert len(reloaded.recent_projects.list()) == 1
+    finally:
+        reloaded.tasks.shutdown()

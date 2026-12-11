@@ -19,6 +19,10 @@
 - **`app/modules`** são áreas por funcionalidade (Gameplay Clips, Music Edits...). Podem usar `domain`, `application` e `ui`, mas não `infrastructure` nem `core`; serviços concretos chegam por injeção a partir de `core/bootstrap.py`.
 - Imports sempre absolutos (`from app...`).
 
+- **Preferências como tipos do domínio** (2026-12-11, Etapa 1.6): `AppSettings` e `RecentProjects` ficam em `app/domain/preferences/` (só biblioteca padrão), porque a infraestrutura não pode importar a aplicação e precisa construí-los ao ler os arquivos. O esquema pydantic fica na infraestrutura.
+- **Só preferências com consumidor real**: cada configuração nova exige quem a use e nova versão de `settings.json`. Hoje: taxa de quadros e resolução padrão de novos projetos e limite de projetos recentes.
+- **Erros de gravação de preferências como `OSError`**: a porta declara que `save_*` levanta `OSError`; `PreferencesWriteError` é subclasse. Assim a aplicação não importa a infraestrutura (diferente da exceção documentada em `projects.py`).
+
 ## Ambiente e ferramentas
 - Desenvolvimento em Python 3.12; mínimo suportado 3.11. O `ruff` usa `target-version = "py311"` e rejeita sintaxe exclusiva do 3.12. APIs da biblioteca padrão novas no 3.12 **não** são detectadas: um teste real em 3.11 (CI) continua pendente.
 - FFmpeg de desenvolvimento: build GPL do Gyan via winget. **Pendente:** decidir build LGPL ou GPL para distribuição antes da Fase 8 (afeta o que pode ser redistribuído junto com um app proprietário).

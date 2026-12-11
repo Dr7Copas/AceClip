@@ -224,3 +224,63 @@ def test_failed_backup_does_not_overwrite_original(migrated_file, monkeypatch):
 
     assert path.read_bytes() == original
     assert document.pending_backup_version == 0
+
+
+# --- padrões de configurações e uso registrado ------------------------------------
+def test_create_uses_settings_defaults(clock):
+    from app.domain.preferences import AppSettings
+
+    settings = AppSettings(FrameRate.FPS_60, Resolution.VERTICAL_FULL_HD)
+    use_cases = ProjectUseCases(JsonProjectRepository(), clock=clock, settings=lambda: settings)
+
+    project = use_cases.create().project
+    explicit = use_cases.create(frame_rate=FrameRate.PAL_25).project
+
+    assert (project.frame_rate, project.resolution) == (
+        FrameRate.FPS_60,
+        Resolution.VERTICAL_FULL_HD,
+    )
+    assert (explicit.frame_rate, explicit.resolution) == (
+        FrameRate.PAL_25,
+        Resolution.VERTICAL_FULL_HD,
+    )
+
+
+def test_project_use_is_reported_after_open_and_save_only(clock, tmp_path):
+    used = []
+    use_cases = ProjectUseCases(
+        JsonProjectRepository(), clock=clock, on_project_used=lambda p, n: used.append((p, n))
+    )
+    document = use_cases.create("Clipe")
+    assert used == []
+
+    result = use_cases.save_as(document, tmp_path / "clipe")
+    use_cases.save(document)
+    use_cases.open(result.path)
+
+    assert used == [(result.path, "Clipe")] * 3
+
+
+def test_failed_operations_are_not_reported(clock, tmp_path):
+    used = []
+    use_cases = ProjectUseCases(
+        JsonProjectRepository(), clock=clock, on_project_used=lambda p, n: used.append(p)
+    )
+    with pytest.raises(ProjectOperationError):
+        use_cases.open(tmp_path / "nao_existe.aceclip")
+    assert used == []
+
+
+def test_report_failure_never_breaks_open_or_save(clock, tmp_path, caplog):
+    def broken(path, name):
+        raise OSError("APPDATA somente leitura")
+
+    use_cases = ProjectUseCases(JsonProjectRepository(), clock=clock, on_project_used=broken)
+    document = use_cases.create("Clipe")
+
+    result = use_cases.save_as(document, tmp_path / "clipe")
+    reopened = use_cases.open(result.path)
+
+    assert result.path.is_file()
+    assert reopened.display_name == "Clipe"
+    assert any("registrar uso" in r.getMessage() for r in caplog.records)

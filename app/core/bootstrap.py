@@ -1,7 +1,7 @@
 """Inicialização do runtime do AceClip (sem widgets).
 
 Ponto único onde as peças de infraestrutura são montadas. Serviços futuros
-(ex.: configurações) devem ser criados aqui e
+(ex.: mídia, render) devem ser criados aqui e
 expostos via ``AppContext``, em vez de instanciados por widgets.
 """
 
@@ -12,10 +12,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.application.task_manager import TaskManager
-from app.application.use_cases import ProjectUseCases
+from app.application.use_cases import (
+    ProjectUseCases,
+    RecentProjectsUseCases,
+    SettingsUseCases,
+)
 from app.core.logging_bootstrap import setup_logging
 from app.infrastructure.filesystem import AppPaths, resolve_app_paths_with_fallback
 from app.infrastructure.logging.qt_messages import install_qt_message_handler
+from app.infrastructure.preferences import JsonPreferencesStore
 from app.infrastructure.project_files import JsonProjectRepository
 
 _logger = logging.getLogger(__name__)
@@ -25,6 +30,8 @@ _logger = logging.getLogger(__name__)
 class AppContext:
     paths: AppPaths
     log_file: Path | None
+    settings: SettingsUseCases
+    recent_projects: RecentProjectsUseCases
     projects: ProjectUseCases
     tasks: TaskManager
 
@@ -38,9 +45,23 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         "Pastas: config=%s dados=%s cache=%s", paths.config_dir, paths.data_dir, paths.cache_dir
     )
     install_qt_message_handler()
+
+    # Depois dos logs: problemas nos arquivos de preferências viram avisos no log.
+    preferences = JsonPreferencesStore(paths.config_dir)
+    settings = SettingsUseCases(preferences)
+    recent_projects = RecentProjectsUseCases(
+        preferences, limit=lambda: settings.current.recent_projects_limit
+    )
+    projects = ProjectUseCases(
+        JsonProjectRepository(),
+        settings=lambda: settings.current,
+        on_project_used=recent_projects.record,
+    )
     return AppContext(
         paths=paths,
         log_file=log_file,
-        projects=ProjectUseCases(JsonProjectRepository()),
+        settings=settings,
+        recent_projects=recent_projects,
+        projects=projects,
         tasks=TaskManager(),
     )

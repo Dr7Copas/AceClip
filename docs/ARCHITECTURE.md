@@ -27,7 +27,7 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 
 ## Inicialização (implementado na Fase 0.5)
 `main.py` → `app.core.application.run()`:
-1. `app/core/bootstrap.py::bootstrap_runtime` resolve as pastas, configura logs e hooks e devolve um `AppContext` (sem widgets). É a raiz de composição: serviços (projetos, tarefas e, futuramente, configurações) são criados aqui e passados adiante, nunca instanciados por widgets.
+1. `app/core/bootstrap.py::bootstrap_runtime` resolve as pastas, configura logs e hooks e devolve um `AppContext` (sem widgets). É a raiz de composição: serviços (configurações, recentes, projetos e tarefas) são criados aqui e passados adiante, nunca instanciados por widgets.
 2. `application.py` cria/reutiliza o `QApplication`, aplica identidade e estilo, abre a `MainWindow` e devolve o código de saída do `exec()`.
 
 `run(argv, environ)` aceita ambiente injetado, o que permite testar o ciclo completo com `ACECLIP_HOME` temporário.
@@ -80,6 +80,15 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - Eventos (`STARTED`, `PROGRESS`, `FINISHED`, com `TaskSnapshot` imutável) chegam aos ouvintes **na thread da tarefa**. A interface usa `app/ui/tasks/QtTaskBridge`, que reemite como sinais Qt entregues na thread da interface.
 - Ligado como `AppContext.tasks`; `run()` chama `shutdown_services()` ao sair (cancela tudo e espera até 5 s).
 - Limitações: threads servem para E/S e para coordenar subprocessos; trabalho pesado de CPU (ex.: FFmpeg) deve rodar em subprocesso dentro da tarefa. Ainda não há fila com prioridades, retentativa nem painel de tarefas na interface.
+
+## Configurações e projetos recentes (implementado na Fase 1.6)
+- Tipos em `app/domain/preferences/`: `AppSettings` (taxa de quadros e resolução padrão de novos projetos; limite de recentes, 1–50, padrão 10) e `RecentProjects` (mais recente primeiro, sem caminhos repetidos ignorando maiúsculas, com limite). `path_key` é a chave única de comparação de caminhos, também usada por `same_file`.
+- Arquivos em `config_dir` (`%APPDATA%\AceClip`): `settings.json` (`format_name` `AceClip.settings`) e `recent_projects.json` (`AceClip.recent_projects`), ambos `format_version` 1, JSON UTF-8, campos desconhecidos recusados, gravação atômica. Nada é gravado até algo mudar.
+- `app/infrastructure/preferences/JsonPreferencesStore`: ler nunca derruba o app. Arquivo ausente ou ilegível → padrões. Arquivo inválido → preservado como `*.corrupt.json` (`-2`, `-3`... sem sobrescrever) e padrões. Versão mais nova → padrões, arquivo intacto e protegido contra gravação nesta sessão. Falha ao gravar → `PreferencesWriteError` (`OSError`).
+- Aplicação (`use_cases/preferences.py`): `SettingsUseCases.current` / `update(**alterações)` (valida, grava e só então troca o valor; falha mantém o anterior). `RecentProjectsUseCases.list()` (entradas com `exists`; arquivos ausentes não são removidos sozinhos — disco desconectado é normal), `record`, `remove`, `clear`; relê o arquivo antes de cada alteração e serializa alterações entre threads.
+- `ProjectUseCases` recebe `settings` (padrões de `create()` sem parâmetros) e `on_project_used`, chamado só depois de abrir ou salvar com sucesso. Falha ao registrar recentes vira aviso no log e nunca invalida a operação.
+- Ligado em `core/bootstrap.py` como `AppContext.settings` e `AppContext.recent_projects`, carregados depois dos logs.
+- Limitações: ainda não há tela de configurações nem lista de recentes na interface (Etapa 1.7); com duas instâncias abertas, a última gravação vence; o usuário não é avisado na interface quando um arquivo inválido é substituído pelos padrões (só no log). `RecentProjectsUseCases.list()` verifica a existência de cada arquivo (`os.path.exists`), o que pode travar segundos numa unidade de rede desconectada: a interface deve chamá-lo via `TaskManager`, nunca na thread da interface. `last_used_at` é atualizado ao abrir e ao salvar.
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

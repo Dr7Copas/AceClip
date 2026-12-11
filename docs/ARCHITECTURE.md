@@ -27,7 +27,7 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 
 ## Inicialização (implementado na Fase 0.5)
 `main.py` → `app.core.application.run()`:
-1. `app/core/bootstrap.py::bootstrap_runtime` resolve as pastas, configura logs e hooks e devolve um `AppContext` (sem widgets). É a raiz de composição: serviços futuros (configurações, repositório de projetos, tarefas) são criados aqui e passados adiante, nunca instanciados por widgets.
+1. `app/core/bootstrap.py::bootstrap_runtime` resolve as pastas, configura logs e hooks e devolve um `AppContext` (sem widgets). É a raiz de composição: serviços (projetos, tarefas e, futuramente, configurações) são criados aqui e passados adiante, nunca instanciados por widgets.
 2. `application.py` cria/reutiliza o `QApplication`, aplica identidade e estilo, abre a `MainWindow` e devolve o código de saída do `exec()`.
 
 `run(argv, environ)` aceita ambiente injetado, o que permite testar o ciclo completo com `ACECLIP_HOME` temporário.
@@ -71,6 +71,15 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - `app/application/use_cases/projects.py`: `ProjectUseCases.create/open/save/save_as`. Falhas chegam como `ProjectOperationError` (mensagem para o usuário + caminho). `save_as` torna o caminho absoluto e acrescenta `.aceclip` se faltar.
 - Ligado em `core/bootstrap.py` como `AppContext.projects`. A interface (Etapa 1.7) usa só isso, nunca o repositório.
 - Exceção documentada: `projects.py` importa `ProjectStorageError` da infraestrutura apenas para traduzir o erro.
+
+## Tarefas em background (implementado na Fase 1.5)
+- `app/application/task_manager/` (sem Qt): `TaskManager.submit(nome, função)` roda a função num `ThreadPoolExecutor` (2 threads por padrão) e devolve um `TaskHandle` (`status`, `snapshot()`, `cancel()`, `wait()`, `result()`).
+- A função recebe um `TaskContext`: `report_progress(fração 0–1 ou None, mensagem)`, `raise_if_cancelled()`, `cancellation.wait(s)` e um logger `app.tasks.<nome>`.
+- Cancelamento **cooperativo**: a tarefa precisa consultar o token; tarefa que nunca começou termina `CANCELLED` sem rodar. Estados: `PENDING → RUNNING → SUCCEEDED | FAILED | CANCELLED`, com transições atômicas e um único evento `FINISHED` por tarefa.
+- Erros da função viram `FAILED`, são registrados no log com traceback e relançados por `result()`. Ouvinte com defeito é registrado e ignorado. `FINISHED` é entregue antes de `wait()`/`result()`/`shutdown()` retornarem; por isso um ouvinte nunca deve chamar `wait()`/`result()` da própria tarefa.
+- Eventos (`STARTED`, `PROGRESS`, `FINISHED`, com `TaskSnapshot` imutável) chegam aos ouvintes **na thread da tarefa**. A interface usa `app/ui/tasks/QtTaskBridge`, que reemite como sinais Qt entregues na thread da interface.
+- Ligado como `AppContext.tasks`; `run()` chama `shutdown_services()` ao sair (cancela tudo e espera até 5 s).
+- Limitações: threads servem para E/S e para coordenar subprocessos; trabalho pesado de CPU (ex.: FFmpeg) deve rodar em subprocesso dentro da tarefa. Ainda não há fila com prioridades, retentativa nem painel de tarefas na interface.
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

@@ -31,3 +31,11 @@ def test_bootstrap_provides_project_use_cases(tmp_path, isolated_logging):
     document = context.projects.create("Via contexto")
     result = context.projects.save_as(document, tmp_path / "ctx")
     assert context.projects.open(result.path).display_name == "Via contexto"
+
+
+def test_bootstrap_provides_task_manager(tmp_path, isolated_logging):
+    context = bootstrap_runtime({APP_HOME_ENV: str(tmp_path)})
+    try:
+        assert context.tasks.submit("contexto", lambda ctx: 42).result(5) == 42
+    finally:
+        assert context.tasks.shutdown(wait=True, timeout=5)

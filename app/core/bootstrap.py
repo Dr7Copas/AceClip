@@ -1,7 +1,7 @@
 """Inicialização do runtime do AceClip (sem widgets).
 
 Ponto único onde as peças de infraestrutura são montadas. Serviços futuros
-(configurações, repositório de projetos, tarefas) devem ser criados aqui e
+(ex.: configurações) devem ser criados aqui e
 expostos via ``AppContext``, em vez de instanciados por widgets.
 """
 
@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.application.task_manager import TaskManager
 from app.application.use_cases import ProjectUseCases
 from app.core.logging_bootstrap import setup_logging
 from app.infrastructure.filesystem import AppPaths, resolve_app_paths_with_fallback
@@ -25,6 +26,7 @@ class AppContext:
     paths: AppPaths
     log_file: Path | None
     projects: ProjectUseCases
+    tasks: TaskManager
 
 
 def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
@@ -40,4 +42,5 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         paths=paths,
         log_file=log_file,
         projects=ProjectUseCases(JsonProjectRepository()),
+        tasks=TaskManager(),
     )

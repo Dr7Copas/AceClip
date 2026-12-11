@@ -2,6 +2,13 @@
 
 ## Não lançado
 
+### Fase 1 — Etapa 1.5 (tarefas em background)
+- `TaskManager` em `app/application/task_manager`: execução em threads com progresso, cancelamento cooperativo, logs e erros; estados com transições atômicas e evento final único, entregue antes de `result()`/`wait()` retornarem.
+- `QtTaskBridge` em `app/ui/tasks`: reemite eventos de tarefas como sinais Qt na thread da interface.
+- `AppContext.tasks`; tarefas canceladas e aguardadas (até 5 s) ao fechar o app.
+- Corrigido nos testes: `run()` deixava um pedido de saída pendente (última janela fechada) que encerrava o próximo loop de eventos.
+- 22 novos testes.
+
 ### Fase 1 — Etapa 1.4 (casos de uso de projeto)
 - `ProjectUseCases` (criar, abrir, salvar, salvar como) com `ProjectDocument` (caminho, alterações não salvas, backup pendente).
 - Porta `ProjectStore` na camada de aplicação; erros traduzidos para `ProjectOperationError` com mensagem ao usuário.

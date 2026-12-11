@@ -12,6 +12,7 @@ from app.ui.main_window import MainWindow
 
 APP_NAME = "AceClip"
 QT_STYLE = "Fusion"
+SHUTDOWN_TIMEOUT_SECONDS = 5.0
 
 _logger = logging.getLogger(__name__)
 
@@ -36,6 +37,12 @@ def create_main_window(context: AppContext) -> MainWindow:
     return MainWindow()
 
 
+def shutdown_services(context: AppContext) -> None:
+    """Cancela tarefas em andamento e espera um tempo limitado antes de sair."""
+    if not context.tasks.shutdown(wait=True, timeout=SHUTDOWN_TIMEOUT_SECONDS):
+        _logger.warning("Encerrando com tarefas ainda em execução")
+
+
 def run(argv: Sequence[str] | None = None, environ: Mapping[str, str] = os.environ) -> int:
     """Executa o AceClip e devolve o código de saída do processo."""
     context = bootstrap_runtime(environ)
@@ -46,6 +53,9 @@ def run(argv: Sequence[str] | None = None, environ: Mapping[str, str] = os.envir
     window.show()
     _logger.info("Janela principal aberta")
 
-    exit_code = qt_app.exec()
+    try:
+        exit_code = qt_app.exec()
+    finally:
+        shutdown_services(context)
     _logger.info("AceClip encerrado (código %s)", exit_code)
     return exit_code

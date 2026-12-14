@@ -123,9 +123,15 @@ class Workspace:
 
 
 _FORBIDDEN_IN_FILE_NAMES = '<>:"/\\|?*'
+# Nomes de dispositivo do Windows: reservados mesmo com extensão (ex.: CON.aceclip no Windows 10).
+_RESERVED_DEVICE_NAMES = frozenset(
+    ["CON", "PRN", "AUX", "NUL"] + [f"{p}{n}" for p in ("COM", "LPT") for n in range(1, 10)]
+)
 
 
 def _safe_file_name(name: str) -> str:
     cleaned = "".join("_" if c in _FORBIDDEN_IN_FILE_NAMES or ord(c) < 32 else c for c in name)
     cleaned = cleaned.strip().rstrip(".")
+    if cleaned.split(".")[0].rstrip().upper() in _RESERVED_DEVICE_NAMES:
+        cleaned = f"_{cleaned}"
     return cleaned or "Projeto"

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QMessageBox, QWidget
 
 from app.application.ports import CloseDecision
@@ -16,6 +17,7 @@ class QtUserPrompts:
     def ask_unsaved_changes(self, project_name: str) -> CloseDecision:
         box = QMessageBox(self._parent)
         box.setIcon(QMessageBox.Icon.Warning)
+        box.setTextFormat(Qt.TextFormat.PlainText)  # o nome é texto do usuário
         box.setWindowTitle("Alterações não salvas")
         box.setText(f"Salvar as alterações em “{project_name}”?")
         box.setInformativeText("Se você não salvar, as alterações serão perdidas.")

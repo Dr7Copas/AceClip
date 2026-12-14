@@ -22,7 +22,13 @@ from app.application.use_cases import (
     Workspace,
 )
 from app.domain.preferences import AppSettings
-from app.ui.dialogs import NewProjectDialog, NewProjectRequest, QtUserPrompts
+from app.ui.dialogs import (
+    NewProjectDialog,
+    NewProjectRequest,
+    QtUserPrompts,
+    SettingsChoice,
+    SettingsDialog,
+)
 from app.ui.screens import EditorScreen, StartScreen
 from app.ui.style import WINDOW_STYLESHEET
 from app.ui.tasks import TaskRunner
@@ -30,6 +36,7 @@ from app.ui.tasks import TaskRunner
 APP_TITLE = "AceClip"
 
 AskNewProject = Callable[[AppSettings, QWidget], NewProjectRequest | None]
+AskSettings = Callable[[AppSettings, QWidget], SettingsChoice | None]
 
 
 def ask_new_project_with_dialog(defaults: AppSettings, parent: QWidget) -> NewProjectRequest | None:
@@ -37,6 +44,13 @@ def ask_new_project_with_dialog(defaults: AppSettings, parent: QWidget) -> NewPr
     if dialog.exec() != QDialog.DialogCode.Accepted:
         return None
     return dialog.request()
+
+
+def ask_settings_with_dialog(current: AppSettings, parent: QWidget) -> SettingsChoice | None:
+    dialog = SettingsDialog(current, parent)
+    if dialog.exec() != QDialog.DialogCode.Accepted:
+        return None
+    return dialog.choice()
 
 
 class MainWindow(QMainWindow):
@@ -49,6 +63,7 @@ class MainWindow(QMainWindow):
         *,
         prompts: UserPrompts | None = None,
         ask_new_project: AskNewProject = ask_new_project_with_dialog,
+        ask_settings: AskSettings = ask_settings_with_dialog,
     ) -> None:
         super().__init__()
         self.setWindowTitle(APP_TITLE)
@@ -60,6 +75,7 @@ class MainWindow(QMainWindow):
         self._settings = settings
         self._prompts = prompts or QtUserPrompts(self)
         self._ask_new_project = ask_new_project
+        self._ask_settings = ask_settings
         self._runner = TaskRunner(tasks, self)
         self._recent_request = 0
         self.workspace = Workspace(projects, self._prompts)
@@ -94,6 +110,7 @@ class MainWindow(QMainWindow):
             "Salvar &como…", self.workspace.save_as, QKeySequence("Ctrl+Shift+S")
         )
         self.close_project_action = action("&Fechar projeto", self.workspace.close_project)
+        self.settings_action = action("Confi&gurações…", self.edit_settings, QKeySequence("Ctrl+,"))
         self.quit_action = action("Sai&r", self.close, QKeySequence("Ctrl+Q"))
 
         file_menu = self.menuBar().addMenu("&Arquivo")
@@ -102,6 +119,8 @@ class MainWindow(QMainWindow):
         file_menu.addActions([self.save_action, self.save_as_action])
         file_menu.addSeparator()
         file_menu.addAction(self.close_project_action)
+        file_menu.addSeparator()
+        file_menu.addAction(self.settings_action)
         file_menu.addSeparator()
         file_menu.addAction(self.quit_action)
 
@@ -118,6 +137,24 @@ class MainWindow(QMainWindow):
         if request is None:
             return False
         return self.workspace.new_project(request.name, request.frame_rate, request.resolution)
+
+    def edit_settings(self) -> None:
+        current = self._settings.current
+        choice = self._ask_settings(current, self)
+        if choice is None:
+            return
+        try:
+            self._settings.update(
+                new_project_frame_rate=choice.new_project_frame_rate,
+                new_project_resolution=choice.new_project_resolution,
+                recent_projects_limit=choice.recent_projects_limit,
+            )
+        except PreferencesOperationError as error:
+            self._prompts.show_error("Configurações", error.message)
+            return
+        limit_changed = choice.recent_projects_limit != current.recent_projects_limit
+        if limit_changed and self.current_screen is self.start_screen:
+            self.refresh_recent_projects()
 
     def refresh_recent_projects(self) -> None:
         """Carrega a lista em background: checar arquivos pode demorar (unidades de rede)."""

@@ -8,7 +8,7 @@ from app.application.use_cases import ProjectUseCases, RecentProjectsUseCases, S
 from app.domain.project import FrameRate, Resolution
 from app.infrastructure.preferences import JsonPreferencesStore
 from app.infrastructure.project_files import JsonProjectRepository
-from app.ui.dialogs import NewProjectRequest
+from app.ui.dialogs import NewProjectRequest, SettingsChoice, SettingsDialog
 from app.ui.main_window import MainWindow
 from app.ui.screens.start_screen import MISSING_SUFFIX
 
@@ -45,7 +45,12 @@ def new_requests():
 
 
 @pytest.fixture
-def window(qtbot, services, prompts, new_requests):
+def settings_choices():
+    return []
+
+
+@pytest.fixture
+def window(qtbot, services, prompts, new_requests, settings_choices):
     def ask_new_project(defaults, parent):
         return new_requests.pop(0) if new_requests else None
 
@@ -56,6 +61,7 @@ def window(qtbot, services, prompts, new_requests):
         services.tasks,
         prompts=prompts,
         ask_new_project=ask_new_project,
+        ask_settings=lambda current, parent: settings_choices.pop(0) if settings_choices else None,
     )
     # Só quando o pytest-qt fecha a janela no fim do teste: descartar o que ficou sem salvar.
     # Durante o teste, uma pergunta inesperada continua falhando (lista de respostas vazia).
@@ -248,3 +254,93 @@ def test_recent_list_keyboard_activation(qtbot, window, services, tmp_path, new_
 
     assert window.current_screen is window.editor_screen
     assert prompts.asked_unsaved == []
+
+
+# --- configurações -----------------------------------------------------------------
+
+
+def choice(rate=FrameRate.FPS_60, size=Resolution.VERTICAL_FULL_HD, limit=3):
+    return SettingsChoice(rate, size, limit)
+
+
+def test_settings_action_saves_and_new_projects_use_them(window, services, settings_choices):
+    settings_choices.append(choice())
+
+    window.settings_action.trigger()
+
+    current = services.settings.current
+    assert current.new_project_frame_rate == FrameRate.FPS_60
+    assert current.new_project_resolution == Resolution.VERTICAL_FULL_HD
+    assert current.recent_projects_limit == 3
+
+
+def test_settings_cancelled_changes_nothing(window, services):
+    before = services.settings.current
+    window.settings_action.trigger()
+    assert services.settings.current == before
+
+
+def test_lowering_recent_limit_refreshes_start_screen(
+    qtbot, window, services, settings_choices, tmp_path
+):
+    for name in ("a", "b", "c"):
+        services.recent.record(tmp_path / f"{name}.aceclip", name.upper())
+    window.refresh_recent_projects()
+    wait_recent_loaded(qtbot, window)
+    assert len(recent_texts(window)) == 3
+
+    settings_choices.append(choice(limit=1))
+    window.settings_action.trigger()
+    wait_recent_loaded(qtbot, window)
+
+    assert [text.split("\n")[0] for text in recent_texts(window)] == ["C"]
+
+
+def test_settings_write_failure_shows_error(
+    window, services, settings_choices, prompts, monkeypatch
+):
+    def fail(settings):
+        raise OSError("disco cheio")
+
+    monkeypatch.setattr(services.settings._store, "save_settings", fail)
+    before = services.settings.current
+    settings_choices.append(choice())
+
+    window.settings_action.trigger()
+
+    assert prompts.errors == [("Configurações", "disco cheio")]
+    assert services.settings.current == before
+
+
+def test_settings_dialog_shows_current_values(qtbot, services):
+    services.settings.update(
+        new_project_frame_rate=FrameRate(48),
+        new_project_resolution=Resolution(2000, 1000),
+        recent_projects_limit=7,
+    )
+    dialog = SettingsDialog(services.settings.current)
+    qtbot.addWidget(dialog)
+
+    assert dialog.choice() == SettingsChoice(FrameRate(48), Resolution(2000, 1000), 7)
+    assert dialog.recent_limit_spin.minimum() == 1
+    assert dialog.recent_limit_spin.maximum() == 50
+
+
+def test_create_button_disabled_for_blank_name(qtbot, services):
+    from app.ui.dialogs import NewProjectDialog
+
+    dialog = NewProjectDialog(services.settings.current)
+    qtbot.addWidget(dialog)
+    assert dialog.create_button.isEnabled()
+
+    dialog.name_edit.setText("   ")
+    assert not dialog.create_button.isEnabled()
+    dialog.name_edit.setText("ok")
+    assert dialog.create_button.isEnabled()
+
+
+def test_project_name_is_shown_as_plain_text(window, new_requests):
+    create_project(window, new_requests, "<b>x</b>")
+
+    assert window.editor_screen.name_label.textFormat() == Qt.TextFormat.PlainText
+    assert window.editor_screen.name_label.text() == "<b>x</b>"

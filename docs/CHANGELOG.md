@@ -2,6 +2,13 @@
 
 ## Não lançado
 
+### Fase 1 — Etapa 1.8 (configurações e fechamento)
+- Arquivo → Configurações (Ctrl+,): padrões de novos projetos e limite de projetos recentes.
+- Campos de formato compartilhados entre os diálogos; “Criar” desabilitado com nome em branco.
+- Nomes reservados do Windows não são mais sugeridos como nome de arquivo; nomes de projeto exibidos como texto puro.
+- 12 novos testes.
+- **Fase 1 concluída** (itens que não entram: ver `ROADMAP.md`).
+
 ### Fase 1 — Etapa 1.7 (navegação na interface)
 - `Workspace` (aplicação, sem Qt): fluxos novo/abrir/salvar/salvar como/fechar com pergunta única sobre alterações não salvas; porta `UserPrompts`.
 - Janela única com tela inicial (Novo, Abrir, Projetos recentes carregados em background, arquivos ausentes marcados) e tela do projeto (dados do projeto e aviso de que mídia/timeline são da Fase 2).

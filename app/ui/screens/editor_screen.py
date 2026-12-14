@@ -4,6 +4,7 @@ Mostra apenas o que existe hoje: dados do projeto. Importação de mídia, previ
 timeline ainda não existem (Fase 2) e a tela diz isso, sem controles falsos.
 """
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFormLayout, QLabel, QVBoxLayout, QWidget
 
 from app.application.use_cases import ProjectDocument
@@ -33,6 +34,9 @@ class EditorScreen(QWidget):
         self.path_label = QLabel()
         self.path_label.setWordWrap(True)
         self.state_label = QLabel()
+        # Nome e caminho são texto do usuário: nunca interpretar como HTML.
+        self.name_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.path_label.setTextFormat(Qt.TextFormat.PlainText)
         details.addRow("Taxa de quadros:", self.frame_rate_label)
         details.addRow("Resolução:", self.resolution_label)
         details.addRow("Arquivo:", self.path_label)

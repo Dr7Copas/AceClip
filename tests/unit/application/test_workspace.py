@@ -183,3 +183,22 @@ def test_open_dialog_starts_in_last_folder(workspace, prompts, tmp_path):
     workspace.open_project()
 
     assert seen == [tmp_path]
+
+
+@pytest.mark.parametrize(
+    ("name", "suggested"),
+    [
+        ("CON", "_CON.aceclip"),
+        ("com1.final", "_com1.final.aceclip"),
+        ("Lpt9", "_Lpt9.aceclip"),
+        ("Console", "Console.aceclip"),
+        ("COM10", "COM10.aceclip"),
+    ],
+)
+def test_reserved_windows_device_names_are_prefixed(workspace, prompts, name, suggested):
+    new(workspace, name)
+    prompts.save_paths.append(None)
+
+    workspace.save_as()
+
+    assert prompts.suggested_save_paths[-1].name == suggested

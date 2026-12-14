@@ -25,10 +25,24 @@ class PreviewSource:
     speed: Fraction
     has_picture: bool
     audio_track: int | None  # posição entre as faixas de áudio do arquivo; None = sem som
+    volume: int = 100  # em %, do clipe de áudio
+    fade_in: int = 0  # quadros
+    fade_out: int = 0
+    duration: int = 0
 
     def seconds_at(self, frame: int, frame_rate: FrameRate) -> Fraction:
         elapsed = frames_to_seconds(max(0, frame - self.clip_start), frame_rate)
         return self.source_in + elapsed * self.speed
+
+    def gain_at(self, frame: int) -> float:
+        """Volume com os fades no quadro (1.0 = original; a exportação é a referência)."""
+        offset = max(0, min(frame - self.clip_start, self.duration))
+        gain = self.volume / 100
+        if self.fade_in:
+            gain *= min(1.0, offset / self.fade_in)
+        if self.fade_out:
+            gain *= min(1.0, (self.duration - offset) / self.fade_out)
+        return gain
 
 
 def preview_at(project: AceClipProject, frame: int) -> PreviewSource | None:
@@ -82,4 +96,16 @@ def _source(
     if audio is not None:
         indexes = [stream.index for stream in media.info.audio]
         track = indexes.index(audio.stream_index)
-    return PreviewSource(media, clip.start, clip.source_in, clip.speed, has_picture, track)
+    sound = audio or clip
+    return PreviewSource(
+        media,
+        clip.start,
+        clip.source_in,
+        clip.speed,
+        has_picture,
+        track,
+        volume=audio.volume.base if audio else 100,
+        fade_in=sound.fade_in,
+        fade_out=sound.fade_out,
+        duration=clip.duration,
+    )

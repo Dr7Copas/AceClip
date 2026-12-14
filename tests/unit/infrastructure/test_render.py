@@ -162,3 +162,27 @@ def test_encoder_check_uses_the_same_features_as_export():
 
     assert "libx264" in seen["args"] and "aac" in seen["args"]
     assert "[v]" in seen["graph"] and "[a]" in seen["graph"]
+
+
+def test_volume_fades_and_limiter_in_the_graph():
+    source = media()
+    audio = (
+        AudioPiece(
+            source, 1, Fraction(0), Fraction(0), Fraction(4), volume=150, fade_in=Fraction(1),
+            fade_out=Fraction(2),
+        ),
+    )  # fmt: skip
+    video = (VideoSegment(60, source, offset=30, clip_frames=120, fade_in=45, fade_out=30),)
+    built = build_graph(RenderPlan(NTSC, 640, 360, 60, video, audio))[1]
+
+    assert "volume=1.50," in built
+    assert "afade=t=in:st=0:d=1.000000" in built
+    assert "afade=t=out:st=2.000000:d=2.000000" in built
+    assert "alimiter=limit=0.97:level=false:latency=true" in built  # volume acima de 100%
+    assert "setpts=(N+30)*1001/30000/TB,fade=t=in:st=0:d=1.501500" in built
+    assert "fade=t=out:st=3.003000:d=1.001000" in built
+
+
+def test_untouched_audio_has_no_effects_or_limiter():
+    built = build_graph(plan(audio_pieces=1))[1]
+    assert "alimiter" not in built and "volume=" not in built and "fade" not in built

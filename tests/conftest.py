@@ -102,6 +102,7 @@ class FakePrompts:
         self.open_paths = []
         self.media_paths = []
         self.export_paths = []
+        self.text_answers = []
         self.suggested_export_paths = []
         self.save_paths = []
         self.confirm_answers = []
@@ -122,6 +123,9 @@ class FakePrompts:
 
     def choose_media_files(self, start_dir):
         return self.media_paths.pop(0)
+
+    def ask_text(self, title, label, current):
+        return self.text_answers.pop(0)
 
     def choose_export_path(self, suggested):
         self.suggested_export_paths.append(suggested)

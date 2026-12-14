@@ -22,7 +22,7 @@ from app.domain.media import (
     VideoStreamInfo,
     new_media_id,
 )
-from app.domain.project import AceClipProject
+from app.domain.project import AceClipProject, Marker, new_marker_id
 from app.ui.timeline import TimelinePanel
 from app.ui.timeline.geometry import HEADER_WIDTH, RULER_HEIGHT, TRACK_HEIGHT, TimelineGeometry
 
@@ -249,12 +249,15 @@ def test_track_names_follow_horizontal_scroll(qtbot, panel):
         panel.zoom_in_button.click()
     assert panel.view.track_names() == ["V1", "A1"]
 
-    panel.scroll.horizontalScrollBar().setValue(500)
+    bar = panel.scroll.horizontalScrollBar()
+    bar.setValue(bar.maximum())
 
-    assert panel.view.header_left == 500
+    assert panel.view.header_left == bar.value() > 100
     # clicar sobre o nome da trilha não seleciona o clipe que está por baixo
     qtbot.mouseClick(
-        panel.view, Qt.MouseButton.LeftButton, pos=QPoint(510, RULER_HEIGHT + TRACK_HEIGHT // 2)
+        panel.view,
+        Qt.MouseButton.LeftButton,
+        pos=QPoint(panel.view.header_left + 10, RULER_HEIGHT + TRACK_HEIGHT // 2),
     )
     assert panel.view.selected_id is None
 
@@ -330,3 +333,66 @@ def test_no_guide_when_the_domain_limits_the_value(qtbot, panel):
     qtbot.mouseMove(view, point(panel, 700))
 
     assert view._snap_point is None
+
+
+# --- trilhas e marcadores ----------------------------------------------------------------
+
+
+def test_header_buttons_toggle_track_flags(qtbot, panel, commands):
+    project = make_project()
+    panel.show_project(project)
+    view = panel.view
+
+    def click(row, name):
+        rect = view.header_buttons(row, view.tracks_in_display_order()[row])[name]
+        qtbot.mouseClick(view, Qt.MouseButton.LeftButton, pos=rect.center())
+
+    click(0, "hidden")
+    click(1, "muted")
+    click(1, "locked")
+
+    video_track, audio_track = project.timeline.tracks
+    assert video_track.hidden and audio_track.muted and audio_track.locked
+    assert [type(c).__name__ for c in commands] == ["SetTrackFlags"] * 3
+    click(0, "hidden")
+    assert not project.timeline.tracks[0].hidden
+    assert view.tooltip_at(view.header_buttons(0, video_track)["hidden"].center())
+    assert not view.grab().isNull()
+
+
+def test_marker_flag_click_moves_playhead_and_menu_emits(qtbot, panel):
+    project = make_project()
+    project.add_marker(Marker(new_marker_id(), 60, "Ação"))
+    panel.show_project(project)
+    view = panel.view
+    marker = project.markers[0]
+    position = view._marker_rect(marker).center()
+
+    qtbot.mouseClick(view, Qt.MouseButton.LeftButton, pos=position)
+
+    assert view.playhead == 60
+    assert view.tooltip_at(position) == "Ação"
+    seen = []
+    view.marker_remove_requested.connect(seen.append)
+    view.marker_color_requested.connect(lambda i, c: seen.append((i, c)))
+    menu = view.marker_menu(marker)
+    actions = {a.text(): a for a in menu.actions()}
+    actions["Remover marcador"].trigger()
+    actions["Cor"].menu().actions()[2].trigger()
+    assert seen == [marker.marker_id, (marker.marker_id, "#4aa3d9")]
+
+
+def test_m_key_and_marker_snapping(qtbot, panel, commands):
+    project = two_apart()
+    project.add_marker(Marker(new_marker_id(), 180, ""))
+    panel.show_project(project)
+    requested = []
+    panel.view.marker_requested.connect(requested.append)
+    panel.view.set_playhead(40)
+
+    qtbot.keyClick(panel.view, Qt.Key.Key_M)
+    assert requested == [40]
+
+    panel.view.set_playhead(0)
+    drag(qtbot, panel, point(panel, 350), point(panel, 230, dx=4))  # início perto de 180
+    assert video_clips(project)[1].start == 180

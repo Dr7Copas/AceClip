@@ -6,7 +6,12 @@ from fractions import Fraction
 
 import pytest
 
-from app.application.commands.timeline import AddMediaToTimeline, execute
+from app.application.commands.timeline import (
+    AddMediaToTimeline,
+    SetFades,
+    SetVolume,
+    execute,
+)
 from app.application.use_cases import ExportService
 from app.domain.project import AceClipProject, FrameRate, Resolution
 from app.infrastructure.ffmpeg import (
@@ -146,3 +151,44 @@ def test_cancel_leaves_no_file(binaries, make, tmp_path):
 
 def test_installed_ffmpeg_passes_the_encoder_check(binaries):
     FFmpegRenderer(binaries.ffmpeg).check_encoder()
+
+
+def mean_volume(binaries, path, start, length):
+    command = [
+        str(binaries.ffmpeg), "-hide_banner", "-ss", str(start), "-t", str(length),
+        "-i", str(path), "-af", "volumedetect", "-vn", "-f", "null", "-",
+    ]  # fmt: skip
+    text = subprocess.run(command, capture_output=True, text=True, check=True).stderr
+    return float(text.split("mean_volume:")[1].split("dB")[0])
+
+
+def test_volume_and_fades_change_the_exported_sound_and_picture(binaries, make, tmp_path):
+    source = make(
+        "tom.mp4", *lavfi("color=c=white:size=320x240:rate=30"), *lavfi("sine=frequency=440"),
+        "-t", "4", "-c:v", "libx264", "-c:a", "aac",
+    )  # fmt: skip
+    project = project_with(
+        binaries, [(source, 120)], rate=FrameRate.FPS_30, resolution=Resolution.HD_720
+    )
+    plain = export(binaries, project, tmp_path / "igual.mp4")
+    clip = next(c for c in project.timeline.clips() if c.kind == "audio")
+    execute(project, SetVolume(clip.clip_id, 50))
+    video = next(c for c in project.timeline.clips() if c.kind == "video")
+    execute(project, SetFades(video.clip_id, 30, 30))  # pelo vídeo: imagem e som
+
+    changed = export(binaries, project, tmp_path / "mudado.mp4")
+
+    # metade do volume ≈ -6 dB no meio do clipe
+    assert mean_volume(binaries, plain, 1.5, 1) - mean_volume(binaries, changed, 1.5, 1) == (
+        pytest.approx(6.0, abs=0.7)
+    )
+    assert mean_volume(binaries, changed, 0, 0.2) < mean_volume(binaries, changed, 1.5, 1) - 10
+    brightness = [
+        subprocess.run(
+            [str(binaries.ffmpeg), "-v", "error", "-ss", str(at), "-i", str(changed),
+             "-frames:v", "1", "-vf", "crop=8:8:600:300,format=gray", "-f", "rawvideo", "-"],
+            check=True, capture_output=True,
+        ).stdout[0]
+        for at in (0, 2, 3.95)
+    ]  # fmt: skip
+    assert brightness[0] < 30 and brightness[1] > 200 and brightness[2] < 60

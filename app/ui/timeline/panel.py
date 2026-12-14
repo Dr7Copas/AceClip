@@ -39,6 +39,7 @@ class TimelinePanel(QWidget):
         self.snap_button.setCheckable(True)
         self.snap_button.setChecked(True)
         self.snap_button.setToolTip("Bordas grudam em outros clipes e no cursor (Alt: ignora)")
+        self.marker_button = QPushButton("Marcador (M)")
         self.zoom_out_button = QPushButton("−")
         self.zoom_in_button = QPushButton("+")
         self.position_label = QLabel()
@@ -52,6 +53,7 @@ class TimelinePanel(QWidget):
         bar.addWidget(self.delete_button)
         bar.addSpacing(12)
         bar.addWidget(self.snap_button)
+        bar.addWidget(self.marker_button)
         bar.addSpacing(12)
         bar.addWidget(self.position_label)
         bar.addSpacing(12)
@@ -65,6 +67,7 @@ class TimelinePanel(QWidget):
             self.split_button,
             self.delete_button,
             self.snap_button,
+            self.marker_button,
             self.zoom_out_button,
             self.zoom_in_button,
         ):
@@ -88,6 +91,9 @@ class TimelinePanel(QWidget):
         self.redo_button.clicked.connect(self.redo_requested)
         self.split_button.clicked.connect(self.view.split_at_playhead)
         self.delete_button.clicked.connect(self.view.delete_selected)
+        self.marker_button.clicked.connect(
+            lambda: self.view.marker_requested.emit(self.view.playhead)
+        )
         self.snap_button.toggled.connect(self._set_snapping)
         self.zoom_in_button.clicked.connect(lambda: self._zoom(1))
         self.zoom_out_button.clicked.connect(lambda: self._zoom(-1))
@@ -155,6 +161,7 @@ class TimelinePanel(QWidget):
         has_clips = project is not None and project.timeline.has_clips
         self.split_button.setEnabled(self.view.split_target() is not None)
         self.delete_button.setEnabled(self.view.selected_id is not None)
+        self.marker_button.setEnabled(project is not None)
         self.hint_label.setText(self._message or ("" if has_clips else EMPTY_HINT))
         self.position_label.setText(
             format_position(self.view.playhead, project.frame_rate) if project else ""

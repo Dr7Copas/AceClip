@@ -61,6 +61,13 @@ QMenu::item {{ padding: 6px 24px; }}
 QMenuBar::item:selected, QMenu::item:selected {{ background: {HOVER}; }}
 QMenu::item:disabled {{ color: {DISABLED}; }}
 QStatusBar {{ background: {BACKGROUND}; color: {MUTED}; }}
+QSlider::groove:horizontal {{ background: {RAISED}; height: 4px; border-radius: 2px; }}
+QSlider::sub-page:horizontal {{ background: {ACCENT}; border-radius: 2px; }}
+QSlider::handle:horizontal {{
+    background: {TEXT}; width: 12px; margin: -5px 0; border-radius: 6px;
+}}
+QSlider::handle:horizontal:disabled {{ background: {DISABLED}; }}
+QSlider::sub-page:horizontal:disabled {{ background: {DISABLED}; }}
 QProgressBar {{
     background: {RAISED}; border: 0; border-radius: 5px; text-align: center; color: {TEXT};
 }}

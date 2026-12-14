@@ -15,7 +15,7 @@ from app.application.use_cases import (
     SettingsUseCases,
 )
 from app.domain.export.plan import RenderError
-from app.domain.media import ThumbnailError
+from app.domain.media import AudioStreamInfo, MediaInfo, MediaSource, ThumbnailError
 from app.domain.project import FrameRate, Resolution
 from app.infrastructure.preferences import JsonPreferencesStore
 from app.infrastructure.project_files import JsonProjectRepository
@@ -971,3 +971,168 @@ def test_undo_shortcut_works_from_the_timeline(qtbot, window, new_requests, prom
     qtbot.waitUntil(lambda: media_texts(window) == [], timeout=WAIT_MS)
     qtbot.keyClick(view, Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)
     qtbot.waitUntil(lambda: len(media_texts(window)) == 1, timeout=WAIT_MS)
+
+
+# --- propriedades e marcadores ------------------------------------------------------------
+
+
+def clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path):
+    project_with_clip(qtbot, window, new_requests, prompts, tmp_path)  # 25 fps
+    view = window.editor_screen.timeline_panel.view
+    view.select(timeline_clips(window)[0].clip_id)  # o de vídeo
+    return window.editor_screen.inspector, view
+
+
+def audio_clip(window):
+    return next(c for c in timeline_clips(window) if c.kind == "audio")
+
+
+def test_volume_slider_commits_once_and_applies_to_linked_audio(
+    qtbot, window, new_requests, prompts, tmp_path
+):
+    inspector, _ = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    assert not inspector.volume_row.isHidden()
+
+    inspector.volume_slider.setSliderDown(True)
+    for value in (90, 70, 50):
+        inspector.volume_slider.setValue(value)
+    assert audio_clip(window).volume.base == 100  # arrastando: ainda não aplicou
+    assert inspector.volume_value.text() == "50%"
+    inspector.volume_slider.setSliderDown(False)
+    inspector.volume_slider.sliderReleased.emit()
+
+    assert audio_clip(window).volume.base == 50
+    assert window.undo_action.text() == "&Desfazer: ajustar volume"
+    window.undo_action.trigger()
+    assert audio_clip(window).volume.base == 100
+    assert inspector.volume_slider.value() == 100  # o painel volta junto
+
+
+def test_fades_are_applied_to_the_group_in_frames(qtbot, window, new_requests, prompts, tmp_path):
+    inspector, _ = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+
+    inspector.fade_in_spin.setValue(1.0)
+    inspector.fade_out_spin.setValue(2.0)
+
+    assert [(c.fade_in, c.fade_out) for c in timeline_clips(window)] == [(25, 50)] * 2
+    assert window.undo_action.text() == "&Desfazer: ajustar fade"
+
+
+def test_locked_track_disables_controls(qtbot, window, new_requests, prompts, tmp_path):
+    from app.application.commands.timeline import SetTrackFlags
+
+    inspector, _ = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    audio_track = window.workspace.document.project.timeline.tracks[1]
+
+    window.workspace.run_timeline(SetTrackFlags(audio_track.track_id, locked=True))
+
+    assert not inspector.volume_slider.isEnabled()
+    assert not inspector.fade_in_spin.isEnabled()
+    assert not inspector.locked_label.isHidden()
+
+
+def test_markers_add_rename_recolor_remove_and_undo(qtbot, window, new_requests, prompts, tmp_path):
+    _, view = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    project = window.workspace.document.project
+    view.set_playhead(30)
+
+    window.editor_screen.timeline_panel.marker_button.click()
+
+    marker = project.markers[0]
+    assert (marker.frame, marker.label) == (30, "Marcador 1")
+    prompts.text_answers.extend(["Ação", None])
+    view.marker_rename_requested.emit(marker.marker_id)
+    view.marker_rename_requested.emit(marker.marker_id)  # cancelado: mantém
+    view.marker_color_requested.emit(marker.marker_id, "#4aa3d9")
+    assert (project.markers[0].label, project.markers[0].color) == ("Ação", "#4aa3d9")
+    view.marker_remove_requested.emit(marker.marker_id)
+    assert project.markers == ()
+    window.undo_action.trigger()
+    assert window.workspace.document.project.markers[0].label == "Ação"
+
+
+def two_stream_clip(qtbot, window, new_requests, prompts, prober, tmp_path):
+    """Gravação com jogo e microfone em faixas separadas."""
+    original = prober.probe
+
+    def probe(path, check_cancelled=None):
+        source = original(path, check_cancelled)
+        info = MediaInfo(
+            source.info.duration,
+            source.info.video,
+            (
+                AudioStreamInfo(1, "aac", 48000, 2, "Jogo"),
+                AudioStreamInfo(2, "aac", 48000, 1, "Microfone"),
+            ),
+        )
+        return MediaSource(source.media_id, source.path, source.fingerprint, info)
+
+    prober.probe = probe
+    inspector, view = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    video, game, mic = timeline_clips(window)
+    return inspector, view, video.clip_id, game.clip_id, mic.clip_id
+
+
+def volumes(window):
+    return [c.volume.base for c in timeline_clips(window) if c.kind == "audio"]
+
+
+def test_volume_per_audio_track_and_for_all_from_the_video(
+    qtbot, window, new_requests, prompts, prober, tmp_path
+):
+    inspector, view, video, _game, mic = two_stream_clip(
+        qtbot, window, new_requests, prompts, prober, tmp_path
+    )
+
+    view.select(mic)
+    inspector.volume_slider.setValue(150)
+    assert volumes(window) == [100, 150]  # só o microfone
+
+    view.select(video)
+    assert inspector.volume_value.text() == "vários"
+    inspector.volume_slider.setValue(50)
+    assert volumes(window) == [50, 50]
+
+    window.undo_action.trigger()
+    assert volumes(window) == [100, 150]
+    window.undo_action.trigger()
+    assert volumes(window) == [100, 100]
+
+
+def test_audio_fade_is_per_clip_and_video_fade_covers_the_group(
+    qtbot, window, new_requests, prompts, prober, tmp_path
+):
+    inspector, view, video, _game, mic = two_stream_clip(
+        qtbot, window, new_requests, prompts, prober, tmp_path
+    )
+
+    view.select(mic)
+    inspector.fade_in_spin.setValue(1.0)
+    assert [c.fade_in for c in timeline_clips(window)] == [0, 0, 25]
+
+    view.select(video)
+    inspector.fade_out_spin.setValue(2.0)
+    assert [c.fade_out for c in timeline_clips(window)] == [50, 50, 50]
+
+
+def test_fade_field_accepts_a_decimal_comma(qtbot, window, new_requests, prompts, tmp_path):
+    inspector, _ = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+
+    inspector.fade_in_spin.lineEdit().setText("1,5 s")
+    inspector.fade_in_spin.interpretText()
+
+    assert inspector.fade_in_spin.value() == 1.52  # 38 quadros inteiros a 25 fps
+    assert "," in inspector.fade_in_spin.text()
+    assert timeline_clips(window)[0].fade_in == 38  # 1,5 s a 25 fps
+
+
+def test_property_fields_keep_their_height_in_the_smallest_window(
+    qtbot, window, new_requests, prompts, tmp_path
+):
+    inspector, _ = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    window.resize(window.minimumSize())
+    window.show()
+    qtbot.waitExposed(window)
+
+    for spin in (inspector.fade_in_spin, inspector.fade_out_spin):
+        assert spin.height() >= spin.sizeHint().height()

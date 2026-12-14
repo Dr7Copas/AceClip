@@ -24,6 +24,9 @@ from app.domain.timeline import (
     max_duration_frames,
     move_clip,
     new_id,
+    set_fades,
+    set_track_flags,
+    set_volume,
     split_clip,
     trim_end,
     trim_start,
@@ -146,3 +149,45 @@ class DeleteClip:
 
     def apply(self, project: AceClipProject) -> Timeline:
         return delete_clip(project.timeline, self.clip_id)
+
+
+@dataclass(frozen=True)
+class SetVolume:
+    label: ClassVar[str] = "ajustar volume"
+
+    clip_id: str
+    percent: int
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return set_volume(project.timeline, self.clip_id, self.percent)
+
+
+@dataclass(frozen=True)
+class SetFades:
+    label: ClassVar[str] = "ajustar fade"
+
+    clip_id: str
+    fade_in: int
+    fade_out: int
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return set_fades(project.timeline, self.clip_id, self.fade_in, self.fade_out)
+
+
+@dataclass(frozen=True)
+class SetTrackFlags:
+    label: ClassVar[str] = "alterar trilha"
+
+    track_id: str
+    muted: bool | None = None
+    hidden: bool | None = None
+    locked: bool | None = None
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return set_track_flags(
+            project.timeline,
+            self.track_id,
+            muted=self.muted,
+            hidden=self.hidden,
+            locked=self.locked,
+        )

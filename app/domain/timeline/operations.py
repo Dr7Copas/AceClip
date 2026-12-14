@@ -11,11 +11,13 @@ from math import floor
 
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
+from app.domain.timeline.adjustments import AnimatedValue
 from app.domain.timeline.model import (
     Clip,
     Timeline,
     TimelineError,
     Track,
+    TrackKind,
     drop_invalid_transitions,
     max_duration_frames,
     new_id,
@@ -198,6 +200,59 @@ def split_clip(
         )
         additions.append((_track_of(timeline, member).track_id, right))
     return add_clips(_rebuild(timeline, changes), additions)
+
+
+def _edit_targets(timeline: Timeline, clip_id: str) -> tuple[Clip, ...]:
+    """Ajustar um clipe de áudio mexe só nele (ex.: só o microfone); ajustar o de vídeo
+    mexe na imagem e em todo o som vinculado. A trava vale para as trilhas atingidas."""
+    _, clip = timeline.find(clip_id)
+    targets = (clip,) if clip.kind is TrackKind.AUDIO else timeline.group(clip_id)
+    if any(_track_of(timeline, target).locked for target in targets):
+        raise TimelineError(LOCKED)
+    return targets
+
+
+def set_volume(timeline: Timeline, clip_id: str, percent: int) -> Timeline:
+    """Volume fixo. Volume com keyframes não é sobrescrito."""
+    audio = [c for c in _edit_targets(timeline, clip_id) if c.kind is TrackKind.AUDIO]
+    if not audio:
+        raise TimelineError("Esse clipe não tem áudio")
+    if any(c.volume.keyframes for c in audio):
+        raise TimelineError("O volume desse clipe é animado por keyframes")
+    return _rebuild(timeline, {c.clip_id: replace(c, volume=AnimatedValue(percent)) for c in audio})
+
+
+def set_fades(timeline: Timeline, clip_id: str, fade_in: int, fade_out: int) -> Timeline:
+    """Fades em quadros, limitados à duração do clipe."""
+    changes = {}
+    for clip in _edit_targets(timeline, clip_id):
+        first = max(0, min(fade_in, clip.duration))
+        last = max(0, min(fade_out, clip.duration - first))
+        changes[clip.clip_id] = replace(clip, fade_in=first, fade_out=last)
+    return _rebuild(timeline, changes)
+
+
+def set_track_flags(
+    timeline: Timeline,
+    track_id: str,
+    *,
+    muted: bool | None = None,
+    hidden: bool | None = None,
+    locked: bool | None = None,
+) -> Timeline:
+    if all(track.track_id != track_id for track in timeline.tracks):
+        raise TimelineError("Trilha não encontrada")
+    changes = {
+        name: value
+        for name, value in (("muted", muted), ("hidden", hidden), ("locked", locked))
+        if value is not None
+    }
+    return Timeline(
+        tuple(
+            replace(track, **changes) if track.track_id == track_id else track
+            for track in timeline.tracks
+        )
+    )
 
 
 def _fitted_fades(clip: Clip, duration: int) -> dict[str, int]:

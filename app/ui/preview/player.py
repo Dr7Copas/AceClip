@@ -30,6 +30,8 @@ class PreviewPlayer(Protocol):
 
     def set_audio_track(self, track: int | None) -> None: ...
 
+    def set_volume(self, level: float) -> None: ...
+
     def play(self) -> None: ...
 
     def pause(self) -> None: ...
@@ -73,6 +75,9 @@ class QtPreviewPlayer(QObject):
     def set_audio_track(self, track: int | None) -> None:
         self._track = track
         self._apply_track()
+
+    def set_volume(self, level: float) -> None:
+        self._audio.setVolume(max(0.0, min(level, 1.0)))  # o player não passa de 100%
 
     def play(self) -> None:
         self._player.play()

@@ -377,8 +377,7 @@ class Engine:
     ("track", "values", "name"),
     [
         (0, {"speed": Fraction(2)}, "velocidade"),
-        (1, {"volume": AnimatedValue(50)}, "volume"),
-        (0, {"fade_in": 3}, "fade"),
+        (1, {"volume": AnimatedValue(50, (Keyframe(0, 50),))}, "volume animado"),
         (0, {"saturation": AnimatedValue(5)}, "ajustes de cor"),
     ],
 )

@@ -46,6 +46,9 @@ class FakePlayer:
     def set_audio_track(self, track):
         self.calls.append(("track", track))
 
+    def set_volume(self, level):
+        self.calls.append(("volume", level))
+
     def play(self):
         self.calls.append(("play",))
 

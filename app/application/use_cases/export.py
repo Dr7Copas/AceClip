@@ -8,7 +8,7 @@ from app.application.use_cases.render_plan import build_render_plan
 from app.domain.export.plan import RenderError, RenderPlan
 from app.domain.preferences import path_key
 from app.domain.project import AceClipProject
-from app.domain.timeline import DEFAULT_VOLUME, NEUTRAL_COLOR
+from app.domain.timeline import NEUTRAL_COLOR
 
 EXPORT_EXTENSION = ".mp4"
 
@@ -19,8 +19,7 @@ def unsupported_features(project: AceClipProject) -> list[str]:
     clips = list(project.timeline.clips())
     checks = {
         "velocidade": any(c.speed != 1 for c in clips),
-        "volume": any(c.volume != DEFAULT_VOLUME for c in clips),
-        "fade": any(c.fade_in or c.fade_out for c in clips),
+        "volume animado": any(c.volume.keyframes for c in clips),
         "ajustes de cor": any(
             color != NEUTRAL_COLOR
             for c in clips

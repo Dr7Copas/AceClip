@@ -10,7 +10,8 @@ Primeira versão implementada na Fase 2.9 (MP4, H.264 pelo processador e AAC).
 
 ## Regras da imagem e do som
 - Vídeo: o clipe da trilha de cima em cada quadro (mesma regra do preview); vazios pretos; taxa variável convertida para a do projeto; se o vídeo acabar antes, o último quadro se repete; contagem exata de quadros; escala mantendo a proporção, com bordas pretas; rotação aplicada; `yuv420p` com faixa limitada (conferido com fonte `yuvj420p`).
-- Áudio: todos os clipes de áudio misturados sem normalização (pode clipar se somados muito alto), posicionados com precisão de amostra a 48 kHz estéreo.
+- Áudio: clipes das trilhas não silenciadas, posicionados com precisão de amostra a 48 kHz estéreo, com volume e fades; mistura sem normalizar e com limitador (`alimiter`, pico 0,97, sem mudar o volume geral) quando há mais de uma fonte ou volume acima de 100%.
+- Fades de vídeo do/para o preto, medidos no tempo do clipe inteiro (mesmo se uma trilha de cima cobrir parte dele).
 
 ## Limitações
 - Só CPU (NVENC/AMF/Quick Sync na Fase 7); sem escolha de qualidade, codec ou resolução diferente da do projeto; uma exportação por vez.

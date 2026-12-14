@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 3 — Etapa 3.5 (volume, fades, trilhas e marcadores)
+- Volume e fades no painel do clipe, aplicados no preview (até 100%) e na exportação, com limitador na mistura.
+- Silenciar, ocultar e travar trilhas; marcadores com nome e cor.
+- 13 novos testes.
+
 ### Fase 3 — Etapa 3.4 (formato `.aceclip` v3)
 - Modelo e arquivo com velocidade, volume, fades, cor, keyframes, transições, opções de trilha e marcadores; migração v2→v3 com backup. Nada muda na interface.
 - 61 novos testes.

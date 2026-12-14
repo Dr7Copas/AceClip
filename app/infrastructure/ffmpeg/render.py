@@ -24,6 +24,7 @@ from app.infrastructure.ffmpeg.process import (
 )
 
 AUDIO_RATE = 48_000
+LIMIT = 0.97  # pico máximo da mistura (limitador), quando ela pode passar do original
 VIDEO_CRF = 20
 VIDEO_PRESET = "medium"
 AUDIO_BITRATE = "192k"
@@ -150,6 +151,9 @@ def build_graph(plan: RenderPlan) -> tuple[list[list[str]], str, bool]:
             if len(audio_labels) > 1
             else ""
         )
+        if len(audio_labels) > 1 or any(piece.volume > 100 for piece in plan.audio):
+            # level=false: não mudar o volume geral; latency=true: não atrasar o som.
+            mix += f"alimiter=limit={LIMIT}:level=false:latency=true,"
         chains.append(f"{''.join(audio_labels)}{mix}apad,atrim=end_sample={total}[audio]")
     return inputs, ";\n".join(chains), bool(audio_labels)
 
@@ -168,18 +172,48 @@ def _video_chain(plan: RenderPlan, segment: VideoSegment, rate: str, add_input: 
         f"setpts=PTS-STARTPTS,fps={rate},tpad=stop={segment.frames}:stop_mode=clone,"
         f"scale={plan.width}:{plan.height}:force_original_aspect_ratio=decrease:"
         "force_divisible_by=2:out_range=tv,"
-        f"pad={plan.width}:{plan.height}:(ow-iw)/2:(oh-ih)/2,{finish}"
+        f"pad={plan.width}:{plan.height}:(ow-iw)/2:(oh-ih)/2,"
+        f"{_video_fades(plan, segment)}{finish}"
     )
+
+
+def _video_fades(plan: RenderPlan, segment: VideoSegment) -> str:
+    """Fade do/para o preto medido no tempo do clipe inteiro, mesmo que o trecho comece no
+    meio dele (ex.: parte coberta por uma trilha de cima)."""
+    if not (segment.fade_in or segment.fade_out):
+        return ""
+    rate = plan.frame_rate.as_fraction()
+
+    def seconds(frames: int) -> str:
+        return _seconds(frames / rate)
+
+    chain = [
+        f"setpts=(N+{segment.offset})*{plan.frame_rate.denominator}/{plan.frame_rate.numerator}/TB"
+    ]
+    if segment.fade_in:
+        chain.append(f"fade=t=in:st=0:d={seconds(segment.fade_in)}")
+    if segment.fade_out:
+        start = segment.clip_frames - segment.fade_out
+        chain.append(f"fade=t=out:st={seconds(start)}:d={seconds(segment.fade_out)}")
+    return ",".join(chain) + ","
 
 
 def _audio_chain(piece: AudioPiece, add_input: Callable) -> str:
     index = add_input(piece.media.path, piece.source_start, piece.duration)
     delay = _samples(piece.timeline_start)
+    effects = ""
+    if piece.volume != 100:
+        effects += f"volume={piece.volume / 100:.2f},"
+    if piece.fade_in:
+        effects += f"afade=t=in:st=0:d={_seconds(piece.fade_in)},"
+    if piece.fade_out:
+        start = piece.duration - piece.fade_out
+        effects += f"afade=t=out:st={_seconds(start)}:d={_seconds(piece.fade_out)},"
     return (
         f"[{index}:{piece.stream_index}]"
         f"aresample={AUDIO_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo,"
         f"atrim=end_sample={_samples(piece.duration)},asetpts=PTS-STARTPTS,"
-        f"adelay=delays={delay}S:all=1"
+        f"{effects}adelay=delays={delay}S:all=1"
     )
 
 

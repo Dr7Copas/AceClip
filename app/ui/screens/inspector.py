@@ -1,12 +1,25 @@
-"""Painel da direita: dados do projeto, ou do clipe selecionado. Só leitura."""
+"""Painel da direita: dados do projeto, ou do clipe selecionado (volume e fades editáveis)."""
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFormLayout, QLabel, QStackedWidget, QVBoxLayout, QWidget
+from fractions import Fraction
+
+from PySide6.QtCore import QLocale, Qt, Signal
+from PySide6.QtWidgets import (
+    QDoubleSpinBox,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QScrollArea,
+    QSlider,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from app.application.use_cases import ProjectDocument
+from app.domain.frame_rate import FrameRate
 from app.domain.project import AceClipProject
-from app.domain.timeline import Clip, TrackKind
-from app.domain.timing import frames_to_seconds
+from app.domain.timeline import VOLUME_RANGE, Clip, TrackKind
+from app.domain.timing import Rounding, frames_to_seconds, seconds_to_frames
 from app.ui.formatting import (
     format_clock,
     format_frame_rate,
@@ -43,6 +56,9 @@ def _page(title: QLabel, rows: list[tuple[str, QLabel]]) -> QWidget:
 
 
 class Inspector(QWidget):
+    volume_changed = Signal(str, int)  # clip_id, %
+    fades_changed = Signal(str, int, int)  # clip_id, entrada, saída (quadros)
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("panel")
@@ -79,16 +95,127 @@ class Inspector(QWidget):
                 ("Trecho do original", self.clip_source_label),
             ],
         )
+        self._build_controls(self.clip_page.layout())
 
         self.stack = QStackedWidget()
         self.stack.addWidget(self.project_page)
         self.stack.addWidget(self.clip_page)
-        layout.addWidget(self.stack, 1)
+        # Rolagem: numa janela baixa os campos mantêm a altura em vez de encolher e cortar.
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.scroll.setWidget(self.stack)
+        layout.addWidget(self.scroll, 1)
 
         self.note_label = _value()
         self.note_label.setStyleSheet(MUTED_STYLE)
         layout.addWidget(self.note_label)
         self.set_export_unavailable(None)
+
+    # --- controles do clipe ---
+    def _build_controls(self, layout: QVBoxLayout) -> None:
+        self._clip_id: str | None = None
+        self._rate: FrameRate | None = None
+        self._fades = (0, 0)
+        self._volume = 100
+        box = QWidget()
+        form = QFormLayout(box)
+        form.setContentsMargins(0, 8, 0, 0)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+
+        self.volume_title = QLabel("Volume")
+        self.volume_title.setStyleSheet(MUTED_STYLE)
+        self.volume_slider = QSlider(Qt.Orientation.Horizontal)
+        self.volume_slider.setRange(*VOLUME_RANGE)
+        self.volume_slider.setPageStep(10)
+        self.volume_value = QLabel()
+        row = QHBoxLayout()
+        row.addWidget(self.volume_slider, 1)
+        row.addWidget(self.volume_value)
+        self.volume_row = QWidget()
+        self.volume_row.setLayout(row)
+        row.setContentsMargins(0, 0, 0, 0)
+        form.addRow(self.volume_title, self.volume_row)
+
+        self.fade_in_spin = QDoubleSpinBox()
+        self.fade_out_spin = QDoubleSpinBox()
+        for title, spin in (
+            ("Fade de entrada", self.fade_in_spin),
+            ("Fade de saída", self.fade_out_spin),
+        ):
+            spin.setDecimals(2)
+            spin.setSingleStep(0.1)
+            spin.setSuffix(" s")
+            spin.setKeyboardTracking(False)
+            spin.setLocale(QLocale(QLocale.Language.Portuguese, QLocale.Country.Brazil))
+            label = QLabel(title)
+            label.setStyleSheet(MUTED_STYLE)
+            form.addRow(label, spin)
+        self.locked_label = QLabel("Trilha travada: destrave para editar.")
+        self.locked_label.setStyleSheet(MUTED_STYLE)
+        self.locked_label.setWordWrap(True)
+        form.addRow(self.locked_label)
+        layout.insertWidget(layout.count() - 1, box)
+
+        # Arrastando o controle só o número muda; o comando sai ao soltar (um desfazer só).
+        self.volume_slider.valueChanged.connect(self._on_volume_moved)
+        self.volume_slider.sliderReleased.connect(self._commit_volume)
+        self.fade_in_spin.valueChanged.connect(lambda _v: self._commit_fades())
+        self.fade_out_spin.valueChanged.connect(lambda _v: self._commit_fades())
+
+    def _on_volume_moved(self, value: int) -> None:
+        self.volume_value.setText(f"{value}%")
+        if not self.volume_slider.isSliderDown():
+            self._commit_volume()
+
+    def _commit_volume(self) -> None:
+        value = self.volume_slider.value()
+        if self._clip_id is not None and value != self._volume:
+            self._volume = value
+            self.volume_changed.emit(self._clip_id, value)
+
+    def _commit_fades(self) -> None:
+        if self._clip_id is None or self._rate is None:
+            return
+        fades = tuple(
+            seconds_to_frames(
+                Fraction(round(spin.value() * 100), 100), self._rate, Rounding.NEAREST
+            )
+            for spin in (self.fade_in_spin, self.fade_out_spin)
+        )
+        if fades != self._fades:
+            self._fades = fades
+            self.fades_changed.emit(self._clip_id, *fades)
+
+    def _show_controls(self, project: AceClipProject, clip: Clip) -> None:
+        self._clip_id = None  # preencher não pode gerar comandos
+        # Áudio selecionado: só ele. Vídeo: todo o som vinculado.
+        targets = (clip,) if clip.kind is TrackKind.AUDIO else project.timeline.group(clip.clip_id)
+        audio = [c for c in targets if c.kind is TrackKind.AUDIO]
+        locked = any(project.timeline.find(c.clip_id)[0].locked for c in targets)
+        rate = project.frame_rate
+        self.volume_title.setVisible(bool(audio))
+        self.volume_row.setVisible(bool(audio))
+        if audio:
+            animated = any(c.volume.keyframes for c in audio)
+            values = {c.volume.base for c in audio}
+            # -1: valores diferentes; qualquer movimento do controle iguala todos.
+            self._volume = values.pop() if len(values) == 1 else -1
+            self.volume_slider.setValue(audio[0].volume.base)
+            if animated:
+                self.volume_value.setText("animado")
+            else:
+                self.volume_value.setText("vários" if self._volume < 0 else f"{self._volume}%")
+            self.volume_slider.setEnabled(not locked and not animated)
+        self._fades = (clip.fade_in, clip.fade_out)
+        limit = float(frames_to_seconds(clip.duration, rate))
+        for spin, frames in zip((self.fade_in_spin, self.fade_out_spin), self._fades, strict=True):
+            spin.setMaximum(limit)
+            spin.setValue(float(frames_to_seconds(frames, rate)))
+            spin.setEnabled(not locked)
+        self.locked_label.setVisible(locked)
+        self._rate, self._clip_id = rate, clip.clip_id
 
     def set_export_unavailable(self, reason: str | None) -> None:
         """Só diz como exportar quando dá para exportar; senão, mostra o motivo."""
@@ -107,6 +234,7 @@ class Inspector(QWidget):
     def show_clip(self, project: AceClipProject | None, clip: Clip | None) -> None:
         """Sem clipe selecionado, volta aos dados do projeto."""
         if project is None or clip is None:
+            self._clip_id = None
             self.stack.setCurrentWidget(self.project_page)
             return
         source = project.media_by_id[clip.media_id]
@@ -120,4 +248,5 @@ class Inspector(QWidget):
         self.clip_source_label.setText(
             f"{format_clock(clip.source_in)} – {format_clock(source_end)}"
         )
+        self._show_controls(project, clip)
         self.stack.setCurrentWidget(self.clip_page)

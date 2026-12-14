@@ -55,6 +55,7 @@ class PreviewController(QObject):
         self.frame = 0
         self.playing = False
         self._source: PreviewSource | None = None
+        self._level = 1.0
         self._loaded_path = None
         self._now_ms = now_ms
         self._start_ms = 0
@@ -176,6 +177,10 @@ class PreviewController(QObject):
         changed = new_file or previous is None or _segment(previous) != _segment(source)
         if changed:
             self._player.set_audio_track(source.audio_track)
+        level = min(1.0, source.gain_at(frame))
+        if changed or level != self._level:
+            self._level = level
+            self._player.set_volume(level)
         self.message_changed.emit(None if source.has_picture else AUDIO_ONLY)
 
         if not self.playing:

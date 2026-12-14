@@ -6,7 +6,7 @@ Toda posição é calculada a partir do quadro inteiro, nunca somando larguras e
 from dataclasses import dataclass, replace
 from math import floor
 
-HEADER_WIDTH = 64  # coluna com o nome das trilhas
+HEADER_WIDTH = 96  # coluna com o nome e os botões das trilhas
 RULER_HEIGHT = 24
 TRACK_HEIGHT = 48
 EDGE_GRIP = 6  # pixels de cada borda do clipe que aparam em vez de mover

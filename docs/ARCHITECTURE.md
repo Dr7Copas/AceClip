@@ -155,7 +155,7 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 
 ## Interface em quatro áreas (implementada na Fase 3.1)
 - Tela do projeto: mídia (grade de miniaturas) à esquerda, preview com controles (início, tocar, fim, tempo) no centro, propriedades à direita e timeline embaixo; botão Exportar no canto do menu. Áreas redimensionáveis.
-- Propriedades (`ui/screens/inspector.py`): dados do projeto, ou do clipe selecionado (tipo, início, duração e trecho do original). Só leitura.
+- Propriedades (`ui/screens/inspector.py`): dados do projeto, ou do clipe selecionado (tipo, início, duração e trecho do original; volume e fades desde a 3.5).
 - Tema em `ui/style.py`: cinza escuro com laranja dourado; texto escuro sobre o dourado. Fonte do sistema, sem ícones ou fontes de terceiros.
 - Só aparecem controles de funções que existem.
 
@@ -175,6 +175,12 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - `domain/timeline/adjustments.py` (velocidade, valores animáveis, keyframes, transições), campos novos em `Clip`/`Track`, `domain/project/marker.py`; `codec` v3 e migração v2→v3 (`PROJECT_FORMAT.md`).
 - Trilha travada recusa adicionar, mover, aparar, dividir e apagar (vale para o grupo vinculado). Edições que desfazem um corte removem a transição dele.
 - `ExportService` recusa o que a exportação ainda não aplica; cada etapa seguinte libera o seu.
+
+## Propriedades, trilhas e marcadores (implementado na Fase 3.5)
+- Painel do clipe: volume (0–200%, só se houver áudio) e fade de entrada/saída. Com um clipe de áudio selecionado, muda só ele; com o de vídeo, a imagem e todo o som vinculado (“vários” quando os volumes diferem). Arrastar o controle só mostra o número; o comando sai ao soltar, como uma ação de desfazer. Trilha travada desabilita.
+- Cabeçalho das trilhas: silenciar (áudio) ou ocultar (vídeo) e travar. Marcadores: botão ou M no cursor; clicar leva o cursor; botão direito renomeia, troca a cor ou remove; entram no encaixe.
+- Comandos `SetVolume`, `SetFades`, `SetTrackFlags` e, para marcadores, `Workspace.add/update/remove_marker`.
+- Preview: aplica volume e fades de áudio até 100%. Volume acima de 100% e o fade da imagem só aparecem na exportação.
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.application.commands.timeline import AddMediaToTimeline
+from app.application.commands.timeline import AddMediaToTimeline, SetFades, SetVolume
 from app.application.ports import ThumbnailProvider, UserPrompts
 from app.application.task_manager import TaskContext, TaskHandle, TaskManager, TaskProgress
 from app.application.use_cases import (
@@ -268,6 +268,40 @@ class MainWindow(QMainWindow):
         self.export_button.setEnabled(self.export_action.isEnabled())
         self.export_button.setVisible(document is not None)
 
+    # --- propriedades e marcadores ---
+    def _connect_properties(self) -> None:
+        inspector = self.editor_screen.inspector
+        inspector.volume_changed.connect(
+            lambda clip_id, percent: self.workspace.run_timeline(SetVolume(clip_id, percent))
+        )
+        inspector.fades_changed.connect(
+            lambda clip_id, first, last: self.workspace.run_timeline(SetFades(clip_id, first, last))
+        )
+        view = self.editor_screen.timeline_panel.view
+        view.marker_requested.connect(self.add_marker)
+        view.marker_rename_requested.connect(self.rename_marker)
+        view.marker_remove_requested.connect(self.workspace.remove_marker)
+        view.marker_color_requested.connect(
+            lambda marker_id, color: self.workspace.update_marker(marker_id, color=color)
+        )
+
+    def add_marker(self, frame: int) -> None:
+        document = self.workspace.document
+        if document is not None:
+            number = len(document.project.markers) + 1
+            self.workspace.add_marker(frame, f"Marcador {number}")
+
+    def rename_marker(self, marker_id: str) -> None:
+        document = self.workspace.document
+        if document is None:
+            return
+        marker = next((m for m in document.project.markers if m.marker_id == marker_id), None)
+        if marker is None:
+            return
+        label = self._prompts.ask_text("Renomear marcador", "Nome", marker.label)
+        if label is not None and self.workspace.document is document:
+            self.workspace.update_marker(marker_id, label=label)
+
     # --- ações e menus ---
     def _create_top_bar(self) -> None:
         self.export_button = QPushButton("Exportar")
@@ -334,6 +368,7 @@ class MainWindow(QMainWindow):
         panel.import_requested.connect(self.import_media)
         panel.cancel_requested.connect(self.cancel_import)
         panel.remove_requested.connect(self.workspace.remove_media)
+        self._connect_properties()
         panel.add_to_timeline_requested.connect(self.add_to_timeline)
         self.editor_screen.timeline_panel.command_requested.connect(self.workspace.run_timeline)
 

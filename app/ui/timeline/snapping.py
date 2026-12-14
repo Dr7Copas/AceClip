@@ -11,9 +11,11 @@ from app.domain.timeline import Timeline
 SNAP_PIXELS = 8  # distância em que a borda "gruda", igual em qualquer zoom
 
 
-def snap_candidates(timeline: Timeline, excluded_ids: set[str], playhead: int) -> set[int]:
-    """Início da timeline, cursor e bordas dos clipes que não estão sendo arrastados."""
-    points = {0, playhead}
+def snap_candidates(
+    timeline: Timeline, excluded_ids: set[str], playhead: int, extra: Iterable[int] = ()
+) -> set[int]:
+    """Início, cursor, ``extra`` (marcadores) e bordas dos clipes que não se arrastam."""
+    points = {0, playhead, *extra}
     for clip in timeline.clips():
         if clip.clip_id not in excluded_ids:
             points.update((clip.start, clip.end))

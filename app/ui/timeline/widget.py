@@ -7,9 +7,10 @@ o domínio faria. Seleção e cursor são estado só da interface.
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import (
     QColor,
+    QContextMenuEvent,
     QKeyEvent,
     QMouseEvent,
     QPainter,
@@ -17,17 +18,18 @@ from PySide6.QtGui import (
     QPolygon,
     QWheelEvent,
 )
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QToolTip, QWidget
 
 from app.application.commands.timeline import (
     DeleteClip,
     MoveClip,
+    SetTrackFlags,
     SplitClip,
     TimelineCommand,
     TrimClipEnd,
     TrimClipStart,
 )
-from app.domain.project import AceClipProject
+from app.domain.project import AceClipProject, Marker
 from app.domain.timeline import Clip, Timeline, TimelineError, Track, TrackKind
 from app.ui.style import (
     ACCENT,
@@ -54,6 +56,12 @@ _COLORS = {TrackKind.VIDEO: QColor(VIDEO_CLIP), TrackKind.AUDIO: QColor(AUDIO_CL
 _SELECTED = QColor(ACCENT)
 _PLAYHEAD = QColor(ACCENT)
 _INVALID = QColor(224, 96, 63, 120)
+MARKER_COLORS = (
+    ("Dourado", "#f2a81d"),
+    ("Vermelho", "#e0603f"),
+    ("Azul", "#4aa3d9"),
+    ("Verde", "#5fa58a"),
+)
 
 
 @dataclass
@@ -73,6 +81,10 @@ class TimelineWidget(QWidget):
     zoom_requested = Signal(int)
     edit_rejected = Signal(str)  # soltar onde o domínio não permite
     play_requested = Signal()
+    marker_requested = Signal(int)  # quadro
+    marker_rename_requested = Signal(str)  # marker_id
+    marker_remove_requested = Signal(str)
+    marker_color_requested = Signal(str, str)  # marker_id, cor
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -222,7 +234,12 @@ class TimelineWidget(QWidget):
         self.setFocus()
         position = event.position().toPoint()
         if position.y() >= RULER_HEIGHT and position.x() < self.header_left + HEADER_WIDTH:
-            return  # nome da trilha, desenhado por cima dos clipes
+            self._click_header(position)  # desenhado por cima dos clipes
+            return
+        marker = self.marker_at(position)
+        if marker is not None:
+            self.set_playhead(marker.frame)
+            return
         hit = self._clip_at(position)
         if hit is None:
             self.select(None)
@@ -267,7 +284,8 @@ class TimelineWidget(QWidget):
         timeline = self._project.timeline
         dragged = {member.clip_id for member in timeline.group(clip.clip_id)}
         threshold = int(SNAP_PIXELS / self.geometry_model.pixels_per_frame)
-        return snap_candidates(timeline, dragged, self.playhead), threshold
+        markers = [marker.frame for marker in self._project.markers]
+        return snap_candidates(timeline, dragged, self.playhead, markers), threshold
 
     def _update_drag(self, position: QPoint, modifiers=Qt.KeyboardModifier.NoModifier) -> None:
         drag = self._drag
@@ -342,6 +360,8 @@ class TimelineWidget(QWidget):
             self.delete_selected()
         elif key == Qt.Key.Key_Space:
             self.play_requested.emit()
+        elif key == Qt.Key.Key_M:
+            self.marker_requested.emit(self.playhead)
         elif key == Qt.Key.Key_S:
             self.split_at_playhead()
         elif key == Qt.Key.Key_Left:
@@ -377,7 +397,137 @@ class TimelineWidget(QWidget):
         painter.setBrush(_PLAYHEAD)
         painter.drawPolygon(QPolygon([QPoint(x - 7, 0), QPoint(x + 7, 0), QPoint(x, 11)]))
         painter.setBrush(Qt.BrushStyle.NoBrush)
+        self._paint_markers(painter)
         self._paint_headers(painter)
+
+    def _paint_fades(self, painter: QPainter, clip: Clip, rect: QRect) -> None:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 110))
+        for frames, anchor, direction in (
+            (clip.fade_in, rect.left(), 1),
+            (clip.fade_out, rect.right(), -1),
+        ):
+            if frames:
+                width = max(2, int(frames * self.geometry_model.pixels_per_frame))
+                painter.drawPolygon(
+                    QPolygon(
+                        [
+                            QPoint(anchor, rect.top()),
+                            QPoint(anchor + direction * width, rect.top()),
+                            QPoint(anchor, rect.bottom()),
+                        ]
+                    )
+                )
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    # --- marcadores ---
+    def _marker_rect(self, marker: Marker) -> QRect:
+        x = self.geometry_model.x_of(marker.frame)
+        width = 12 + min(60, self.fontMetrics().horizontalAdvance(marker.label))
+        return QRect(x, 1, width if marker.label else 10, 13)
+
+    def marker_at(self, position: QPoint) -> Marker | None:
+        if self._project is None:
+            return None
+        return next(
+            (
+                marker
+                for marker in reversed(self._project.markers)
+                if self._marker_rect(marker).contains(position)
+            ),
+            None,
+        )
+
+    def _paint_markers(self, painter: QPainter) -> None:
+        for marker in self._project.markers:
+            rect = self._marker_rect(marker)
+            color = QColor(marker.color)
+            painter.setPen(QPen(color, 1))
+            painter.drawLine(rect.left(), rect.bottom(), rect.left(), self.height())
+            painter.fillRect(rect, color)
+            if marker.label:
+                painter.setPen(QColor(BACKGROUND))
+                text = self.fontMetrics().elidedText(
+                    marker.label, Qt.TextElideMode.ElideRight, rect.width() - 6
+                )
+                painter.drawText(rect.adjusted(4, -1, 0, 0), Qt.AlignmentFlag.AlignVCenter, text)
+
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
+        marker = self.marker_at(event.pos())
+        if marker is None:
+            return
+        self.marker_menu(marker).exec(event.globalPos())
+
+    def marker_menu(self, marker: Marker) -> QMenu:
+        menu = QMenu(self)
+        rename = menu.addAction("Renomear marcador…")
+        rename.triggered.connect(lambda: self.marker_rename_requested.emit(marker.marker_id))
+        colors = menu.addMenu("Cor")
+        for name, value in MARKER_COLORS:
+            item = colors.addAction(name)
+            item.triggered.connect(
+                lambda _checked=False, v=value: self.marker_color_requested.emit(
+                    marker.marker_id, v
+                )
+            )
+        remove = menu.addAction("Remover marcador")
+        remove.triggered.connect(lambda: self.marker_remove_requested.emit(marker.marker_id))
+        return menu
+
+    # --- botões das trilhas ---
+    def header_buttons(self, row: int, track: Track) -> dict[str, QRect]:
+        top = RULER_HEIGHT + row * TRACK_HEIGHT + (TRACK_HEIGHT - 22) // 2
+        first = QRect(self.header_left + 34, top, 24, 22)
+        name = "muted" if track.kind is TrackKind.AUDIO else "hidden"
+        return {name: first, "locked": first.translated(28, 0)}
+
+    def _click_header(self, position: QPoint) -> None:
+        for row, track in enumerate(self.tracks_in_display_order()):
+            for name, rect in self.header_buttons(row, track).items():
+                if rect.contains(position):
+                    change = {name: not getattr(track, name)}
+                    self.command_requested.emit(SetTrackFlags(track.track_id, **change))
+                    return
+
+    def _paint_button(self, painter: QPainter, rect: QRect, name: str, active: bool) -> None:
+        painter.setPen(QPen(QColor(ACCENT if active else BORDER), 1))
+        painter.setBrush(QColor(PANEL))
+        painter.drawRoundedRect(rect, 4, 4)
+        painter.setPen(QPen(QColor(ACCENT if active else MUTED), 1.5))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        c = rect.center()
+        if name == "muted":
+            painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, "M")
+        elif name == "hidden":  # olho (riscado quando oculto)
+            painter.drawEllipse(c, 7, 4)
+            painter.drawEllipse(c, 1, 1)
+            if active:
+                painter.drawLine(c.x() - 7, c.y() + 6, c.x() + 7, c.y() - 6)
+        else:  # cadeado (aro aberto quando destravado)
+            painter.drawRect(c.x() - 5, c.y() - 1, 10, 7)
+            painter.drawArc(QRect(c.x() - 4, c.y() - 7, 8, 11), 0, 180 * 16)
+            if not active:
+                painter.fillRect(QRect(c.x() + 3, c.y() - 4, 3, 3), QColor(PANEL))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    def event(self, event) -> bool:
+        if event.type() == QEvent.Type.ToolTip and self._project is not None:
+            text = self.tooltip_at(event.pos())
+            QToolTip.showText(event.globalPos(), text, self)
+            return True
+        return super().event(event)
+
+    def tooltip_at(self, position: QPoint) -> str:
+        for row, track in enumerate(self.tracks_in_display_order()):
+            for name, rect in self.header_buttons(row, track).items():
+                if rect.contains(position):
+                    return {
+                        "muted": "Silenciar a trilha",
+                        "hidden": "Ocultar a trilha",
+                        "locked": "Travar a trilha",
+                    }[name]
+        marker = self.marker_at(position)
+        return marker.label if marker else ""
 
     def _paint_ruler(self, painter: QPainter, area: QRect) -> None:
         fps = max(1, round(self._project.frame_rate.as_float()))
@@ -407,6 +557,7 @@ class TimelineWidget(QWidget):
                 if not rect.intersects(area):
                     continue
                 painter.fillRect(rect, _COLORS[clip.kind])
+                self._paint_fades(painter, clip, rect)
                 painter.setPen(QPen(_SELECTED if clip.clip_id in linked else QColor(BACKGROUND), 2))
                 painter.drawRect(rect.adjusted(0, 0, -1, -1))
                 source = media[clip.media_id]
@@ -418,6 +569,12 @@ class TimelineWidget(QWidget):
                     text = f"{title} — {text}"
                 painter.setPen(QColor(TEXT))
                 painter.drawText(rect.adjusted(6, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter, text)
+            if track.muted or track.hidden or track.locked:
+                # Escurece junto com os clipes, para cursor e marcadores ficarem por cima.
+                alpha = 90 if track.muted or track.hidden else 45
+                painter.fillRect(
+                    QRect(0, top, self.width(), TRACK_HEIGHT - 1), QColor(0, 0, 0, alpha)
+                )
 
     @property
     def header_left(self) -> int:
@@ -432,13 +589,16 @@ class TimelineWidget(QWidget):
         return names + [f"A{index + 1}" for index in range(len(tracks) - videos)]
 
     def _paint_headers(self, painter: QPainter) -> None:
-        for row, name in enumerate(self.track_names()):
+        tracks = self.tracks_in_display_order()
+        for row, (name, track) in enumerate(zip(self.track_names(), tracks, strict=True)):
             header = QRect(
                 self.header_left, RULER_HEIGHT + row * TRACK_HEIGHT, HEADER_WIDTH, TRACK_HEIGHT
             )
             painter.fillRect(header.adjusted(0, 0, -2, -1), QColor(RAISED))
             painter.setPen(QColor(TEXT))
-            painter.drawText(header, Qt.AlignmentFlag.AlignCenter, name)
+            painter.drawText(header.adjusted(0, 0, -62, 0), Qt.AlignmentFlag.AlignCenter, name)
+            for button, rect in self.header_buttons(row, track).items():
+                self._paint_button(painter, rect, button, getattr(track, button))
 
     def _linked_to_selection(self) -> set[str]:
         if self.selected_id is None or self._project is None:

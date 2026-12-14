@@ -21,6 +21,11 @@ class VideoSegment:
     frames: int
     media: MediaSource | None = None
     source_start: Fraction = Fraction(0)
+    # Fades do clipe inteiro, em quadros; ``offset`` é onde este trecho começa dentro dele.
+    offset: int = 0
+    clip_frames: int = 0
+    fade_in: int = 0
+    fade_out: int = 0
 
 
 @dataclass(frozen=True)
@@ -30,6 +35,9 @@ class AudioPiece:
     source_start: Fraction
     timeline_start: Fraction  # segundos
     duration: Fraction
+    volume: int = 100  # %
+    fade_in: Fraction = Fraction(0)  # segundos
+    fade_out: Fraction = Fraction(0)
 
 
 @dataclass(frozen=True)

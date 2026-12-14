@@ -17,7 +17,15 @@ from app.application.use_cases.projects import ProjectOperationError, ProjectUse
 from app.domain.errors import DomainValidationError
 from app.domain.media import MediaSource
 from app.domain.preferences import path_key
-from app.domain.project import FrameRate, ProjectState, Resolution
+from app.domain.project import (
+    AceClipProject,
+    FrameRate,
+    Marker,
+    ProjectState,
+    Resolution,
+    new_marker_id,
+)
+from app.domain.project.marker import DEFAULT_COLOR
 
 WorkspaceListener = Callable[[ProjectDocument | None], None]
 
@@ -152,6 +160,52 @@ class Workspace:
         if document.project.state() != before:
             self.history.record(command.label, before)
         self._notify()
+        return True
+
+    # --- marcadores ---
+    def add_marker(self, frame: int, label: str = "", color: str = DEFAULT_COLOR) -> bool:
+        return self._edit_markers(
+            "adicionar marcador",
+            lambda project: project.add_marker(Marker(new_marker_id(), frame, label, color)),
+        )
+
+    def remove_marker(self, marker_id: str) -> bool:
+        return self._edit_markers(
+            "remover marcador", lambda project: project.remove_marker(marker_id)
+        )
+
+    def update_marker(
+        self, marker_id: str, *, label: str | None = None, color: str | None = None
+    ) -> bool:
+        def change(project: AceClipProject) -> None:
+            current = next((m for m in project.markers if m.marker_id == marker_id), None)
+            if current is None:
+                raise DomainValidationError("Marcador não encontrado")
+            updated = Marker(
+                marker_id,
+                current.frame,
+                current.label if label is None else label,
+                current.color if color is None else color,
+            )
+            if updated != current:
+                project.remove_marker(marker_id)
+                project.add_marker(updated)
+
+        return self._edit_markers("editar marcador", change)
+
+    def _edit_markers(self, label: str, change: Callable[[AceClipProject], None]) -> bool:
+        document = self._document
+        if document is None:
+            return False
+        before = document.project.state()
+        try:
+            change(document.project)
+        except DomainValidationError as error:
+            self._prompts.show_error("Marcador", str(error))
+            return False
+        if document.project.state() != before:
+            self.history.record(label, before)
+            self._notify()
         return True
 
     # --- desfazer / refazer ---

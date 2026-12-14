@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFileDialog, QMessageBox, QWidget
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QMessageBox, QWidget
 
 from app.application.ports import CloseDecision
 
@@ -52,6 +52,12 @@ class QtUserPrompts:
             self._parent, "Importar mídia", str(start_dir or Path.home()), MEDIA_FILE_FILTER
         )
         return [Path(path) for path in paths]
+
+    def ask_text(self, title: str, label: str, current: str) -> str | None:
+        text, accepted = QInputDialog.getText(
+            self._parent, title, label, QLineEdit.EchoMode.Normal, current
+        )
+        return text if accepted else None
 
     def choose_export_path(self, suggested: Path) -> Path | None:
         path, _ = QFileDialog.getSaveFileName(

@@ -1,7 +1,7 @@
 """Tela do projeto aberto.
 
-Mostra o que existe hoje: dados do projeto, mídia importada e timeline. Preview e
-exportação ainda não existem (Fase 2) e a tela diz isso, sem controles falsos.
+Mostra o que existe hoje: dados do projeto, mídia importada, preview e timeline. A
+exportação ainda não existe (Fase 2) e a tela diz isso, sem controles falsos.
 """
 
 from PySide6.QtCore import Qt
@@ -9,12 +9,13 @@ from PySide6.QtWidgets import QGridLayout, QLabel, QSplitter, QVBoxLayout, QWidg
 
 from app.application.use_cases import ProjectDocument
 from app.ui.formatting import format_frame_rate, format_resolution
+from app.ui.preview.panel import PreviewPanel
 from app.ui.screens.media_panel import MediaPanel
 from app.ui.style import MUTED_STYLE, TITLE_STYLE
 from app.ui.timeline import TimelinePanel
 
 NOT_IMPLEMENTED_NOTE = (
-    "Preview e exportação ainda não foram implementados (Fase 2 do roadmap). "
+    "A exportação ainda não foi implementada (Fase 2 do roadmap). "
     "Não há desfazer: para reverter uma edição, feche o projeto sem salvar."
 )
 
@@ -55,9 +56,15 @@ class EditorScreen(QWidget):
         layout.addLayout(details)
 
         self.media_panel = MediaPanel()
+        self.preview_panel = PreviewPanel()
         self.timeline_panel = TimelinePanel()
+        top = QSplitter(Qt.Orientation.Horizontal)
+        top.addWidget(self.media_panel)
+        top.addWidget(self.preview_panel)
+        top.setChildrenCollapsible(False)
+        top.setSizes([600, 600])
         splitter = QSplitter(Qt.Orientation.Vertical)
-        splitter.addWidget(self.media_panel)
+        splitter.addWidget(top)
         splitter.addWidget(self.timeline_panel)
         splitter.setChildrenCollapsible(False)
         splitter.setSizes([260, 260])

@@ -1,0 +1,78 @@
+"""O que o preview mostra em cada quadro da timeline (sem Qt).
+
+Regras: aparece o clipe de vídeo da trilha de cima (a última trilha de vídeo); o som é o
+do áudio vinculado a ele (um player toca uma faixa de cada vez: mixar várias é só na
+exportação). Sem vídeo no quadro, toca o primeiro clipe de áudio; sem nada, é um vazio.
+"""
+
+from dataclasses import dataclass
+from fractions import Fraction
+
+from app.domain.frame_rate import FrameRate
+from app.domain.media import MediaSource
+from app.domain.project import AceClipProject
+from app.domain.timeline import Clip, Timeline, TrackKind
+from app.domain.timing import frames_to_seconds
+
+
+@dataclass(frozen=True)
+class PreviewSource:
+    """Um arquivo a tocar e o mapeamento entre quadros da timeline e instantes dele."""
+
+    media: MediaSource
+    clip_start: int
+    source_in: Fraction
+    has_picture: bool
+    audio_track: int | None  # posição entre as faixas de áudio do arquivo; None = sem som
+
+    def seconds_at(self, frame: int, frame_rate: FrameRate) -> Fraction:
+        return self.source_in + frames_to_seconds(max(0, frame - self.clip_start), frame_rate)
+
+
+def preview_at(project: AceClipProject, frame: int) -> PreviewSource | None:
+    timeline = project.timeline
+    media = project.media_by_id
+    video = _clip_at(timeline, TrackKind.VIDEO, frame, topmost=True)
+    if video is not None:
+        linked = None
+        if video.link_id is not None:
+            linked = next(
+                (
+                    clip
+                    for track in timeline.tracks
+                    if track.kind is TrackKind.AUDIO
+                    for clip in track.clips
+                    if clip.link_id == video.link_id
+                ),
+                None,
+            )
+        return _source(media[video.media_id], video, linked, has_picture=True)
+    audio = _clip_at(timeline, TrackKind.AUDIO, frame, topmost=False)
+    if audio is None:
+        return None
+    return _source(media[audio.media_id], audio, audio, has_picture=False)
+
+
+def next_boundary(timeline: Timeline, frame: int) -> int:
+    """Primeiro quadro depois de ``frame`` em que o que se mostra pode mudar."""
+    edges = (edge for clip in timeline.clips() for edge in (clip.start, clip.end))
+    return min((edge for edge in edges if edge > frame), default=timeline.duration)
+
+
+def _clip_at(timeline: Timeline, kind: TrackKind, frame: int, *, topmost: bool) -> Clip | None:
+    tracks = [track for track in timeline.tracks if track.kind is kind]
+    for track in reversed(tracks) if topmost else tracks:
+        for clip in track.clips:
+            if clip.start <= frame < clip.end:
+                return clip
+    return None
+
+
+def _source(
+    media: MediaSource, clip: Clip, audio: Clip | None, *, has_picture: bool
+) -> PreviewSource:
+    track = None
+    if audio is not None:
+        indexes = [stream.index for stream in media.info.audio]
+        track = indexes.index(audio.stream_index)
+    return PreviewSource(media, clip.start, clip.source_in, has_picture, track)

@@ -107,6 +107,9 @@ class MediaPanel(QWidget):
                 self.media_list.setCurrentItem(item)
         self._apply_missing()
 
+    def is_missing(self, media_id: str) -> bool:
+        return media_id in self._missing
+
     def mark_missing(self, media_ids: set[str]) -> None:
         self._missing = media_ids
         self._apply_missing()

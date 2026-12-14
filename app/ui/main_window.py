@@ -34,6 +34,7 @@ from app.ui.dialogs import (
     SettingsChoice,
     SettingsDialog,
 )
+from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.screens import EditorScreen, StartScreen
 from app.ui.style import WINDOW_STYLESHEET
 from app.ui.tasks import TaskRunner
@@ -81,6 +82,7 @@ class MainWindow(QMainWindow):
         ask_settings: AskSettings = ask_settings_with_dialog,
         thumbnails: ThumbnailProvider | None = None,
         thumbnail_tasks: TaskManager | None = None,
+        preview_player: PreviewPlayer | None = None,
     ) -> None:
         super().__init__()
         self.setWindowTitle(APP_TITLE)
@@ -114,11 +116,28 @@ class MainWindow(QMainWindow):
         self._stack.addWidget(self.editor_screen)
         self.setCentralWidget(self._stack)
 
+        self._preview_player = preview_player or QtPreviewPlayer(self)
+        self.preview = PreviewController(
+            self._preview_player, self.editor_screen.media_panel.is_missing, self
+        )
+        self._connect_preview()
         self._create_actions()
         self._connect_start_screen()
         self._connect_media_panel()
         self.workspace.subscribe(self._on_document_changed)
         self._on_document_changed(None)
+
+    # --- preview ---
+    def _connect_preview(self) -> None:
+        panel = self.editor_screen.preview_panel
+        view = self.editor_screen.timeline_panel.view
+        panel.set_video_widget(self._preview_player.video_widget())
+        panel.play_toggled.connect(self.preview.toggle)
+        view.play_requested.connect(self.preview.toggle)
+        view.playhead_changed.connect(self.preview.set_frame)
+        self.preview.frame_changed.connect(view.set_playhead)
+        self.preview.playing_changed.connect(panel.set_playing)
+        self.preview.message_changed.connect(panel.show_message)
 
     # --- ações e menus ---
     def _create_actions(self) -> None:
@@ -256,6 +275,7 @@ class MainWindow(QMainWindow):
         def show(missing: set[str]) -> None:
             if request == self._media_check_request:
                 self.editor_screen.media_panel.mark_missing(missing)
+                self.preview.schedule_refresh()
 
         self._runner.run("Verificar mídias", check, show, lambda _message: None)
 
@@ -376,6 +396,8 @@ class MainWindow(QMainWindow):
             # Outro projeto (ou nenhum): a leitura em andamento não interessa mais.
             self.cancel_import()
             self._reset_thumbnails()
+            self.preview.clear()
+            self._media_check_request += 1  # respostas do projeto anterior não valem mais
             self.editor_screen.timeline_panel.reset()
             if document is None:
                 self.editor_screen.timeline_panel.show_project(None)
@@ -394,6 +416,7 @@ class MainWindow(QMainWindow):
         self._stack.setCurrentWidget(self.editor_screen)
         self._check_missing_media(document)
         self._refresh_thumbnails(document)
+        self.preview.set_project(document.project)
 
     @property
     def current_screen(self) -> QWidget:
@@ -401,6 +424,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if self.workspace.release_current():
+            self.preview.clear()
             event.accept()
         else:
             event.ignore()

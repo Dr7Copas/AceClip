@@ -57,6 +57,8 @@ class TimelinePanel(QWidget):
         self.scroll.setWidget(self.view)
         layout.addWidget(self.scroll, 1)
 
+        # Os nomes das trilhas mudam de lugar na rolagem: redesenhar tudo.
+        self.scroll.horizontalScrollBar().valueChanged.connect(lambda _v: self.view.update())
         self.view.command_requested.connect(self.command_requested)
         self.view.playhead_changed.connect(self._on_playhead)
         self.view.selection_changed.connect(lambda _id: self._clear_message())

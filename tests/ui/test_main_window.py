@@ -87,7 +87,7 @@ def settings_choices():
 
 
 @pytest.fixture
-def window(qtbot, services, prompts, new_requests, settings_choices):
+def window(qtbot, services, prompts, new_requests, settings_choices, preview_player):
     def ask_new_project(defaults, parent):
         return new_requests.pop(0) if new_requests else None
 
@@ -101,6 +101,7 @@ def window(qtbot, services, prompts, new_requests, settings_choices):
         ask_new_project=ask_new_project,
         ask_settings=lambda current, parent: settings_choices.pop(0) if settings_choices else None,
         thumbnails=services.thumbnails,
+        preview_player=preview_player,
     )
     # Só quando o pytest-qt fecha a janela no fim do teste: descartar o que ficou sem salvar.
     # Durante o teste, uma pergunta inesperada continua falhando (lista de respostas vazia).
@@ -502,7 +503,7 @@ def test_remove_media(qtbot, window, new_requests, prompts, tmp_path):
     assert window.workspace.document.project.media == ()
 
 
-def test_import_disabled_without_ffmpeg(qtbot, services, prompts):
+def test_import_disabled_without_ffmpeg(qtbot, services, prompts, preview_player):
     services.media_import = MediaImporter(None, "Importação desabilitada: sem FFmpeg")
     main = MainWindow(
         services.projects,
@@ -512,6 +513,7 @@ def test_import_disabled_without_ffmpeg(qtbot, services, prompts):
         services.media_import,
         prompts=prompts,
         ask_new_project=lambda d, p: NewProjectRequest("P", FrameRate(30), Resolution.FULL_HD),
+        preview_player=preview_player,
     )
     qtbot.addWidget(
         main,
@@ -667,3 +669,40 @@ def test_timeline_edit_keeps_missing_mark_without_new_disk_check(
     assert timeline_clips(window)
     assert media_texts(window)[0].endswith(MISSING_MEDIA_SUFFIX)
     assert window._media_check_request == checks
+
+
+# --- preview ----------------------------------------------------------------------------
+
+
+def test_preview_follows_timeline_and_is_released(
+    qtbot, window, new_requests, prompts, preview_player, tmp_path
+):
+    create_project(window, new_requests)
+    import_files(qtbot, window, prompts, tmp_path / "a.mp4")
+    panel = window.editor_screen.media_panel
+    panel.media_list.setCurrentRow(0)
+    panel.add_button.click()
+    view = window.editor_screen.timeline_panel.view
+
+    def names():
+        return [call[0] for call in preview_player.calls]
+
+    qtbot.waitUntil(lambda: "seek" in names(), timeout=WAIT_MS)
+    assert "load" in names()
+
+    view.set_playhead(30)
+    # projeto a 25 fps: o quadro 30 fica em 1200 ms
+    qtbot.waitUntil(lambda: ("seek", 1200) in preview_player.calls, timeout=WAIT_MS)
+
+    qtbot.keyClick(view, Qt.Key.Key_Space)
+    assert window.preview.playing
+    assert window.editor_screen.preview_panel.play_button.text().startswith("Pausar")
+
+    prompts.unsaved_answers.append(CloseDecision.DISCARD)
+    checks = window._media_check_request
+    window.close_project_action.trigger()
+
+    assert not window.preview.playing
+    assert window._media_check_request != checks  # checagem atrasada do projeto é descartada
+    window.preview.refresh()
+    assert names()[-1] == "unload"

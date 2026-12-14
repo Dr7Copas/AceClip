@@ -9,6 +9,7 @@ from app.application.use_cases.preferences import (
     RecentProjectsUseCases,
     SettingsUseCases,
 )
+from app.application.use_cases.preview import PreviewSource, next_boundary, preview_at
 from app.application.use_cases.project_document import ProjectDocument
 from app.application.use_cases.projects import (
     ProjectOperationError,
@@ -22,6 +23,7 @@ __all__ = [
     "ImportFailure",
     "MediaImporter",
     "PreferencesOperationError",
+    "PreviewSource",
     "ProjectDocument",
     "ProjectOperationError",
     "ProjectUseCases",
@@ -31,4 +33,6 @@ __all__ = [
     "SettingsUseCases",
     "Workspace",
     "WorkspaceListener",
+    "next_boundary",
+    "preview_at",
 ]

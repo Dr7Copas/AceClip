@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 2 — Etapa 2.8 (preview)
+- Preview de vídeo e áudio seguindo o cursor da timeline, com tocar/pausar (Espaço).
+- Correção: os nomes das trilhas continuam visíveis ao rolar a timeline.
+- 19 novos testes.
+
 ### Fase 2 — Etapa 2.7 (timeline na interface)
 - Timeline com trilhas de vídeo e áudio: adicionar mídia, mover, aparar, dividir, apagar e zoom.
 - 17 novos testes.

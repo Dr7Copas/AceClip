@@ -51,6 +51,7 @@ class TimelineWidget(QWidget):
     playhead_changed = Signal(int)
     zoom_requested = Signal(int)
     edit_rejected = Signal(str)  # soltar onde o domínio não permite
+    play_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -197,6 +198,8 @@ class TimelineWidget(QWidget):
             return
         self.setFocus()
         position = event.position().toPoint()
+        if position.y() >= RULER_HEIGHT and position.x() < self.header_left + HEADER_WIDTH:
+            return  # nome da trilha, desenhado por cima dos clipes
         hit = self._clip_at(position)
         if hit is None:
             self.select(None)
@@ -283,6 +286,8 @@ class TimelineWidget(QWidget):
             self._cancel_drag()
         elif key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             self.delete_selected()
+        elif key == Qt.Key.Key_Space:
+            self.play_requested.emit()
         elif key == Qt.Key.Key_S:
             self.split_at_playhead()
         elif key == Qt.Key.Key_Left:
@@ -310,6 +315,7 @@ class TimelineWidget(QWidget):
         x = self.geometry_model.x_of(self.playhead)
         painter.setPen(QPen(_PLAYHEAD, 2))
         painter.drawLine(x, 0, x, self.height())
+        self._paint_headers(painter)
 
     def _paint_ruler(self, painter: QPainter, area: QRect) -> None:
         fps = max(1, round(self._project.frame_rate.as_float()))
@@ -330,8 +336,6 @@ class TimelineWidget(QWidget):
         tracks = self.tracks_in_display_order()
         media = self._project.media_by_id
         linked = self._linked_to_selection()
-        numbers = {TrackKind.VIDEO: sum(t.kind is TrackKind.VIDEO for t in tracks) + 1}
-        audio_number = 0
         for row, track in enumerate(tracks):
             top = RULER_HEIGHT + row * TRACK_HEIGHT
             painter.setPen(QColor("#3a4250"))
@@ -352,13 +356,24 @@ class TimelineWidget(QWidget):
                     text = f"{title} — {text}"
                 painter.setPen(QColor("#edf0f5"))
                 painter.drawText(rect.adjusted(6, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter, text)
-            if track.kind is TrackKind.VIDEO:
-                numbers[TrackKind.VIDEO] -= 1
-                name = f"V{numbers[TrackKind.VIDEO]}"
-            else:
-                audio_number += 1
-                name = f"A{audio_number}"
-            header = QRect(0, top, HEADER_WIDTH, TRACK_HEIGHT)
+
+    @property
+    def header_left(self) -> int:
+        """Borda esquerda visível: os nomes das trilhas acompanham a rolagem."""
+        return max(0, -self.x())
+
+    def track_names(self) -> list[str]:
+        """``V2, V1, A1, A2...`` na ordem de exibição."""
+        tracks = self.tracks_in_display_order()
+        videos = sum(track.kind is TrackKind.VIDEO for track in tracks)
+        names = [f"V{videos - index}" for index in range(videos)]
+        return names + [f"A{index + 1}" for index in range(len(tracks) - videos)]
+
+    def _paint_headers(self, painter: QPainter) -> None:
+        for row, name in enumerate(self.track_names()):
+            header = QRect(
+                self.header_left, RULER_HEIGHT + row * TRACK_HEIGHT, HEADER_WIDTH, TRACK_HEIGHT
+            )
             painter.fillRect(header.adjusted(0, 0, -2, -1), QColor("#2b303b"))
             painter.setPen(QColor("#edf0f5"))
             painter.drawText(header, Qt.AlignmentFlag.AlignCenter, name)

@@ -240,3 +240,20 @@ def test_long_timeline_fits_the_view_when_it_first_appears(qtbot, panel):
 
     view = panel.view
     assert view.geometry_model.x_of(view.duration) <= panel.scroll.viewport().width()
+
+
+def test_track_names_follow_horizontal_scroll(qtbot, panel):
+    project = make_project(clips=3)
+    panel.show_project(project)
+    for _ in range(6):
+        panel.zoom_in_button.click()
+    assert panel.view.track_names() == ["V1", "A1"]
+
+    panel.scroll.horizontalScrollBar().setValue(500)
+
+    assert panel.view.header_left == 500
+    # clicar sobre o nome da trilha não seleciona o clipe que está por baixo
+    qtbot.mouseClick(
+        panel.view, Qt.MouseButton.LeftButton, pos=QPoint(510, RULER_HEIGHT + TRACK_HEIGHT // 2)
+    )
+    assert panel.view.selected_id is None

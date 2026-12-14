@@ -143,5 +143,12 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - Seleção e cursor são estado só da interface; o preview (2.8) vai usar o mesmo cursor.
 - Limitações: sem desfazer; sem encaixe magnético (snapping é Fase 3), então encostar dois clipes pelo mouse exige zoom; sem criar/remover trilhas; sem arrastar mídia da lista; sem miniaturas nos clipes.
 
+## Preview (implementado na Fase 2.8)
+- `application/use_cases/preview.py` (sem Qt): `preview_at(projeto, quadro)` diz que arquivo, instante exato e faixa de áudio mostrar. Vale o clipe da última trilha de vídeo; o som é o do áudio vinculado; sem vídeo, o primeiro clipe de áudio; sem nada, tela preta.
+- `ui/preview/`: `player.py` (adaptador do `QMediaPlayer`), `controller.py` e `panel.py`. **O tempo é de um relógio próprio**, não da posição do player: não há realimentação, vazios funcionam sozinhos e o player só é reposicionado se se afastar mais de 250 ms (no máximo a cada 0,7 s). Mudanças seguidas do cursor viram um único seek.
+- O botão toca/pausa (ou Espaço, com a timeline em foco); a timeline segue o cursor. Arquivo ausente, só áudio ou que o player não consegue abrir mostra aviso (o erro do Qt vai para o log). H.264, HEVC e AV1 (gerado por NVENC) foram abertos pelo player. Fechar, trocar de projeto ou fechar o app para e solta o arquivo.
+- Medido em gravações reais 1080p: posicionar leva ~60–120 ms no mesmo arquivo e ~370 ms ao trocar; a troca durante a reprodução pausa ~300 ms.
+- Limitações: aproximado (o quadro exato é o da exportação); uma faixa de áudio por vez; sem pré-carregar o próximo arquivo; sem controle de volume; a verificação de arquivo ausente usa o resultado da checagem em background.
+
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

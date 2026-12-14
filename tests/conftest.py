@@ -69,6 +69,33 @@ def prober():
     return FakeProber()
 
 
+class SilentPlayer:
+    """Player de preview que não toca nada (testes da janela)."""
+
+    def __init__(self):
+        self.calls = []
+
+    def set_error_handler(self, handler):
+        self.error = handler
+
+    def video_widget(self):
+        from PySide6.QtWidgets import QWidget
+
+        return QWidget()
+
+    def __getattr__(self, name):
+        def record(*args):
+            self.calls.append((name, *args))
+            return 0
+
+        return record
+
+
+@pytest.fixture
+def preview_player():
+    return SilentPlayer()
+
+
 class FakePrompts:
     def __init__(self):
         self.unsaved_answers = []

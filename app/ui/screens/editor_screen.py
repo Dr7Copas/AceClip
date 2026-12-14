@@ -1,20 +1,21 @@
 """Tela do projeto aberto.
 
-Mostra o que existe hoje: dados do projeto e a mídia importada. Timeline e preview
-ainda não existem (Fase 2) e a tela diz isso, sem controles falsos.
+Mostra o que existe hoje: dados do projeto, mídia importada e timeline. Preview e
+exportação ainda não existem (Fase 2) e a tela diz isso, sem controles falsos.
 """
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFormLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGridLayout, QLabel, QSplitter, QVBoxLayout, QWidget
 
 from app.application.use_cases import ProjectDocument
 from app.ui.formatting import format_frame_rate, format_resolution
 from app.ui.screens.media_panel import MediaPanel
 from app.ui.style import MUTED_STYLE, TITLE_STYLE
+from app.ui.timeline import TimelinePanel
 
 NOT_IMPLEMENTED_NOTE = (
-    "O preview e a timeline ainda não foram implementados (Fase 2 do roadmap). "
-    "Por enquanto é possível importar mídia e salvar o projeto."
+    "Preview e exportação ainda não foram implementados (Fase 2 do roadmap). "
+    "Não há desfazer: para reverter uma edição, feche o projeto sem salvar."
 )
 
 
@@ -29,7 +30,8 @@ class EditorScreen(QWidget):
         self.name_label.setStyleSheet(TITLE_STYLE)
         layout.addWidget(self.name_label)
 
-        details = QFormLayout()
+        details = QGridLayout()
+        details.setHorizontalSpacing(12)
         self.frame_rate_label = QLabel()
         self.resolution_label = QLabel()
         self.path_label = QLabel()
@@ -38,14 +40,28 @@ class EditorScreen(QWidget):
         # Nome e caminho são texto do usuário: nunca interpretar como HTML.
         self.name_label.setTextFormat(Qt.TextFormat.PlainText)
         self.path_label.setTextFormat(Qt.TextFormat.PlainText)
-        details.addRow("Taxa de quadros:", self.frame_rate_label)
-        details.addRow("Resolução:", self.resolution_label)
-        details.addRow("Arquivo:", self.path_label)
-        details.addRow("Estado:", self.state_label)
+        for column, (title, value) in enumerate(
+            [
+                ("Taxa de quadros:", self.frame_rate_label),
+                ("Resolução:", self.resolution_label),
+                ("Estado:", self.state_label),
+            ]
+        ):
+            details.addWidget(QLabel(title), 0, column * 2)
+            details.addWidget(value, 0, column * 2 + 1)
+        details.addWidget(QLabel("Arquivo:"), 1, 0)
+        details.addWidget(self.path_label, 1, 1, 1, 5)
+        details.setColumnStretch(5, 1)
         layout.addLayout(details)
 
         self.media_panel = MediaPanel()
-        layout.addWidget(self.media_panel, 1)
+        self.timeline_panel = TimelinePanel()
+        splitter = QSplitter(Qt.Orientation.Vertical)
+        splitter.addWidget(self.media_panel)
+        splitter.addWidget(self.timeline_panel)
+        splitter.setChildrenCollapsible(False)
+        splitter.setSizes([260, 260])
+        layout.addWidget(splitter, 1)
 
         note = QLabel(NOT_IMPLEMENTED_NOTE)
         note.setWordWrap(True)
@@ -62,3 +78,4 @@ class EditorScreen(QWidget):
             "Alterações não salvas" if document.has_unsaved_changes else "Salvo"
         )
         self.media_panel.show_media(project.media)
+        self.timeline_panel.show_project(project)

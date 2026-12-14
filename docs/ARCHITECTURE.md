@@ -135,5 +135,13 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - A interface usa um `TaskManager` próprio (1 thread), para não disputar com importação e recentes. Sem vídeo, arquivo ausente ou falha: espaço reservado (a falha só vai para o log). Fechar ou trocar de projeto cancela as pendentes.
 - Limitações: o cache não é limpo nem tem limite de tamanho; uma miniatura por arquivo (sem tira de quadros para a timeline); exportação (2.9) ainda precisará de progresso sobre o mesmo executor.
 
+## Timeline na interface (implementada na Fase 2.7)
+- `app/ui/timeline/`: `geometry.py` (quadros ↔ pixels, sem Qt; posições sempre a partir do quadro inteiro), `widget.py` (desenho e gestos) e `panel.py` (botões, posição e rolagem).
+- O widget não decide regras: cada gesto emite um comando, e `Workspace.run_timeline` aplica no projeto, mostra a mensagem do domínio se recusar e avisa os ouvintes. A prévia do arraste é o próprio comando calculado sem alterar o projeto.
+- Gestos: clique seleciona (realça os vinculados); clique na régua ou no vazio move o cursor; arrastar o corpo move; arrastar as bordas apara; S divide no cursor; Del apaga; Esc cancela o arraste; setas/Home/End movem o cursor; Ctrl+rolagem ou −/+ faz zoom. Mídia entra por "Adicionar à timeline" (ou duplo clique), sempre depois do último clipe.
+- Vídeo aparece em cima (a última trilha de vídeo primeiro), áudio embaixo. Soltar onde o domínio não permite devolve o clipe e mostra o motivo na barra. Uma timeline longa entra com o zoom ajustado à largura. Editar a timeline não reconstrói a lista de mídia nem consulta o disco de novo.
+- Seleção e cursor são estado só da interface; o preview (2.8) vai usar o mesmo cursor.
+- Limitações: sem desfazer; sem encaixe magnético (snapping é Fase 3), então encostar dois clipes pelo mouse exige zoom; sem criar/remover trilhas; sem arrastar mídia da lista; sem miniaturas nos clipes.
+
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

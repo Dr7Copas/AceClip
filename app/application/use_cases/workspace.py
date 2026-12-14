@@ -9,6 +9,7 @@ Cancelar. Falhas são mostradas via ``UserPrompts.show_error`` e os métodos dev
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from app.application.commands.timeline import TimelineCommand, execute
 from app.application.ports import CloseDecision, UserPrompts
 from app.application.use_cases.project_document import ProjectDocument
 from app.application.use_cases.projects import ProjectOperationError, ProjectUseCases
@@ -126,6 +127,20 @@ class Workspace:
             document.project.remove_media(media_id)
         except DomainValidationError as error:
             self._prompts.show_error("Remover mídia", str(error))
+            return False
+        self._notify()
+        return True
+
+    # --- timeline ---
+    def run_timeline(self, command: TimelineCommand) -> bool:
+        """Aplica um comando no projeto aberto; regra violada vira mensagem ao usuário."""
+        document = self._document
+        if document is None:
+            return False
+        try:
+            execute(document.project, command)
+        except DomainValidationError as error:
+            self._prompts.show_error("Timeline", str(error))
             return False
         self._notify()
         return True

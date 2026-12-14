@@ -11,6 +11,7 @@ from pathlib import Path
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import QDialog, QMainWindow, QStackedWidget, QWidget
 
+from app.application.commands.timeline import AddMediaToTimeline
 from app.application.ports import ThumbnailProvider, UserPrompts
 from app.application.task_manager import TaskContext, TaskHandle, TaskManager
 from app.application.use_cases import (
@@ -97,6 +98,7 @@ class MainWindow(QMainWindow):
         self._importer = media_import
         self._import_task: TaskHandle[ImportBatch] | None = None
         self._media_check_request = 0
+        self._checked_media: tuple | None = None
         self._last_media_dir: Path | None = None
         self._thumbnails = thumbnails
         self._thumbnail_runner = TaskRunner(thumbnail_tasks or tasks, self)
@@ -165,6 +167,11 @@ class MainWindow(QMainWindow):
         panel.import_requested.connect(self.import_media)
         panel.cancel_requested.connect(self.cancel_import)
         panel.remove_requested.connect(self.workspace.remove_media)
+        panel.add_to_timeline_requested.connect(self.add_to_timeline)
+        self.editor_screen.timeline_panel.command_requested.connect(self.workspace.run_timeline)
+
+    def add_to_timeline(self, media_id: str) -> None:
+        self.workspace.run_timeline(AddMediaToTimeline(media_id))
 
     # --- importação ---
     def import_media(self) -> None:
@@ -233,9 +240,13 @@ class MainWindow(QMainWindow):
 
     def _check_missing_media(self, document: ProjectDocument) -> None:
         """Verifica em background: unidades de rede desconectadas demoram a responder."""
+        sources = document.project.media
+        signature = tuple((source.media_id, source.path) for source in sources)
+        if signature == self._checked_media:
+            return  # edições na timeline não precisam consultar o disco de novo
+        self._checked_media = signature
         self._media_check_request += 1
         request = self._media_check_request
-        sources = document.project.media
         if not sources:
             return
 
@@ -287,7 +298,8 @@ class MainWindow(QMainWindow):
             handle.cancel()
         self._thumbnail_tasks.clear()
         self._thumbnails_done.clear()
-        self.editor_screen.media_panel.clear_thumbnails()
+        self._checked_media = None
+        self.editor_screen.media_panel.reset()
 
     # --- fluxos ---
     def new_project(self) -> bool:
@@ -364,6 +376,9 @@ class MainWindow(QMainWindow):
             # Outro projeto (ou nenhum): a leitura em andamento não interessa mais.
             self.cancel_import()
             self._reset_thumbnails()
+            self.editor_screen.timeline_panel.reset()
+            if document is None:
+                self.editor_screen.timeline_panel.show_project(None)
             panel.set_status("" if self._importer.available else self._importer.unavailable_reason)
             self._shown_document = document
         self._update_import_controls()

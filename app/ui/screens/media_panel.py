@@ -37,6 +37,7 @@ class MediaPanel(QWidget):
     import_requested = Signal()
     cancel_requested = Signal()
     remove_requested = Signal(str)  # media_id
+    add_to_timeline_requested = Signal(str)  # media_id
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -53,6 +54,10 @@ class MediaPanel(QWidget):
         self.cancel_button.hide()
         self.import_button = QPushButton("Importar mídia…")
         self.import_button.clicked.connect(self.import_requested)
+        self.add_button = QPushButton("Adicionar à timeline")
+        self.add_button.setEnabled(False)
+        self.add_button.clicked.connect(self._on_add_selected)
+        header.addWidget(self.add_button)
         header.addWidget(self.cancel_button)
         header.addWidget(self.import_button)
         layout.addLayout(header)
@@ -65,15 +70,28 @@ class MediaPanel(QWidget):
         layout.addWidget(self.status_label)
 
         self._thumbnails: dict[str, QIcon] = {}
+        self._missing: set[str] = set()
+        self._shown: tuple | None = None  # evita reconstruir a lista a cada edição
         self.media_list = QListWidget()
         self.media_list.setIconSize(THUMBNAIL_SIZE)
         self.media_list.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
+        self.media_list.itemActivated.connect(lambda _item: self._on_add_selected())
+        self.media_list.currentItemChanged.connect(
+            lambda current, _previous: self.add_button.setEnabled(current is not None)
+        )
+        add_action = QAction("Adicionar à timeline", self.media_list)
+        add_action.triggered.connect(self._on_add_selected)
+        self.media_list.addAction(add_action)
         remove_action = QAction("Remover do projeto", self.media_list)
         remove_action.triggered.connect(self._on_remove_selected)
         self.media_list.addAction(remove_action)
         layout.addWidget(self.media_list, 1)
 
     def show_media(self, media: Sequence[MediaSource]) -> None:
+        signature = tuple((source.media_id, source.path) for source in media)
+        if signature == self._shown:
+            return
+        self._shown = signature
         selected = self.selected_media_id()
         self.media_list.clear()
         for source in media:
@@ -87,11 +105,16 @@ class MediaPanel(QWidget):
             self.media_list.addItem(item)
             if source.media_id == selected:
                 self.media_list.setCurrentItem(item)
+        self._apply_missing()
 
     def mark_missing(self, media_ids: set[str]) -> None:
+        self._missing = media_ids
+        self._apply_missing()
+
+    def _apply_missing(self) -> None:
         for row in range(self.media_list.count()):
             item = self.media_list.item(row)
-            missing = item.data(Qt.ItemDataRole.UserRole) in media_ids
+            missing = item.data(Qt.ItemDataRole.UserRole) in self._missing
             text = item.text().removesuffix(MISSING_MEDIA_SUFFIX)
             item.setText(text + MISSING_MEDIA_SUFFIX if missing else text)
             item.setForeground(Qt.GlobalColor.gray if missing else self.palette().text())
@@ -120,8 +143,11 @@ class MediaPanel(QWidget):
             if item.data(Qt.ItemDataRole.UserRole) == media_id:
                 item.setIcon(icon)
 
-    def clear_thumbnails(self) -> None:
+    def reset(self) -> None:
+        """Outro projeto: esquece miniaturas, ausentes e força reconstruir a lista."""
         self._thumbnails.clear()
+        self._missing = set()
+        self._shown = None
 
     def set_busy(self, busy: bool, message: str = "") -> None:
         self.cancel_button.setVisible(busy)
@@ -134,6 +160,11 @@ class MediaPanel(QWidget):
     def selected_media_id(self) -> str | None:
         item = self.media_list.currentItem()
         return None if item is None else item.data(Qt.ItemDataRole.UserRole)
+
+    def _on_add_selected(self) -> None:
+        media_id = self.selected_media_id()
+        if media_id is not None:
+            self.add_to_timeline_requested.emit(media_id)
 
     def _on_remove_selected(self) -> None:
         media_id = self.selected_media_id()

@@ -388,6 +388,11 @@ def test_project_name_is_shown_as_plain_text(window, new_requests):
 # --- importação de mídia -----------------------------------------------------------
 
 
+def media_action(window, text):
+    actions = window.editor_screen.media_panel.media_list.actions()
+    return next(a for a in actions if a.text() == text)
+
+
 def media_texts(window):
     widget = window.editor_screen.media_panel.media_list
     return [widget.item(i).text() for i in range(widget.count())]
@@ -491,7 +496,7 @@ def test_remove_media(qtbot, window, new_requests, prompts, tmp_path):
     panel = window.editor_screen.media_panel
 
     panel.media_list.setCurrentRow(0)
-    panel.media_list.actions()[0].trigger()
+    media_action(window, "Remover do projeto").trigger()
 
     assert media_texts(window) == []
     assert window.workspace.document.project.media == ()
@@ -554,7 +559,7 @@ def test_thumbnails_appear_after_import_and_are_not_regenerated(
 
     assert icon_is_red(window, 0) and icon_is_red(window, 1)
     window.editor_screen.media_panel.media_list.setCurrentRow(1)
-    window.editor_screen.media_panel.media_list.actions()[0].trigger()
+    media_action(window, "Remover do projeto").trigger()
     wait_thumbnails(qtbot, window)
 
     assert icon_is_red(window, 0)
@@ -587,3 +592,78 @@ def test_closing_project_cancels_pending_thumbnails(
 
     wait_thumbnails(qtbot, window)  # sem liberar o gate: o cancelamento encerra a tarefa
     assert window.current_screen is window.start_screen
+
+
+# --- timeline --------------------------------------------------------------------------
+
+
+def timeline_clips(window):
+    return list(window.workspace.document.project.timeline.clips())
+
+
+def test_add_media_to_timeline_and_edit(qtbot, window, new_requests, prompts, tmp_path):
+    create_project(window, new_requests)
+    import_files(qtbot, window, prompts, tmp_path / "a.mp4")
+    prompts.save_paths.append(tmp_path / "p")
+    window.save_action.trigger()
+    panel = window.editor_screen.media_panel
+    assert not panel.add_button.isEnabled()
+
+    panel.media_list.setCurrentRow(0)
+    panel.add_button.click()
+
+    assert len(timeline_clips(window)) == 2  # vídeo e áudio
+    assert window.isWindowModified()
+    view = window.editor_screen.timeline_panel.view
+    view.set_playhead(100)
+    window.editor_screen.timeline_panel.split_button.click()
+    assert len(timeline_clips(window)) == 4
+
+    window.save_action.trigger()
+    window.close_project_action.trigger()
+    assert window.workspace.open_project(tmp_path / "p.aceclip")
+    assert len(timeline_clips(window)) == 4
+    assert view.playhead == 0
+
+
+def test_removing_media_in_use_shows_domain_message(qtbot, window, new_requests, prompts, tmp_path):
+    create_project(window, new_requests)
+    import_files(qtbot, window, prompts, tmp_path / "a.mp4")
+    panel = window.editor_screen.media_panel
+    panel.media_list.setCurrentRow(0)
+    media_action(window, "Adicionar à timeline").trigger()
+
+    media_action(window, "Remover do projeto").trigger()
+
+    assert prompts.errors[0][0] == "Remover mídia"
+    assert "em uso" in prompts.errors[0][1]
+    assert len(media_texts(window)) == 1
+
+
+def test_rejected_timeline_command_shows_message_and_keeps_project(window, new_requests, prompts):
+    from app.application.commands.timeline import DeleteClip
+    from app.domain.timeline import new_id
+
+    create_project(window, new_requests)
+
+    window.editor_screen.timeline_panel.command_requested.emit(DeleteClip(new_id()))
+
+    assert prompts.errors == [("Timeline", "Clipe não encontrado")]
+
+
+def test_timeline_edit_keeps_missing_mark_without_new_disk_check(
+    qtbot, window, new_requests, prompts, tmp_path
+):
+    create_project(window, new_requests)
+    prompts.media_paths.append([tmp_path / "sumiu.mp4"])
+    window.import_media()
+    wait_idle(qtbot, window)
+    qtbot.waitUntil(lambda: media_texts(window)[0].endswith(MISSING_MEDIA_SUFFIX), timeout=WAIT_MS)
+    checks = window._media_check_request
+
+    window.editor_screen.media_panel.media_list.setCurrentRow(0)
+    media_action(window, "Adicionar à timeline").trigger()
+
+    assert timeline_clips(window)
+    assert media_texts(window)[0].endswith(MISSING_MEDIA_SUFFIX)
+    assert window._media_check_request == checks

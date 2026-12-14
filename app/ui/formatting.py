@@ -4,6 +4,7 @@ from fractions import Fraction
 
 from app.domain.media import MediaInfo
 from app.domain.project import FrameRate, Resolution
+from app.domain.timing import frames_to_seconds
 
 FRAME_RATE_CHOICES: tuple[FrameRate, ...] = (
     FrameRate.NTSC_23_976,
@@ -68,3 +69,11 @@ def describe_media(info: MediaInfo) -> str:
     else:
         parts.append("com áudio")
     return " · ".join(parts)
+
+
+def format_position(frame: int, frame_rate: FrameRate) -> str:
+    """Tempo exato e número do quadro, ex.: ``0:12,40 · quadro 372``."""
+    centis = int(frames_to_seconds(frame, frame_rate) * 100)
+    seconds, centis = divmod(centis, 100)
+    minutes, seconds = divmod(seconds, 60)
+    return f"{minutes}:{seconds:02d},{centis:02d} · quadro {frame}"

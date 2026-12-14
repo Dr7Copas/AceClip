@@ -1,0 +1,124 @@
+"""Barra de ferramentas da timeline e a área rolável com o desenho."""
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
+
+from app.domain.project import AceClipProject
+from app.ui.formatting import format_position
+from app.ui.style import HEADING_STYLE, MUTED_STYLE
+from app.ui.timeline.widget import TimelineWidget
+
+EMPTY_HINT = "Selecione uma mídia e use “Adicionar à timeline”."
+
+
+class TimelinePanel(QWidget):
+    command_requested = Signal(object)  # TimelineCommand
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+
+        bar = QHBoxLayout()
+        title = QLabel("Timeline")
+        title.setStyleSheet(HEADING_STYLE)
+        bar.addWidget(title)
+        self.position_label = QLabel()
+        self.position_label.setStyleSheet(MUTED_STYLE)
+        bar.addWidget(self.position_label)
+        self.hint_label = QLabel()
+        self.hint_label.setStyleSheet(MUTED_STYLE)
+        bar.addWidget(self.hint_label)
+        bar.addStretch()
+        self.split_button = QPushButton("Dividir (S)")
+        self.delete_button = QPushButton("Apagar (Del)")
+        self.zoom_out_button = QPushButton("−")
+        self.zoom_in_button = QPushButton("+")
+        for button in (
+            self.split_button,
+            self.delete_button,
+            self.zoom_out_button,
+            self.zoom_in_button,
+        ):
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            bar.addWidget(button)
+        layout.addLayout(bar)
+
+        self.view = TimelineWidget()
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setWidget(self.view)
+        layout.addWidget(self.scroll, 1)
+
+        self.view.command_requested.connect(self.command_requested)
+        self.view.playhead_changed.connect(self._on_playhead)
+        self.view.selection_changed.connect(lambda _id: self._clear_message())
+        self.view.edit_rejected.connect(self._show_message)
+        self.view.zoom_requested.connect(self._zoom)
+        self.split_button.clicked.connect(self.view.split_at_playhead)
+        self.delete_button.clicked.connect(self.view.delete_selected)
+        self.zoom_in_button.clicked.connect(lambda: self._zoom(1))
+        self.zoom_out_button.clicked.connect(lambda: self._zoom(-1))
+        self._project: AceClipProject | None = None
+        self._message = ""
+        self._update_controls()
+
+    def show_project(self, project: AceClipProject | None) -> None:
+        had_clips = self.view.duration > 0
+        self._project = project
+        self._message = ""
+        self.view.set_project(project)
+        if not had_clips and self.view.duration > 0:
+            self.view.fit_to(self.scroll.viewport().width())
+        self._update_controls()
+
+    def reset(self) -> None:
+        self.view.set_project(None)
+        self.view.reset()
+        self.scroll.horizontalScrollBar().setValue(0)
+
+    def _zoom(self, steps: int) -> None:
+        self.view.set_zoom(steps)
+        self._scroll_to_playhead()
+
+    def _on_playhead(self, _frame: int) -> None:
+        self._scroll_to_playhead()
+        self._update_controls()
+
+    def _scroll_to_playhead(self) -> None:
+        """Rola só na horizontal, para não mexer na posição vertical das trilhas."""
+        bar = self.scroll.horizontalScrollBar()
+        x, width, margin = (
+            self.view.geometry_model.x_of(self.view.playhead),
+            self.scroll.viewport().width(),
+            40,
+        )
+        if x < bar.value() + margin:
+            bar.setValue(x - margin)
+        elif x > bar.value() + width - margin:
+            bar.setValue(x - width + margin)
+
+    def _show_message(self, message: str) -> None:
+        self._message = message
+        self._update_controls()
+
+    def _clear_message(self) -> None:
+        self._message = ""
+        self._update_controls()
+
+    def _update_controls(self) -> None:
+        project = self._project
+        has_clips = project is not None and project.timeline.has_clips
+        self.split_button.setEnabled(self.view.split_target() is not None)
+        self.delete_button.setEnabled(self.view.selected_id is not None)
+        self.hint_label.setText(self._message or ("" if has_clips else EMPTY_HINT))
+        self.position_label.setText(
+            format_position(self.view.playhead, project.frame_rate) if project else ""
+        )

@@ -139,7 +139,7 @@ def test_unusable_media(streams, duration, message):
 
 
 def prober_returning(result):
-    def runner(args, timeout):
+    def runner(args, timeout, check_cancelled=None):
         if isinstance(result, Exception):
             raise result
         return result
@@ -152,7 +152,7 @@ def test_probe_builds_media_source(tmp_path):
     media.write_bytes(b"123")
     calls = []
 
-    def runner(args, timeout):
+    def runner(args, timeout, check_cancelled=None):
         calls.append(args)
         return CommandResult(0, json.dumps(document(video())), "")
 

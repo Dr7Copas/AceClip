@@ -127,7 +127,13 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - `Workspace.add_media`/`remove_media` alteram o projeto na thread da interface e avisam os ouvintes; o resultado de uma leitura é descartado se o projeto foi trocado. Arquivo já presente (mesmo caminho, sem diferenciar maiúsculas) é ignorado.
 - `ui/screens/media_panel.py` lista as mídias; arquivos ausentes são verificados em background e marcados. "Remover do projeto" no menu de contexto (não apaga o arquivo).
 - `core/bootstrap.py` localiza o `ffprobe`; sem FFmpeg o app abre normalmente e só a importação fica desabilitada, com o motivo na tela.
-- Limitações: sem arrastar e soltar; sem miniaturas (2.6); abrir/salvar ainda na thread da interface. Cancelar só vale entre arquivos: a leitura em andamento (`ffprobe`) não é interrompida e pode segurar o cancelamento, e o fechamento do app, até o limite de 30 s (resolvido pelo executor cancelável da 2.6).
+- Limitações: sem arrastar e soltar; abrir/salvar ainda na thread da interface. Cancelar também interrompe a leitura em andamento.
+
+## Processos externos e miniaturas (implementado na Fase 2.6)
+- `infrastructure/ffmpeg/process.py::run_command(args, timeout, check_cancelled)`: `Popen` sem shell; consulta o cancelamento a cada 50 ms enquanto esvazia stdout/stderr; ao cancelar ou estourar o tempo, `terminate()` e, se preciso, `kill()`. A função de cancelamento levanta a exceção de quem chamou.
+- Porta `ThumbnailProvider`, implementada por `FFmpegThumbnailer`: um quadro do meio do vídeo (ou do início, se o meio não render), até 320×180, com rotação aplicada, em `cache_dir/thumbnails`. Chave: caminho, tamanho, data e instante; gravação por arquivo temporário e `replace`.
+- A interface usa um `TaskManager` próprio (1 thread), para não disputar com importação e recentes. Sem vídeo, arquivo ausente ou falha: espaço reservado (a falha só vai para o log). Fechar ou trocar de projeto cancela as pendentes.
+- Limitações: o cache não é limpo nem tem limite de tamanho; uma miniatura por arquivo (sem tira de quadros para a timeline); exportação (2.9) ainda precisará de progresso sobre o mesmo executor.
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

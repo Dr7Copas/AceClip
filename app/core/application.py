@@ -39,13 +39,20 @@ def create_main_window(context: AppContext) -> MainWindow:
         settings=context.settings,
         tasks=context.tasks,
         media_import=context.media_import,
+        thumbnails=context.thumbnails,
+        thumbnail_tasks=context.thumbnail_tasks,
     )
 
 
 def shutdown_services(context: AppContext) -> None:
     """Cancela tarefas em andamento e espera um tempo limitado antes de sair."""
-    if not context.tasks.shutdown(wait=True, timeout=SHUTDOWN_TIMEOUT_SECONDS):
-        _logger.warning("Encerrando com tarefas ainda em execução")
+    managers = (context.thumbnail_tasks, context.tasks)
+    # Cancelar os dois antes de esperar: cada um encerra o próprio processo externo.
+    for manager in managers:
+        manager.shutdown(wait=False)
+    for manager in managers:
+        if not manager.shutdown(wait=True, timeout=SHUTDOWN_TIMEOUT_SECONDS):
+            _logger.warning("Encerrando com tarefas ainda em execução")
 
 
 def run(argv: Sequence[str] | None = None, environ: Mapping[str, str] = os.environ) -> int:

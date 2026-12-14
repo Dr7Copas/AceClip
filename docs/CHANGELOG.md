@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 2 — Etapa 2.6 (miniaturas)
+- Miniaturas na lista de mídia, geradas em background e guardadas em cache.
+- Processos do FFmpeg/ffprobe agora são canceláveis (Cancelar e fechar o app não esperam).
+- 15 novos testes.
+
 ### Fase 2 — Etapa 2.5 (importação de mídia)
 - Importar vídeo e áudio em background, com progresso, cancelamento e erros por arquivo; lista de mídias com remoção e marcação de ausentes.
 - Sem FFmpeg, o app abre e a importação fica desabilitada.

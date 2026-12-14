@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QCloseEvent, QImage
 
 from app.application.ports import CloseDecision
 from app.application.task_manager import TaskManager
@@ -13,12 +13,13 @@ from app.application.use_cases import (
     RecentProjectsUseCases,
     SettingsUseCases,
 )
+from app.domain.media import ThumbnailError
 from app.domain.project import FrameRate, Resolution
 from app.infrastructure.preferences import JsonPreferencesStore
 from app.infrastructure.project_files import JsonProjectRepository
 from app.ui.dialogs import NewProjectRequest, SettingsChoice, SettingsDialog
 from app.ui.main_window import MainWindow
-from app.ui.screens.media_panel import MISSING_MEDIA_SUFFIX
+from app.ui.screens.media_panel import MISSING_MEDIA_SUFFIX, THUMBNAIL_SIZE
 from app.ui.screens.start_screen import MISSING_SUFFIX
 
 pytestmark = pytest.mark.ui
@@ -26,9 +27,35 @@ pytestmark = pytest.mark.ui
 WAIT_MS = 5000
 
 
+class FakeThumbnails:
+    """Gera uma imagem real; ``gate`` segura a geração e ``broken`` simula falha."""
+
+    def __init__(self, folder):
+        self.folder = folder
+        self.gate = None
+        self.broken = False
+        self.requested = []
+
+    def thumbnail(self, source, check_cancelled=None):
+        self.requested.append(source.display_name)
+        if self.gate is not None:
+            for _ in range(500):
+                if self.gate.wait(0.01):
+                    break
+                check_cancelled()
+        if self.broken:
+            raise ThumbnailError("falhou")
+        image = QImage(32, 18, QImage.Format.Format_RGB32)
+        image.fill(Qt.GlobalColor.red)
+        path = self.folder / f"{source.media_id}.png"
+        image.save(str(path))
+        return path
+
+
 class Services:
     def __init__(self, tmp_path, prober):
         self.media_import = MediaImporter(prober)
+        self.thumbnails = FakeThumbnails(tmp_path)
         store = JsonPreferencesStore(tmp_path / "config")
         self.settings = SettingsUseCases(store)
         self.recent = RecentProjectsUseCases(
@@ -73,6 +100,7 @@ def window(qtbot, services, prompts, new_requests, settings_choices):
         prompts=prompts,
         ask_new_project=ask_new_project,
         ask_settings=lambda current, parent: settings_choices.pop(0) if settings_choices else None,
+        thumbnails=services.thumbnails,
     )
     # Só quando o pytest-qt fecha a janela no fim do teste: descartar o que ficou sem salvar.
     # Durante o teste, uma pergunta inesperada continua falhando (lista de respostas vazia).
@@ -491,3 +519,71 @@ def test_import_disabled_without_ffmpeg(qtbot, services, prompts):
     assert not main.import_action.isEnabled()
     assert not main.editor_screen.media_panel.import_button.isEnabled()
     assert "sem FFmpeg" in main.editor_screen.media_panel.status_label.text()
+
+
+# --- miniaturas ----------------------------------------------------------------------
+
+
+def icon_is_red(window, row=0):
+    item = window.editor_screen.media_panel.media_list.item(row)
+    color = item.icon().pixmap(THUMBNAIL_SIZE).toImage().pixelColor(64, 36)
+    return color.red() > 200 and color.green() < 50
+
+
+def import_files(qtbot, window, prompts, *files):
+    for file in files:
+        file.write_bytes(b"x")
+    prompts.media_paths.append(list(files))
+    window.import_media()
+    wait_idle(qtbot, window)
+
+
+def wait_thumbnails(qtbot, window):
+    qtbot.waitUntil(
+        lambda: not window._thumbnail_tasks and window._thumbnail_runner.pending_count == 0,
+        timeout=WAIT_MS,
+    )
+
+
+def test_thumbnails_appear_after_import_and_are_not_regenerated(
+    qtbot, window, services, new_requests, prompts, tmp_path
+):
+    create_project(window, new_requests)
+    import_files(qtbot, window, prompts, tmp_path / "a.mp4", tmp_path / "b.mp4")
+    wait_thumbnails(qtbot, window)
+
+    assert icon_is_red(window, 0) and icon_is_red(window, 1)
+    window.editor_screen.media_panel.media_list.setCurrentRow(1)
+    window.editor_screen.media_panel.media_list.actions()[0].trigger()
+    wait_thumbnails(qtbot, window)
+
+    assert icon_is_red(window, 0)
+    assert services.thumbnails.requested == ["a.mp4", "b.mp4"]
+
+
+def test_thumbnail_failure_keeps_placeholder_without_dialog(
+    qtbot, window, services, new_requests, prompts, tmp_path
+):
+    services.thumbnails.broken = True
+    create_project(window, new_requests)
+
+    import_files(qtbot, window, prompts, tmp_path / "a.mp4")
+    wait_thumbnails(qtbot, window)
+
+    assert not icon_is_red(window)
+    assert prompts.errors == []
+    assert services.thumbnails.requested == ["a.mp4"]
+
+
+def test_closing_project_cancels_pending_thumbnails(
+    qtbot, window, services, new_requests, prompts, tmp_path
+):
+    services.thumbnails.gate = threading.Event()
+    create_project(window, new_requests)
+    import_files(qtbot, window, prompts, tmp_path / "a.mp4")
+    prompts.unsaved_answers.append(CloseDecision.DISCARD)
+
+    window.close_project_action.trigger()
+
+    wait_thumbnails(qtbot, window)  # sem liberar o gate: o cancelamento encerra a tarefa
+    assert window.current_screen is window.start_screen

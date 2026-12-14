@@ -1,9 +1,10 @@
 """Lista das mídias do projeto e controles de importação. Só exibe e emite sinais."""
 
 from collections.abc import Sequence
+from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QAction
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -19,6 +20,17 @@ from app.ui.formatting import describe_media
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
 MISSING_MEDIA_SUFFIX = " — arquivo não encontrado"
+THUMBNAIL_SIZE = QSize(128, 72)
+
+
+def _placeholder(text: str) -> QIcon:
+    pixmap = QPixmap(THUMBNAIL_SIZE)
+    pixmap.fill(QColor("#2b303b"))
+    painter = QPainter(pixmap)
+    painter.setPen(QColor("#7d8696"))
+    painter.drawText(pixmap.rect(), Qt.AlignmentFlag.AlignCenter, text)
+    painter.end()
+    return QIcon(pixmap)
 
 
 class MediaPanel(QWidget):
@@ -52,7 +64,9 @@ class MediaPanel(QWidget):
         self.status_label.hide()
         layout.addWidget(self.status_label)
 
+        self._thumbnails: dict[str, QIcon] = {}
         self.media_list = QListWidget()
+        self.media_list.setIconSize(THUMBNAIL_SIZE)
         self.media_list.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
         remove_action = QAction("Remover do projeto", self.media_list)
         remove_action.triggered.connect(self._on_remove_selected)
@@ -66,6 +80,10 @@ class MediaPanel(QWidget):
             item = QListWidgetItem(f"{source.display_name}\n{describe_media(source.info)}")
             item.setData(Qt.ItemDataRole.UserRole, source.media_id)
             item.setToolTip(str(source.path))
+            icon = self._thumbnails.get(source.media_id)
+            if icon is None:
+                icon = _placeholder("Áudio" if source.info.video is None else "Sem imagem")
+            item.setIcon(icon)
             self.media_list.addItem(item)
             if source.media_id == selected:
                 self.media_list.setCurrentItem(item)
@@ -77,6 +95,33 @@ class MediaPanel(QWidget):
             text = item.text().removesuffix(MISSING_MEDIA_SUFFIX)
             item.setText(text + MISSING_MEDIA_SUFFIX if missing else text)
             item.setForeground(Qt.GlobalColor.gray if missing else self.palette().text())
+
+    def set_thumbnail(self, media_id: str, path: Path) -> None:
+        pixmap = QPixmap(str(path))
+        if pixmap.isNull():
+            return
+        # Centraliza numa moldura fixa para vídeos verticais não desalinharem a lista.
+        frame = QPixmap(THUMBNAIL_SIZE)
+        frame.fill(QColor("#111318"))
+        scaled = pixmap.scaled(
+            THUMBNAIL_SIZE,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        painter = QPainter(frame)
+        painter.drawPixmap(
+            (frame.width() - scaled.width()) // 2, (frame.height() - scaled.height()) // 2, scaled
+        )
+        painter.end()
+        icon = QIcon(frame)
+        self._thumbnails[media_id] = icon
+        for row in range(self.media_list.count()):
+            item = self.media_list.item(row)
+            if item.data(Qt.ItemDataRole.UserRole) == media_id:
+                item.setIcon(icon)
+
+    def clear_thumbnails(self) -> None:
+        self._thumbnails.clear()
 
     def set_busy(self, busy: bool, message: str = "") -> None:
         self.cancel_button.setVisible(busy)

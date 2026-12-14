@@ -8,3 +8,7 @@ class MediaProbeError(Exception):
         super().__init__(message)
         self.message = message
         self.path = path
+
+
+class ThumbnailError(Exception):
+    """Não foi possível gerar a miniatura (a interface mostra um espaço reservado)."""

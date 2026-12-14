@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.application.ports import ThumbnailProvider
 from app.application.task_manager import TaskManager
 from app.application.use_cases import (
     MediaImporter,
@@ -19,7 +20,12 @@ from app.application.use_cases import (
     SettingsUseCases,
 )
 from app.core.logging_bootstrap import setup_logging
-from app.infrastructure.ffmpeg import FFmpegNotFoundError, FFprobeMediaProber, locate_ffmpeg
+from app.infrastructure.ffmpeg import (
+    FFmpegNotFoundError,
+    FFmpegThumbnailer,
+    FFprobeMediaProber,
+    locate_ffmpeg,
+)
 from app.infrastructure.filesystem import AppPaths, resolve_app_paths_with_fallback
 from app.infrastructure.logging.qt_messages import install_qt_message_handler
 from app.infrastructure.preferences import JsonPreferencesStore
@@ -37,16 +43,21 @@ class AppContext:
     projects: ProjectUseCases
     tasks: TaskManager
     media_import: MediaImporter
+    thumbnails: ThumbnailProvider | None
+    thumbnail_tasks: TaskManager
 
 
-def _media_importer(environ: Mapping[str, str]) -> MediaImporter:
-    """Sem FFmpeg o app abre normalmente; só a importação fica desabilitada."""
+def _media_services(
+    environ: Mapping[str, str], cache_dir: Path
+) -> tuple[MediaImporter, ThumbnailProvider | None]:
+    """Sem FFmpeg o app abre normalmente; só importação e miniaturas ficam desabilitadas."""
     try:
         binaries = locate_ffmpeg(environ)
     except FFmpegNotFoundError as error:
         _logger.warning("Importação desabilitada: %s", error)
-        return MediaImporter(None, f"Importação desabilitada: {error}")
-    return MediaImporter(FFprobeMediaProber(binaries.ffprobe))
+        return MediaImporter(None, f"Importação desabilitada: {error}"), None
+    importer = MediaImporter(FFprobeMediaProber(binaries.ffprobe))
+    return importer, FFmpegThumbnailer(binaries.ffmpeg, cache_dir)
 
 
 def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
@@ -70,6 +81,7 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         settings=lambda: settings.current,
         on_project_used=recent_projects.record,
     )
+    importer, thumbnails = _media_services(environ, paths.cache_dir)
     return AppContext(
         paths=paths,
         log_file=log_file,
@@ -77,5 +89,7 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         recent_projects=recent_projects,
         projects=projects,
         tasks=TaskManager(),
-        media_import=_media_importer(environ),
+        media_import=importer,
+        thumbnails=thumbnails,
+        thumbnail_tasks=TaskManager(max_workers=1),  # não disputa com importação e recentes
     )

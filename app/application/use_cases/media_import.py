@@ -50,13 +50,14 @@ class MediaImporter:
         sources: list[MediaSource] = []
         failures: list[ImportFailure] = []
         for done, path in enumerate(paths):
-            check_cancelled()
+            check_cancelled()  # entre arquivos; durante a leitura, o próprio probe consulta
             report(done, len(paths), path.name)
             try:
-                sources.append(self._prober.probe(path))
+                sources.append(self._prober.probe(path, check_cancelled))
             except MediaProbeError as error:
                 failures.append(ImportFailure(path, error.message))
             except Exception:
+                check_cancelled()  # cancelamento durante a leitura: propaga em vez de registrar
                 _logger.exception("Falha inesperada ao ler %s", path)
                 failures.append(ImportFailure(path, "Erro inesperado (veja o log)."))
         check_cancelled()

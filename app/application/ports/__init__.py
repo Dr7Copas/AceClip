@@ -4,6 +4,7 @@
 from app.application.ports.media_prober import MediaProber
 from app.application.ports.preferences_store import RecentProjectsStore, SettingsStore
 from app.application.ports.project_store import LoadedProjectFile, ProjectStore
+from app.application.ports.thumbnails import ThumbnailProvider
 from app.application.ports.user_prompts import CloseDecision, UserPrompts
 
 __all__ = [
@@ -13,5 +14,6 @@ __all__ = [
     "ProjectStore",
     "RecentProjectsStore",
     "SettingsStore",
+    "ThumbnailProvider",
     "UserPrompts",
 ]

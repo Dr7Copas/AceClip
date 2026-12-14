@@ -23,7 +23,7 @@ def test_read_keeps_good_files_and_reports_bad_ones(prober):
 def test_unexpected_error_does_not_lose_other_files(prober, caplog):
     original = prober.probe
 
-    def probe(path):
+    def probe(path, check_cancelled=None):
         if path.name == "a.mp4":
             raise RuntimeError("bug")
         return original(path)
@@ -101,3 +101,24 @@ def test_import_marks_saved_project_as_changed(workspace, prober, prompts, tmp_p
 def test_remove_unknown_media_shows_error(workspace, prompts):
     assert not workspace.remove_media("x")
     assert prompts.errors[0][0] == "Remover mídia"
+
+
+def test_cancel_during_a_read_is_not_reported_as_failure(prober, caplog):
+    class Stop(Exception):
+        pass
+
+    state = {"cancelled": False}
+
+    def probe(path, check_cancelled=None):
+        state["cancelled"] = True
+        check_cancelled()
+
+    def check():
+        if state["cancelled"]:
+            raise Stop
+
+    prober.probe = probe
+
+    with pytest.raises(Stop):
+        MediaImporter(prober).read(PATHS, check_cancelled=check)
+    assert "Falha inesperada" not in caplog.text

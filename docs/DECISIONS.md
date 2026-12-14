@@ -39,6 +39,8 @@
 - **Importação não duplica** (2026-12-14, Etapa 2.5): o mesmo caminho entra uma vez no projeto. Sem FFmpeg o app abre e desabilita só a importação.
 - **`modified_at` estritamente crescente** (2026-12-14): o relógio do Windows pode repetir o valor em alterações seguidas; a alteração precisa continuar contando como não salva.
 
+- **Executor de processos cancelável** (2026-12-14, Etapa 2.6): usado por `ffprobe` e miniaturas, e base da exportação; fechar o app não espera um processo travado.
+
 ## Ambiente e ferramentas
 - **`.gitignore` ancorado na raiz** (2026-12-14): `media/` e `cache/` sem barra inicial escondiam `app/domain/media` e `app/infrastructure/cache` desde o commit inicial. `tests/unit/test_gitignore.py` impede a volta. Gravações de teste ficam em `amostras/`, fora do Git.
 - Desenvolvimento em Python 3.12; mínimo suportado 3.11. O `ruff` usa `target-version = "py311"` e rejeita sintaxe exclusiva do 3.12. APIs da biblioteca padrão novas no 3.12 **não** são detectadas: um teste real em 3.11 (CI) continua pendente.

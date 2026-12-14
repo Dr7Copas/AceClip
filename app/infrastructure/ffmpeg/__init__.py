@@ -10,10 +10,17 @@ from app.infrastructure.ffmpeg.locator import (
     probe_installation,
 )
 from app.infrastructure.ffmpeg.probe import FFprobeMediaProber
-from app.infrastructure.ffmpeg.process import CommandError, CommandResult, run_command
+from app.infrastructure.ffmpeg.process import (
+    CancelCheck,
+    CommandError,
+    CommandResult,
+    run_command,
+)
+from app.infrastructure.ffmpeg.thumbnails import FFmpegThumbnailer
 
 __all__ = [
     "FFMPEG_DIR_ENV",
+    "CancelCheck",
     "CommandError",
     "CommandResult",
     "FFmpegBinaries",
@@ -21,6 +28,7 @@ __all__ = [
     "FFmpegLicense",
     "FFmpegNotFoundError",
     "FFmpegProbeError",
+    "FFmpegThumbnailer",
     "FFprobeMediaProber",
     "find_ffmpeg",
     "locate_ffmpeg",

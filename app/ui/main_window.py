@@ -11,7 +11,7 @@ from pathlib import Path
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import QDialog, QMainWindow, QStackedWidget, QWidget
 
-from app.application.ports import UserPrompts
+from app.application.ports import ThumbnailProvider, UserPrompts
 from app.application.task_manager import TaskContext, TaskHandle, TaskManager
 from app.application.use_cases import (
     ImportBatch,
@@ -24,6 +24,7 @@ from app.application.use_cases import (
     SettingsUseCases,
     Workspace,
 )
+from app.domain.media import MediaSource
 from app.domain.preferences import AppSettings
 from app.ui.dialogs import (
     NewProjectDialog,
@@ -77,6 +78,8 @@ class MainWindow(QMainWindow):
         prompts: UserPrompts | None = None,
         ask_new_project: AskNewProject = ask_new_project_with_dialog,
         ask_settings: AskSettings = ask_settings_with_dialog,
+        thumbnails: ThumbnailProvider | None = None,
+        thumbnail_tasks: TaskManager | None = None,
     ) -> None:
         super().__init__()
         self.setWindowTitle(APP_TITLE)
@@ -95,6 +98,10 @@ class MainWindow(QMainWindow):
         self._import_task: TaskHandle[ImportBatch] | None = None
         self._media_check_request = 0
         self._last_media_dir: Path | None = None
+        self._thumbnails = thumbnails
+        self._thumbnail_runner = TaskRunner(thumbnail_tasks or tasks, self)
+        self._thumbnail_tasks: dict[str, TaskHandle] = {}
+        self._thumbnails_done: set[str] = set()  # prontas ou sem miniatura: não repetir
         self.workspace = Workspace(projects, self._prompts)
         self._shown_document: ProjectDocument | None = None
 
@@ -241,6 +248,47 @@ class MainWindow(QMainWindow):
 
         self._runner.run("Verificar mídias", check, show, lambda _message: None)
 
+    # --- miniaturas ---
+    def _refresh_thumbnails(self, document: ProjectDocument) -> None:
+        if self._thumbnails is None:
+            return
+        sources = {source.media_id: source for source in document.project.media}
+        for media_id in list(self._thumbnail_tasks):
+            if media_id not in sources:  # mídia removida
+                self._thumbnail_tasks.pop(media_id).cancel()
+        for media_id, source in sources.items():
+            if media_id not in self._thumbnails_done and media_id not in self._thumbnail_tasks:
+                self._request_thumbnail(source)
+
+    def _request_thumbnail(self, source: MediaSource) -> None:
+        provider = self._thumbnails
+        media_id = source.media_id
+
+        def create(context: TaskContext) -> Path | None:
+            return provider.thumbnail(source, context.raise_if_cancelled)
+
+        def done(path: Path | None) -> None:
+            if self._thumbnail_tasks.pop(media_id, None) is None:
+                return  # pedido cancelado: o projeto mudou
+            self._thumbnails_done.add(media_id)
+            if path is not None:
+                self.editor_screen.media_panel.set_thumbnail(media_id, path)
+
+        def failed(_message: str) -> None:
+            if self._thumbnail_tasks.pop(media_id, None) is not None:
+                self._thumbnails_done.add(media_id)  # fica o espaço reservado; detalhe no log
+
+        self._thumbnail_tasks[media_id] = self._thumbnail_runner.run_with_context(
+            "Miniatura", create, done, failed
+        )
+
+    def _reset_thumbnails(self) -> None:
+        for handle in self._thumbnail_tasks.values():
+            handle.cancel()
+        self._thumbnail_tasks.clear()
+        self._thumbnails_done.clear()
+        self.editor_screen.media_panel.clear_thumbnails()
+
     # --- fluxos ---
     def new_project(self) -> bool:
         request = self._ask_new_project(self._settings.current, self)
@@ -315,6 +363,7 @@ class MainWindow(QMainWindow):
         if document is not self._shown_document:
             # Outro projeto (ou nenhum): a leitura em andamento não interessa mais.
             self.cancel_import()
+            self._reset_thumbnails()
             panel.set_status("" if self._importer.available else self._importer.unavailable_reason)
             self._shown_document = document
         self._update_import_controls()
@@ -329,6 +378,7 @@ class MainWindow(QMainWindow):
         self.editor_screen.show_document(document)
         self._stack.setCurrentWidget(self.editor_screen)
         self._check_missing_media(document)
+        self._refresh_thumbnails(document)
 
     @property
     def current_screen(self) -> QWidget:

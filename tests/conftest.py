@@ -37,7 +37,7 @@ class FakeProber:
     def __init__(self):
         self.gate = None
 
-    def probe(self, path):
+    def probe(self, path, check_cancelled=None):
         from app.domain.media import (
             AudioStreamInfo,
             MediaFingerprint,
@@ -49,7 +49,11 @@ class FakeProber:
         )
 
         if self.gate is not None:
-            assert self.gate.wait(5)
+            for _ in range(500):  # como o probe real: consulta o cancelamento enquanto lê
+                if self.gate.wait(0.01):
+                    break
+                if check_cancelled is not None:
+                    check_cancelled()
         if "ruim" in path.name:
             raise MediaProbeError("Arquivo corrompido.", path)
         info = MediaInfo(

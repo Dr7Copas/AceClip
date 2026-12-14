@@ -25,7 +25,12 @@ from app.domain.media import (
     new_media_id,
 )
 from app.domain.project import FrameRate
-from app.infrastructure.ffmpeg.process import CommandError, CommandRunner, run_command
+from app.infrastructure.ffmpeg.process import (
+    CancelCheck,
+    CommandError,
+    CommandRunner,
+    run_command,
+)
 
 PROBE_TIMEOUT_SECONDS = 30.0
 VFR_TOLERANCE = Fraction(1, 1000)
@@ -47,10 +52,10 @@ class FFprobeMediaProber:
         self._runner = runner
         self._timeout = timeout
 
-    def probe(self, path: Path) -> MediaSource:
+    def probe(self, path: Path, check_cancelled: CancelCheck | None = None) -> MediaSource:
         path = Path(os.path.abspath(path))
         fingerprint = _fingerprint(path)
-        document = self._run(path)
+        document = self._run(path, check_cancelled)
         try:
             info = parse_media_info(document, path)
             return MediaSource(new_media_id(), path, fingerprint, info)
@@ -58,7 +63,7 @@ class FFprobeMediaProber:
             _logger.warning("Metadados inválidos em %s: %s", path, error)
             raise MediaProbeError(_INVALID, path) from error
 
-    def _run(self, path: Path) -> Mapping[str, Any]:
+    def _run(self, path: Path, check_cancelled: CancelCheck | None) -> Mapping[str, Any]:
         args = [
             str(self._ffprobe),
             "-v", "error",
@@ -69,7 +74,7 @@ class FFprobeMediaProber:
             str(path),
         ]  # fmt: skip
         try:
-            result = self._runner(args, self._timeout)
+            result = self._runner(args, self._timeout, check_cancelled)
         except CommandError as error:
             raise MediaProbeError(f"Não foi possível ler o arquivo: {error}", path) from error
         if result.returncode != 0:

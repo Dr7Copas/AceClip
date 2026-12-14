@@ -31,6 +31,7 @@ from app.domain.project import AceClipProject
 from app.domain.timeline import Clip, Timeline, TimelineError, Track, TrackKind
 from app.ui.style import (
     ACCENT,
+    ACCENT_HOVER,
     AUDIO_CLIP,
     BACKGROUND,
     BORDER,
@@ -47,6 +48,7 @@ from app.ui.timeline.geometry import (
     TRACK_HEIGHT,
     TimelineGeometry,
 )
+from app.ui.timeline.snapping import SNAP_PIXELS, snap, snap_candidates, snap_move
 
 _COLORS = {TrackKind.VIDEO: QColor(VIDEO_CLIP), TrackKind.AUDIO: QColor(AUDIO_CLIP)}
 _SELECTED = QColor(ACCENT)
@@ -84,6 +86,8 @@ class TimelineWidget(QWidget):
         self._preview: Timeline | None = None
         self._invalid_rect: QRect | None = None
         self._scrubbing = False
+        self.snapping_enabled = True
+        self._snap_point: int | None = None  # linha-guia durante o arraste
 
     # --- estado ---
     def set_project(self, project: AceClipProject | None) -> None:
@@ -234,7 +238,7 @@ class TimelineWidget(QWidget):
         if self._scrubbing:
             self.set_playhead(self.geometry_model.frame_at(position.x()))
         elif self._drag is not None:
-            self._update_drag(position)
+            self._update_drag(position, event.modifiers())
         else:
             hit = self._clip_at(position)
             resizing = hit is not None and hit[1] != "move"
@@ -248,7 +252,7 @@ class TimelineWidget(QWidget):
         if drag is None:
             return
         if drag.active:
-            self._update_drag(event.position().toPoint())
+            self._update_drag(event.position().toPoint(), event.modifiers())
         command = drag.command if drag.active else None
         self._cancel_drag()
         if drag.active and drag.error:
@@ -256,7 +260,16 @@ class TimelineWidget(QWidget):
         elif command is not None:
             self.command_requested.emit(command)
 
-    def _update_drag(self, position: QPoint) -> None:
+    def _snap_context(self, clip: Clip, modifiers) -> tuple[set[int], int] | None:
+        """Candidatos e alcance em quadros; None com o encaixe desligado ou Alt."""
+        if not self.snapping_enabled or modifiers & Qt.KeyboardModifier.AltModifier:
+            return None
+        timeline = self._project.timeline
+        dragged = {member.clip_id for member in timeline.group(clip.clip_id)}
+        threshold = int(SNAP_PIXELS / self.geometry_model.pixels_per_frame)
+        return snap_candidates(timeline, dragged, self.playhead), threshold
+
+    def _update_drag(self, position: QPoint, modifiers=Qt.KeyboardModifier.NoModifier) -> None:
         drag = self._drag
         offset = position - drag.origin
         if not drag.active and offset.manhattanLength() < QApplication.startDragDistance():
@@ -264,14 +277,23 @@ class TimelineWidget(QWidget):
         drag.active = True
         delta = self.geometry_model.frames_for(offset.x())
         clip = drag.clip
-        if drag.mode == "start":
-            command = TrimClipStart(clip.clip_id, max(0, clip.start + delta))
-        elif drag.mode == "end":
-            command = TrimClipEnd(clip.clip_id, clip.end + delta)
+        context = self._snap_context(clip, modifiers)
+        point = None
+        if drag.mode in ("start", "end"):
+            edge = clip.start if drag.mode == "start" else clip.end
+            frame = max(0, edge + delta)
+            if context is not None:
+                point = snap(frame, *context)
+                frame = frame if point is None else point
+            command_type = TrimClipStart if drag.mode == "start" else TrimClipEnd
+            command = command_type(clip.clip_id, frame)
         else:
+            start = max(0, clip.start + delta)
+            if context is not None:
+                start, point = snap_move(start, clip.duration, *context)
             target = self._track_at(position.y())
             track_id = target.track_id if target and target.kind is clip.kind else None
-            command = MoveClip(clip.clip_id, max(0, clip.start + delta), track_id)
+            command = MoveClip(clip.clip_id, start, track_id)
         drag.command, drag.error = command, ""
         self._preview, self._invalid_rect = None, None
         try:
@@ -285,10 +307,23 @@ class TimelineWidget(QWidget):
                 self._invalid_rect = QRect(
                     left, original.top(), original.width(), original.height()
                 )
+        self._snap_point = point if self._lands_on(point) else None
         self.update()
+
+    def _lands_on(self, point: int | None) -> bool:
+        """A linha-guia só aparece se o clipe realmente ficar no ponto (o domínio pode
+        limitar o valor, por exemplo pelo tamanho da mídia)."""
+        if point is None or self._preview is None:
+            return False
+        try:
+            _, clip = self._preview.find(self._drag.clip.clip_id)
+        except TimelineError:
+            return False
+        return point in (clip.start, clip.end)
 
     def _cancel_drag(self) -> None:
         self._drag, self._preview, self._invalid_rect = None, None, None
+        self._snap_point = None
         self.update()
 
     def wheelEvent(self, event: QWheelEvent) -> None:
@@ -331,6 +366,10 @@ class TimelineWidget(QWidget):
         self._paint_tracks(painter, area)
         if self._invalid_rect is not None:
             painter.fillRect(self._invalid_rect, _INVALID)
+        if self._snap_point is not None:
+            guide = self.geometry_model.x_of(self._snap_point)
+            painter.setPen(QPen(QColor(ACCENT_HOVER), 1, Qt.PenStyle.DashLine))
+            painter.drawLine(guide, RULER_HEIGHT, guide, self.height())
         x = self.geometry_model.x_of(self.playhead)
         painter.setPen(QPen(_PLAYHEAD, 2))
         painter.drawLine(x, 0, x, self.height())

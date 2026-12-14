@@ -141,7 +141,7 @@ Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e
 - Gestos: clique seleciona (realça os vinculados); clique na régua ou no vazio move o cursor; arrastar o corpo move; arrastar as bordas apara; S divide no cursor; Del apaga; Esc cancela o arraste; setas/Home/End movem o cursor; Ctrl+rolagem ou −/+ faz zoom. Mídia entra por "Adicionar à timeline" (ou duplo clique), sempre depois do último clipe.
 - Vídeo aparece em cima (a última trilha de vídeo primeiro), áudio embaixo. Soltar onde o domínio não permite devolve o clipe e mostra o motivo na barra. Uma timeline longa entra com o zoom ajustado à largura. Editar a timeline não reconstrói a lista de mídia nem consulta o disco de novo.
 - Seleção e cursor são estado só da interface; o preview (2.8) vai usar o mesmo cursor.
-- Limitações: sem encaixe magnético (snapping é Fase 3), então encostar dois clipes pelo mouse exige zoom; sem criar/remover trilhas; sem arrastar mídia da lista; sem miniaturas nos clipes.
+- Limitações: sem criar/remover trilhas; sem arrastar mídia da lista; sem miniaturas nos clipes.
 
 ## Preview (implementado na Fase 2.8)
 - `application/use_cases/preview.py` (sem Qt): `preview_at(projeto, quadro)` diz que arquivo, instante exato e faixa de áudio mostrar. Vale o clipe da última trilha de vídeo; o som é o do áudio vinculado; sem vídeo, o primeiro clipe de áudio; sem nada, tela preta.
@@ -165,6 +165,11 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - “Alterações não salvas” compara o **conteúdo** com o do último salvamento: desfazer até lá volta a contar como salvo. Projeto nunca salvo continua não salvo.
 - Menu Editar e botões na timeline, com o nome da ação; Ctrl+Z, Ctrl+Y e Ctrl+Shift+Z.
 - Limitações: o histórico não é gravado no arquivo; mudar o zoom, a seleção ou o cursor não é uma ação.
+
+## Encaixe magnético (implementado na Fase 3.3)
+- `ui/timeline/snapping.py` (puro): ao arrastar, a borda gruda no início da timeline, no cursor ou na borda de outro clipe a até 8 px (igual em qualquer zoom). Ao mover vale a borda mais próxima (início ou fim); ao aparar, só a arrastada. O grupo vinculado arrastado não conta.
+- É aplicado antes de montar o comando: as regras continuam no domínio. A linha-guia só aparece se o clipe realmente ficar no ponto.
+- Botão “Encaixe” na timeline (ligado por padrão, vale só na sessão); Alt ignora durante um arraste. O cursor (playhead) não gruda ao ser arrastado.
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

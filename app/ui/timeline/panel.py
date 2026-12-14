@@ -35,6 +35,10 @@ class TimelinePanel(QWidget):
         self.redo_button = QPushButton("Refazer")
         self.split_button = QPushButton("Dividir (S)")
         self.delete_button = QPushButton("Apagar (Del)")
+        self.snap_button = QPushButton("Encaixe")
+        self.snap_button.setCheckable(True)
+        self.snap_button.setChecked(True)
+        self.snap_button.setToolTip("Bordas grudam em outros clipes e no cursor (Alt: ignora)")
         self.zoom_out_button = QPushButton("−")
         self.zoom_in_button = QPushButton("+")
         self.position_label = QLabel()
@@ -47,6 +51,8 @@ class TimelinePanel(QWidget):
         bar.addWidget(self.split_button)
         bar.addWidget(self.delete_button)
         bar.addSpacing(12)
+        bar.addWidget(self.snap_button)
+        bar.addSpacing(12)
         bar.addWidget(self.position_label)
         bar.addSpacing(12)
         bar.addWidget(self.hint_label)
@@ -58,6 +64,7 @@ class TimelinePanel(QWidget):
             self.redo_button,
             self.split_button,
             self.delete_button,
+            self.snap_button,
             self.zoom_out_button,
             self.zoom_in_button,
         ):
@@ -81,6 +88,7 @@ class TimelinePanel(QWidget):
         self.redo_button.clicked.connect(self.redo_requested)
         self.split_button.clicked.connect(self.view.split_at_playhead)
         self.delete_button.clicked.connect(self.view.delete_selected)
+        self.snap_button.toggled.connect(self._set_snapping)
         self.zoom_in_button.clicked.connect(lambda: self._zoom(1))
         self.zoom_out_button.clicked.connect(lambda: self._zoom(-1))
         self._project: AceClipProject | None = None
@@ -95,6 +103,9 @@ class TimelinePanel(QWidget):
         if not had_clips and self.view.duration > 0:
             self.view.fit_to(self.scroll.viewport().width())
         self._update_controls()
+
+    def _set_snapping(self, enabled: bool) -> None:
+        self.view.snapping_enabled = enabled
 
     def set_history(self, undo: str | None, redo: str | None) -> None:
         """Nomes das próximas ações de desfazer/refazer (None = não há)."""

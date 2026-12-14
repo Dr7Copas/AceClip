@@ -2,6 +2,10 @@
 
 ## Não lançado
 
+### Fase 3 — Etapa 3.3 (encaixe magnético)
+- Bordas dos clipes grudam em outros clipes, no cursor e no início; botão Encaixe e Alt para ignorar.
+- 9 novos testes.
+
 ### Fase 3 — Etapa 3.2 (desfazer e refazer)
 - Desfazer e refazer de importação, remoção de mídia e edições da timeline (menu Editar, botões e Ctrl+Z / Ctrl+Y).
 - Voltar ao conteúdo salvo conta como salvo.

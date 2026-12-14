@@ -257,3 +257,76 @@ def test_track_names_follow_horizontal_scroll(qtbot, panel):
         panel.view, Qt.MouseButton.LeftButton, pos=QPoint(510, RULER_HEIGHT + TRACK_HEIGHT // 2)
     )
     assert panel.view.selected_id is None
+
+
+# --- encaixe -------------------------------------------------------------------------
+
+
+def two_apart():
+    """Dois clipes de 100 quadros: um em 0, outro em 300."""
+    project = make_project(clips=1)
+    source = project.media[0]
+    execute(project, AddMediaToTimeline(source.media_id, start=300, duration=100))
+    return project
+
+
+def test_drag_near_a_neighbour_snaps_exactly_and_shows_the_guide(qtbot, panel, commands):
+    project = two_apart()
+    panel.show_project(project)
+    view = panel.view
+    # 0,5 px/quadro: soltar a 6 px (12 quadros) da borda ainda encaixa
+    start = point(panel, 350)
+    release = point(panel, 150, dx=6)
+
+    qtbot.mousePress(view, Qt.MouseButton.LeftButton, pos=start)
+    qtbot.mouseMove(view, release)
+    assert view._snap_point == 100
+    assert not view.grab().isNull()
+    qtbot.mouseRelease(view, Qt.MouseButton.LeftButton, pos=release)
+
+    assert [c.start for c in video_clips(project)] == [0, 100]  # encostado, sem vão
+    assert len(commands) == 1
+    assert view._snap_point is None
+
+
+@pytest.mark.parametrize("disable", ["button", "alt"])
+def test_snapping_can_be_turned_off(qtbot, panel, commands, disable):
+    project = two_apart()
+    panel.show_project(project)
+    view = panel.view
+    modifier = Qt.KeyboardModifier.NoModifier
+    if disable == "button":
+        panel.snap_button.click()
+        assert not view.snapping_enabled
+    else:
+        modifier = Qt.KeyboardModifier.AltModifier
+    release = point(panel, 150, dx=6)
+
+    qtbot.mousePress(view, Qt.MouseButton.LeftButton, modifier, point(panel, 350))
+    qtbot.mouseMove(view, release)
+    qtbot.mouseRelease(view, Qt.MouseButton.LeftButton, modifier, release)
+
+    assert video_clips(project)[1].start == 112
+
+
+def test_trim_edge_snaps_to_the_playhead(qtbot, panel, commands):
+    project = make_project()
+    panel.show_project(project)
+    panel.view.set_playhead(60)
+
+    drag(qtbot, panel, point(panel, 100, dx=-3), point(panel, 60, dx=3))
+
+    assert video_clips(project)[0].end == 60
+
+
+def test_no_guide_when_the_domain_limits_the_value(qtbot, panel):
+    project = make_project()  # mídia de 300 quadros, clipe de 100
+    panel.show_project(project)
+    view = panel.view
+    view.set_playhead(100)
+    view.geometry_model = view.geometry_model.__class__(0.5)
+
+    qtbot.mousePress(view, Qt.MouseButton.LeftButton, pos=point(panel, 100, dx=-3))
+    qtbot.mouseMove(view, point(panel, 700))
+
+    assert view._snap_point is None

@@ -30,6 +30,9 @@ QWidget#panel QPushButton {{ background: {RAISED}; }}
 QPushButton:hover, QWidget#panel QPushButton:hover {{ background: {HOVER}; }}
 QPushButton:focus, QWidget#panel QPushButton:focus {{ border-color: {ACCENT}; }}
 QPushButton:disabled, QWidget#panel QPushButton:disabled {{ color: {DISABLED}; }}
+QPushButton:checked, QWidget#panel QPushButton:checked {{
+    background: {RAISED}; border-color: {ACCENT}; color: {ACCENT};
+}}
 QPushButton#primary, QWidget#panel QPushButton#primary {{
     background: {ACCENT}; color: {ACCENT_TEXT}; font-weight: 600;
 }}

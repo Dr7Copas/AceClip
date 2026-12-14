@@ -28,6 +28,11 @@
 
 - **Taxa variável detectada por metadados** (2026-12-14, Etapa 2.2): comparar a taxa nominal com a média, sem ler todos os quadros (gravações longas). Conferido contra gravação real com taxa variável e outra constante. A rotação segue o sinal do ffprobe (anti-horário); o render (2.9) deve respeitar isso.
 
+- **Timeline imutável no projeto** (2026-12-14, Etapa 2.3): o projeto é dono da mídia e da timeline; cada edição produz uma nova `Timeline`, o que simplifica o desfazer futuro.
+- **Vídeo e áudio vinculados** (2026-12-14): clipes da mesma gravação compartilham `link_id` e são movidos, aparados, divididos e apagados juntos. Sem comando de desvincular por enquanto.
+- **Empilhamento:** entre as trilhas **de vídeo**, a que vem depois em `timeline.tracks` é desenhada por cima (as de áudio não contam); o render (2.9) deve seguir isso.
+- **O formato v2 (2.4) precisa guardar pelo menos**, por mídia: duração, índice da faixa de vídeo e das faixas de áudio, para validar a timeline com o arquivo ausente.
+
 ## Ambiente e ferramentas
 - **`.gitignore` ancorado na raiz** (2026-12-14): `media/` e `cache/` sem barra inicial escondiam `app/domain/media` e `app/infrastructure/cache` desde o commit inicial. `tests/unit/test_gitignore.py` impede a volta. Gravações de teste ficam em `amostras/`, fora do Git.
 - Desenvolvimento em Python 3.12; mínimo suportado 3.11. O `ruff` usa `target-version = "py311"` e rejeita sintaxe exclusiva do 3.12. APIs da biblioteca padrão novas no 3.12 **não** são detectadas: um teste real em 3.11 (CI) continua pendente.

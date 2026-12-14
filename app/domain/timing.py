@@ -11,7 +11,7 @@ from fractions import Fraction
 from math import ceil, floor
 
 from app.domain.errors import DomainValidationError
-from app.domain.project.frame_rate import FrameRate
+from app.domain.frame_rate import FrameRate
 
 
 class Rounding(Enum):

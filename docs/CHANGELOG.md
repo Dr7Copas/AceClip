@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+### Fase 2 — Etapa 2.3 (timeline no domínio)
+- Trilhas e clipes imutáveis; adicionar, mover, aparar, dividir e apagar, com vídeo e áudio vinculados.
+- O projeto passa a ter `media` e `timeline`; a taxa de quadros não muda com clipes.
+- Comandos em `app/application/commands/timeline.py`.
+- Salvar projeto com mídia é recusado até o formato v2.
+- `FrameRate` movido para `app/domain/frame_rate.py` (evita importação circular).
+- 43 novos testes.
+
 ### Fase 2 — Etapa 2.2 (leitura de metadados)
 - Porta `MediaProber` e `FFprobeMediaProber`: duração exata, vídeo (tamanho, rotação, taxa média, taxa variável) e faixas de áudio; recusa arquivo corrompido, imagem e arquivo sem vídeo/áudio.
 - Ainda não usado pela interface (Etapa 2.5).

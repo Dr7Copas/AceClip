@@ -112,7 +112,15 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - `app/domain/media/`: `MediaSource` (UUID, caminho absoluto, `MediaFingerprint`, `MediaInfo`; igualdade por ID), `MediaInfo` (duração, vídeo opcional e zero ou mais faixas de áudio), `VideoStreamInfo` (tamanho gravado, rotação 0/90/180/270, `display_size`, taxa média e marca de taxa variável) e `AudioStreamInfo`.
 - Leitura de metadados (2.2): porta `app/application/ports/media_prober.py::MediaProber`, implementada por `app/infrastructure/ffmpeg/probe.py::FFprobeMediaProber` (`ffprobe -of json`, só o protocolo `file`, timeout de 30 s). Devolve `MediaSource` ou `MediaProbeError` com mensagem para o usuário. Bloqueia: chamar fora da thread da interface.
 - Critérios: taxa variável quando a média difere da nominal em mais de 0,1% ou não é informada (heurística por metadados; variações menores passam como constantes); rotação em graus anti-horários, como no ffprobe; capa de álbum não é vídeo; imagens (inclusive GIF) são recusadas; faixa de áudio incompleta é ignorada com aviso; nome da faixa vem só da tag `title`.
-- Ainda não ligado ao `AppContext`: quem usa é a importação (2.5). Ainda não há timeline (2.3) nem campos de mídia no `.aceclip` (2.4). O projeto ainda não guarda mídia.
+- Ainda não ligado ao `AppContext`: quem usa é a importação (2.5). Timeline: ver abaixo nem campos de mídia no `.aceclip` (2.4). O projeto ainda não guarda mídia.
+
+## Timeline (implementada na Fase 2.3)
+- `app/domain/timeline/model.py`: `Timeline` → `Track` (vídeo/áudio) → `Clip`, todos imutáveis. `Clip`: ID, `media_id`, tipo, `stream_index`, `start` e `duration` em quadros (intervalo semiaberto), `source_in` (`Fraction`) e `link_id` opcional.
+- Regras: sem sobreposição na mesma trilha; clipe só em trilha do mesmo tipo; clipes vinculados têm a mesma mídia, posição, duração e `source_in`; o clipe não passa do fim da mídia (apenas quadros completos) e a faixa usada precisa existir.
+- `operations.py`: adicionar, mover, aparar início/fim (limitado à mídia e aos vizinhos), dividir e apagar, sempre no grupo vinculado. Sem edição em cascata (ripple).
+- `AceClipProject` é dono de `media` e `timeline`: `add_media`, `remove_media` (recusa mídia em uso) e `set_timeline` (valida e marca a alteração). A taxa de quadros não muda com clipes na timeline.
+- `app/application/commands/timeline.py`: um comando por edição e `execute(projeto, comando)`. `AddMediaToTimeline` cria vídeo e áudios vinculados e as trilhas que faltarem. Sem histórico de desfazer (Fase 3).
+- Ainda sem interface e sem gravação no `.aceclip`: o formato v1 **recusa** salvar um projeto com mídia ou clipes, em vez de perder dados (2.4 cria o v2).
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

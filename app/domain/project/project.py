@@ -12,8 +12,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from app.domain.errors import DomainValidationError
-from app.domain.project.frame_rate import FrameRate
+from app.domain.frame_rate import FrameRate
+from app.domain.media import MediaSource
 from app.domain.project.resolution import Resolution
+from app.domain.timeline import Timeline, validate_against_media
 
 DEFAULT_PROJECT_NAME = "Novo Projeto"
 MAX_NAME_LENGTH = 200
@@ -40,6 +42,8 @@ class AceClipProject:
     modified_at: datetime
     frame_rate: FrameRate = field(default=FrameRate.FPS_30)
     resolution: Resolution = field(default=Resolution.FULL_HD)
+    media: tuple[MediaSource, ...] = ()
+    timeline: Timeline = field(default_factory=Timeline)
 
     def __post_init__(self) -> None:
         self.project_id = validate_project_id(self.project_id)
@@ -52,6 +56,10 @@ class AceClipProject:
             raise DomainValidationError("frame_rate precisa ser FrameRate")
         if not isinstance(self.resolution, Resolution):
             raise DomainValidationError("resolution precisa ser Resolution")
+        self.media = tuple(self.media)
+        if len({source.media_id for source in self.media}) != len(self.media):
+            raise DomainValidationError("Mídias repetidas no projeto")
+        validate_against_media(self.timeline, self.media_by_id, self.frame_rate)
 
     @classmethod
     def create(
@@ -82,8 +90,43 @@ class AceClipProject:
     def change_frame_rate(self, frame_rate: FrameRate, *, clock: Clock = utc_now) -> None:
         if not isinstance(frame_rate, FrameRate):
             raise DomainValidationError("frame_rate precisa ser FrameRate")
+        if frame_rate != self.frame_rate and self.timeline.has_clips:
+            raise DomainValidationError(
+                "A taxa de quadros não pode mudar depois que há clipes na timeline."
+            )
         modified_at = self._next_modified_at(clock)
         self.frame_rate = frame_rate
+        self.modified_at = modified_at
+
+    @property
+    def media_by_id(self) -> dict[str, MediaSource]:
+        return {source.media_id: source for source in self.media}
+
+    def add_media(self, source: MediaSource, *, clock: Clock = utc_now) -> None:
+        if source.media_id in self.media_by_id:
+            raise DomainValidationError("Essa mídia já está no projeto")
+        modified_at = self._next_modified_at(clock)
+        self.media = (*self.media, source)
+        self.modified_at = modified_at
+
+    def remove_media(self, media_id: str, *, clock: Clock = utc_now) -> None:
+        if media_id not in self.media_by_id:
+            raise DomainValidationError("Mídia não encontrada no projeto")
+        if any(clip.media_id == media_id for clip in self.timeline.clips()):
+            raise DomainValidationError(
+                "A mídia está em uso na timeline; apague os clipes antes de removê-la."
+            )
+        modified_at = self._next_modified_at(clock)
+        self.media = tuple(s for s in self.media if s.media_id != media_id)
+        self.modified_at = modified_at
+
+    def set_timeline(self, timeline: Timeline, *, clock: Clock = utc_now) -> None:
+        """Única porta para alterar a timeline: valida contra a mídia e marca a alteração."""
+        if timeline == self.timeline:
+            return
+        validate_against_media(timeline, self.media_by_id, self.frame_rate)
+        modified_at = self._next_modified_at(clock)
+        self.timeline = timeline
         self.modified_at = modified_at
 
     def change_resolution(self, resolution: Resolution, *, clock: Clock = utc_now) -> None:

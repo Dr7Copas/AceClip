@@ -3,7 +3,7 @@
 Documento JSON UTF-8 com extensão `.aceclip`. Campos obrigatórios: `format_name` (`AceClip`), `format_version` e `project_id`. Datas ISO 8601 com timezone. Mídias são referenciadas por caminho/metadados, sem incorporar originais. Validar ao abrir, salvar atomicamente e implementar migrações explícitas.
 
 ## Situação
-- **Modelo de domínio (Etapa 1.1, implementado):** `app/domain/project/` — `AceClipProject`, `FrameRate`, `Resolution`. Dataclasses puras, sem dependência de formato de arquivo.
+- **Modelo de domínio (Etapa 1.1, implementado):** `app/domain/project/` (`AceClipProject`, `Resolution`) e `app/domain/frame_rate.py` (`FrameRate`). Dataclasses puras, sem dependência de formato de arquivo.
 - **Serialização e repositório (Etapa 1.2, implementado):** `app/infrastructure/project_files/` — `JsonProjectRepository.save/load`, esquema v1 em pydantic, gravação atômica em `app/infrastructure/filesystem/atomic_write.py`.
 - **Migrações (Etapa 1.3, mecanismo implementado):** `app/infrastructure/project_files/migrations.py`. Como só existe a versão 1, o registro `MIGRATIONS` está vazio; o mecanismo é testado com um registro simulado (v1→v2→v3). Versões maiores que a atual são recusadas com pedido de atualização do app.
 
@@ -64,4 +64,4 @@ Exemplo (é o arquivo de referência `tests/fixtures/projects/v1_reference.acecl
 
 Alterações (`rename`, `change_frame_rate`, `change_resolution`) validam tudo antes de mudar qualquer campo e atualizam `modified_at`.
 
-Mídia, trilhas e marcadores **ainda não existem** no modelo; entram na Fase 2 junto com uma migração de formato.
+Mídia e timeline já existem no modelo (Fase 2.3), mas **não na v1**: salvar um projeto com mídia ou clipes é recusado até o formato v2 (Etapa 2.4). Marcadores ainda não existem.

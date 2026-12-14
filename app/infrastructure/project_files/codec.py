@@ -10,6 +10,7 @@ from app.domain.errors import DomainValidationError
 from app.domain.project import AceClipProject, FrameRate, Resolution
 from app.infrastructure.project_files.errors import (
     ProjectFormatError,
+    ProjectWriteError,
     UnsupportedProjectVersionError,
 )
 from app.infrastructure.project_files.schema_v1 import (
@@ -24,6 +25,11 @@ MAX_ERRORS_IN_MESSAGE = 5
 
 def project_to_document(project: AceClipProject) -> dict[str, Any]:
     """Documento da versão atual, pronto para ``json.dump``. Datas são gravadas em UTC."""
+    if project.media or project.timeline.has_clips:
+        # A v1 não tem campos para isso: recusar em vez de perder dados em silêncio.
+        raise ProjectWriteError(
+            "Esta versão ainda não salva mídia e timeline (formato v2, próxima etapa)."
+        )
     return {
         "format_name": FORMAT_NAME,
         "format_version": CURRENT_FORMAT_VERSION,

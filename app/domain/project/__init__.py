@@ -1,4 +1,4 @@
-from app.domain.project.frame_rate import FrameRate
+from app.domain.frame_rate import FrameRate
 from app.domain.project.project import (
     DEFAULT_PROJECT_NAME,
     MAX_NAME_LENGTH,

@@ -9,7 +9,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from app.domain.errors import DomainValidationError
-from app.domain.project.frame_rate import FrameRate
+from app.domain.frame_rate import FrameRate
 from app.domain.timing import exact_seconds
 
 ROTATIONS = (0, 90, 180, 270)

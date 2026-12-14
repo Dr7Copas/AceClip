@@ -1,0 +1,139 @@
+"""Comandos da timeline: cada um calcula a nova ``Timeline`` a partir do projeto.
+
+``execute`` aplica o resultado pelo projeto (que valida e marca a alteração). Como a
+timeline é imutável, um histórico de desfazer (Fase 3) só precisa guardar a anterior.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from fractions import Fraction
+from typing import Protocol
+
+from app.domain.media import MediaSource
+from app.domain.project import AceClipProject
+from app.domain.project.project import utc_now
+from app.domain.timeline import (
+    Clip,
+    Timeline,
+    TimelineError,
+    Track,
+    TrackKind,
+    add_clips,
+    delete_clip,
+    max_duration_frames,
+    move_clip,
+    new_id,
+    split_clip,
+    trim_end,
+    trim_start,
+)
+
+
+class TimelineCommand(Protocol):
+    def apply(self, project: AceClipProject) -> Timeline: ...
+
+
+def execute(
+    project: AceClipProject,
+    command: TimelineCommand,
+    clock: Callable[[], datetime] = utc_now,
+) -> None:
+    """Executa o comando; em caso de ``TimelineError`` o projeto fica como estava."""
+    project.set_timeline(command.apply(project), clock=clock)
+
+
+@dataclass(frozen=True)
+class AddMediaToTimeline:
+    """Coloca uma mídia na timeline, vídeo e áudios vinculados.
+
+    Sem ``start``, vai depois do último clipe. Cria as trilhas que faltarem, para
+    nunca descartar uma faixa de áudio (ex.: jogo e microfone).
+    """
+
+    media_id: str
+    start: int | None = None
+    source_in: Fraction = Fraction(0)
+    duration: int | None = None  # None = o máximo que cabe na mídia
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        source = project.media_by_id.get(self.media_id)
+        if source is None:
+            raise TimelineError("Mídia não encontrada no projeto")
+        start = project.timeline.duration if self.start is None else self.start
+        duration = self._duration(source, project)
+        streams = [(TrackKind.AUDIO, stream.index) for stream in source.info.audio]
+        if source.info.video is not None:
+            streams.insert(0, (TrackKind.VIDEO, source.info.video.index))
+
+        tracks = list(project.timeline.tracks)
+        link_id = new_id() if len(streams) > 1 else None
+        used: dict[TrackKind, int] = {}
+        entries = []
+        for kind, stream_index in streams:
+            position = used.get(kind, 0)
+            used[kind] = position + 1
+            of_kind = [track for track in tracks if track.kind is kind]
+            if position == len(of_kind):
+                of_kind.append(Track(new_id(), kind))
+                tracks.append(of_kind[-1])
+            clip = Clip(
+                new_id(), source.media_id, kind, stream_index, start, duration,
+                self.source_in, link_id,
+            )  # fmt: skip
+            entries.append((of_kind[position].track_id, clip))
+        return add_clips(Timeline(tuple(tracks)), entries)
+
+    def _duration(self, source: MediaSource, project: AceClipProject) -> int:
+        available = max_duration_frames(source, self.source_in, project.frame_rate)
+        duration = available if self.duration is None else self.duration
+        if duration < 1 or duration > available:
+            raise TimelineError(f"Não há mídia suficiente em {source.display_name}")
+        return duration
+
+
+@dataclass(frozen=True)
+class MoveClip:
+    clip_id: str
+    start: int
+    track_id: str | None = None
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return move_clip(project.timeline, self.clip_id, self.start, self.track_id)
+
+
+@dataclass(frozen=True)
+class TrimClipStart:
+    clip_id: str
+    start: int
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return trim_start(project.timeline, self.clip_id, self.start, project.frame_rate)
+
+
+@dataclass(frozen=True)
+class TrimClipEnd:
+    clip_id: str
+    end: int
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return trim_end(
+            project.timeline, self.clip_id, self.end, project.media_by_id, project.frame_rate
+        )
+
+
+@dataclass(frozen=True)
+class SplitClip:
+    clip_id: str
+    frame: int
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return split_clip(project.timeline, self.clip_id, self.frame, project.frame_rate)
+
+
+@dataclass(frozen=True)
+class DeleteClip:
+    clip_id: str
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return delete_clip(project.timeline, self.clip_id)

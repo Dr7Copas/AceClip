@@ -1,0 +1,166 @@
+"""Edições da timeline. Funções puras: recebem uma ``Timeline`` e devolvem outra.
+
+Sem edição em cascata (ripple): nenhuma operação empurra ou puxa outros clipes.
+Operações num clipe vinculado valem para o grupo inteiro.
+"""
+
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import replace
+from math import floor
+
+from app.domain.frame_rate import FrameRate
+from app.domain.media import MediaSource
+from app.domain.timeline.model import (
+    Clip,
+    Timeline,
+    TimelineError,
+    Track,
+    max_duration_frames,
+    new_id,
+)
+from app.domain.timing import frames_to_seconds
+
+
+def add_clips(timeline: Timeline, entries: Iterable[tuple[str, Clip]]) -> Timeline:
+    """``entries``: pares (track_id, clipe). Sobreposição recusa a operação inteira."""
+    additions: dict[str, list[Clip]] = {}
+    for track_id, clip in entries:
+        additions.setdefault(track_id, []).append(clip)
+    unknown = set(additions) - {track.track_id for track in timeline.tracks}
+    if unknown:
+        raise TimelineError("Trilha não encontrada")
+    return Timeline(
+        tuple(
+            replace(track, clips=(*track.clips, *additions.get(track.track_id, ())))
+            for track in timeline.tracks
+        )
+    )
+
+
+def delete_clip(timeline: Timeline, clip_id: str) -> Timeline:
+    """Remove o clipe e os vinculados a ele."""
+    removed = {clip.clip_id for clip in timeline.group(clip_id)}
+    return _rebuild(timeline, {clip_id_: None for clip_id_ in removed})
+
+
+def move_clip(
+    timeline: Timeline, clip_id: str, new_start: int, track_id: str | None = None
+) -> Timeline:
+    """Move o grupo; ``track_id`` troca a trilha só do clipe indicado (mesmo tipo)."""
+    track, clip = timeline.find(clip_id)
+    if isinstance(new_start, bool) or not isinstance(new_start, int) or new_start < 0:
+        raise TimelineError(f"Posição inválida: {new_start!r}")
+    delta = new_start - clip.start
+    changes = {c.clip_id: replace(c, start=c.start + delta) for c in timeline.group(clip_id)}
+    if track_id is None or track_id == track.track_id:
+        return _rebuild(timeline, changes)
+
+    target = next((t for t in timeline.tracks if t.track_id == track_id), None)
+    if target is None:
+        raise TimelineError("Trilha não encontrada")
+    if target.kind is not clip.kind:
+        raise TimelineError("Não é possível mover para uma trilha de outro tipo")
+    moved = changes.pop(clip_id)
+    changes[clip_id] = None
+    return add_clips(_rebuild(timeline, changes), [(track_id, moved)])
+
+
+def trim_start(timeline: Timeline, clip_id: str, new_start: int, frame_rate: FrameRate) -> Timeline:
+    """Arrasta a borda esquerda; o valor é limitado à mídia e aos clipes vizinhos."""
+    _, clip = timeline.find(clip_id)
+    group = timeline.group(clip_id)
+    lowest = 0
+    for member in group:
+        # Quanto dá para estender para a esquerda sem passar do início do arquivo.
+        available = floor(member.source_in * frame_rate.as_fraction())
+        previous_end = max(
+            (c.end for c in _track_of(timeline, member).clips if c.end <= member.start),
+            default=0,
+        )
+        lowest = max(lowest, member.start - available, previous_end)
+    start = min(max(new_start, lowest), clip.end - 1)
+    delta = start - clip.start
+    offset = frames_to_seconds(abs(delta), frame_rate)
+    return _rebuild(
+        timeline,
+        {
+            c.clip_id: replace(
+                c,
+                start=start,
+                duration=c.duration - delta,
+                source_in=c.source_in + (offset if delta >= 0 else -offset),
+            )
+            for c in group
+        },
+    )
+
+
+def trim_end(
+    timeline: Timeline,
+    clip_id: str,
+    new_end: int,
+    media: Mapping[str, MediaSource],
+    frame_rate: FrameRate,
+) -> Timeline:
+    """Arrasta a borda direita; o valor é limitado à mídia e aos clipes vizinhos."""
+    _, clip = timeline.find(clip_id)
+    group = timeline.group(clip_id)
+    highest: list[int] = []
+    for member in group:
+        source = media.get(member.media_id)
+        if source is None:
+            raise TimelineError("A timeline usa uma mídia que não está no projeto")
+        highest.append(member.start + max_duration_frames(source, member.source_in, frame_rate))
+        highest.extend(c.start for c in _track_of(timeline, member).clips if c.start >= member.end)
+    end = max(min(new_end, *highest), clip.start + 1)
+    return _rebuild(timeline, {c.clip_id: replace(c, duration=end - c.start) for c in group})
+
+
+def split_clip(
+    timeline: Timeline,
+    clip_id: str,
+    frame: int,
+    frame_rate: FrameRate,
+    id_factory: Callable[[], str] = new_id,
+) -> Timeline:
+    """Divide o grupo no quadro ``frame`` (estritamente dentro do clipe)."""
+    _, clip = timeline.find(clip_id)
+    if not clip.start < frame < clip.end:
+        raise TimelineError("O ponto de divisão precisa estar dentro do clipe")
+    offset = frame - clip.start
+    right_link = id_factory() if clip.link_id is not None else None
+    changes: dict[str, Clip | None] = {}
+    additions: list[tuple[str, Clip]] = []
+    for member in timeline.group(clip_id):
+        changes[member.clip_id] = replace(member, duration=offset)
+        right = replace(
+            member,
+            clip_id=id_factory(),
+            link_id=right_link,
+            start=frame,
+            duration=member.duration - offset,
+            source_in=member.source_in + frames_to_seconds(offset, frame_rate),
+        )
+        additions.append((_track_of(timeline, member).track_id, right))
+    return add_clips(_rebuild(timeline, changes), additions)
+
+
+def _track_of(timeline: Timeline, clip: Clip) -> Track:
+    return timeline.find(clip.clip_id)[0]
+
+
+def _rebuild(timeline: Timeline, changes: Mapping[str, Clip | None]) -> Timeline:
+    """Troca (ou remove, com ``None``) clipes por ID; valida o resultado de uma vez."""
+    return Timeline(
+        tuple(
+            replace(
+                track,
+                clips=tuple(
+                    new
+                    for clip in track.clips
+                    if (new := changes.get(clip.clip_id, clip)) is not None
+                ),
+            )
+            for track in timeline.tracks
+        )
+    )

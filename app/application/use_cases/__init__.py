@@ -1,3 +1,8 @@
+from app.application.use_cases.media_import import (
+    ImportBatch,
+    ImportFailure,
+    MediaImporter,
+)
 from app.application.use_cases.preferences import (
     PreferencesOperationError,
     RecentProjectEntry,
@@ -13,6 +18,9 @@ from app.application.use_cases.projects import (
 from app.application.use_cases.workspace import Workspace, WorkspaceListener
 
 __all__ = [
+    "ImportBatch",
+    "ImportFailure",
+    "MediaImporter",
     "PreferencesOperationError",
     "ProjectDocument",
     "ProjectOperationError",

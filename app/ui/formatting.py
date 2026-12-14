@@ -1,5 +1,8 @@
 """Textos de exibição para tipos do domínio (sem regras de negócio)."""
 
+from fractions import Fraction
+
+from app.domain.media import MediaInfo
 from app.domain.project import FrameRate, Resolution
 
 FRAME_RATE_CHOICES: tuple[FrameRate, ...] = (
@@ -35,3 +38,33 @@ def format_frame_rate(frame_rate: FrameRate) -> str:
 
 def format_resolution(resolution: Resolution) -> str:
     return f"{resolution.width}×{resolution.height}"
+
+
+def format_duration(seconds: Fraction) -> str:
+    """``m:ss`` ou ``h:mm:ss`` (segundos truncados)."""
+    total = int(seconds)
+    hours, rest = divmod(total, 3600)
+    minutes, secs = divmod(rest, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+
+
+def describe_media(info: MediaInfo) -> str:
+    """Resumo de uma linha, ex.: ``1:19 · 1920×1080 · 30 fps · áudio estéreo``."""
+    parts = [format_duration(info.duration)]
+    video = info.video
+    if video is not None:
+        width, height = video.display_size
+        parts.append(f"{width}×{height}")
+        if video.variable_frame_rate:
+            parts.append("taxa variável")
+        elif video.frame_rate is not None:
+            parts.append(format_frame_rate(video.frame_rate))
+    if not info.audio:
+        parts.append("sem áudio")
+    elif len(info.audio) > 1:
+        parts.append(f"{len(info.audio)} faixas de áudio")
+    elif video is None:
+        parts.append("áudio")
+    else:
+        parts.append("com áudio")
+    return " · ".join(parts)

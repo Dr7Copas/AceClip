@@ -6,12 +6,15 @@ Cancelar. Falhas são mostradas via ``UserPrompts.show_error`` e os métodos dev
 ``False``; nada aqui levanta erro para a interface.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from app.application.ports import CloseDecision, UserPrompts
 from app.application.use_cases.project_document import ProjectDocument
 from app.application.use_cases.projects import ProjectOperationError, ProjectUseCases
+from app.domain.errors import DomainValidationError
+from app.domain.media import MediaSource
+from app.domain.preferences import path_key
 from app.domain.project import FrameRate, Resolution
 
 WorkspaceListener = Callable[[ProjectDocument | None], None]
@@ -89,6 +92,42 @@ class Workspace:
             return False
         if self._document is not None:
             self._set_document(None)
+        return True
+
+    # --- mídia ---
+    def add_media(
+        self, document: ProjectDocument, sources: Sequence[MediaSource]
+    ) -> tuple[int, int]:
+        """Adiciona as mídias lidas ao documento, ignorando arquivos que já estão nele.
+
+        Devolve (adicionadas, repetidas). Se ``document`` não for mais o aberto (a leitura
+        terminou depois que o usuário trocou de projeto), não faz nada.
+        """
+        if document is not self._document:
+            return 0, 0
+        known = {path_key(source.path) for source in document.project.media}
+        added = skipped = 0
+        for source in sources:
+            if path_key(source.path) in known:
+                skipped += 1
+                continue
+            document.project.add_media(source)
+            known.add(path_key(source.path))
+            added += 1
+        if added:
+            self._notify()
+        return added, skipped
+
+    def remove_media(self, media_id: str) -> bool:
+        document = self._document
+        if document is None:
+            return False
+        try:
+            document.project.remove_media(media_id)
+        except DomainValidationError as error:
+            self._prompts.show_error("Remover mídia", str(error))
+            return False
+        self._notify()
         return True
 
     def release_current(self) -> bool:

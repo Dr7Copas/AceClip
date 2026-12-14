@@ -1,7 +1,7 @@
 """Tela do projeto aberto.
 
-Mostra apenas o que existe hoje: dados do projeto. Importação de mídia, preview e
-timeline ainda não existem (Fase 2) e a tela diz isso, sem controles falsos.
+Mostra o que existe hoje: dados do projeto e a mídia importada. Timeline e preview
+ainda não existem (Fase 2) e a tela diz isso, sem controles falsos.
 """
 
 from PySide6.QtCore import Qt
@@ -9,11 +9,12 @@ from PySide6.QtWidgets import QFormLayout, QLabel, QVBoxLayout, QWidget
 
 from app.application.use_cases import ProjectDocument
 from app.ui.formatting import format_frame_rate, format_resolution
+from app.ui.screens.media_panel import MediaPanel
 from app.ui.style import MUTED_STYLE, TITLE_STYLE
 
 NOT_IMPLEMENTED_NOTE = (
-    "A importação de mídia, o preview e a timeline ainda não foram implementados "
-    "(Fase 2 do roadmap). Por enquanto é possível criar, salvar e reabrir projetos."
+    "O preview e a timeline ainda não foram implementados (Fase 2 do roadmap). "
+    "Por enquanto é possível importar mídia e salvar o projeto."
 )
 
 
@@ -43,11 +44,13 @@ class EditorScreen(QWidget):
         details.addRow("Estado:", self.state_label)
         layout.addLayout(details)
 
+        self.media_panel = MediaPanel()
+        layout.addWidget(self.media_panel, 1)
+
         note = QLabel(NOT_IMPLEMENTED_NOTE)
         note.setWordWrap(True)
         note.setStyleSheet(MUTED_STYLE)
         layout.addWidget(note)
-        layout.addStretch()
 
     def show_document(self, document: ProjectDocument) -> None:
         project = document.project
@@ -58,3 +61,4 @@ class EditorScreen(QWidget):
         self.state_label.setText(
             "Alterações não salvas" if document.has_unsaved_changes else "Salvo"
         )
+        self.media_panel.show_media(project.media)

@@ -1,15 +1,24 @@
+import threading
+from pathlib import Path
+
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
 
 from app.application.ports import CloseDecision
 from app.application.task_manager import TaskManager
-from app.application.use_cases import ProjectUseCases, RecentProjectsUseCases, SettingsUseCases
+from app.application.use_cases import (
+    MediaImporter,
+    ProjectUseCases,
+    RecentProjectsUseCases,
+    SettingsUseCases,
+)
 from app.domain.project import FrameRate, Resolution
 from app.infrastructure.preferences import JsonPreferencesStore
 from app.infrastructure.project_files import JsonProjectRepository
 from app.ui.dialogs import NewProjectRequest, SettingsChoice, SettingsDialog
 from app.ui.main_window import MainWindow
+from app.ui.screens.media_panel import MISSING_MEDIA_SUFFIX
 from app.ui.screens.start_screen import MISSING_SUFFIX
 
 pytestmark = pytest.mark.ui
@@ -18,7 +27,8 @@ WAIT_MS = 5000
 
 
 class Services:
-    def __init__(self, tmp_path):
+    def __init__(self, tmp_path, prober):
+        self.media_import = MediaImporter(prober)
         store = JsonPreferencesStore(tmp_path / "config")
         self.settings = SettingsUseCases(store)
         self.recent = RecentProjectsUseCases(
@@ -33,8 +43,8 @@ class Services:
 
 
 @pytest.fixture
-def services(tmp_path):
-    services = Services(tmp_path)
+def services(tmp_path, prober):
+    services = Services(tmp_path, prober)
     yield services
     services.tasks.shutdown(wait=True, timeout=5)
 
@@ -59,6 +69,7 @@ def window(qtbot, services, prompts, new_requests, settings_choices):
         services.recent,
         services.settings,
         services.tasks,
+        services.media_import,
         prompts=prompts,
         ask_new_project=ask_new_project,
         ask_settings=lambda current, parent: settings_choices.pop(0) if settings_choices else None,
@@ -344,3 +355,139 @@ def test_project_name_is_shown_as_plain_text(window, new_requests):
 
     assert window.editor_screen.name_label.textFormat() == Qt.TextFormat.PlainText
     assert window.editor_screen.name_label.text() == "<b>x</b>"
+
+
+# --- importação de mídia -----------------------------------------------------------
+
+
+def media_texts(window):
+    widget = window.editor_screen.media_panel.media_list
+    return [widget.item(i).text() for i in range(widget.count())]
+
+
+def wait_idle(qtbot, window):
+    qtbot.waitUntil(
+        lambda: window._import_task is None and window._runner.pending_count == 0,
+        timeout=WAIT_MS,
+    )
+
+
+def test_import_adds_media_and_marks_project_dirty(qtbot, window, new_requests, prompts, tmp_path):
+    create_project(window, new_requests)
+    prompts.save_paths.append(tmp_path / "p")
+    window.save_action.trigger()
+    assert not window.isWindowModified()
+    file = tmp_path / "jogo.mp4"
+    file.write_bytes(b"x")
+    prompts.media_paths.append([file])
+
+    window.import_action.trigger()
+    wait_idle(qtbot, window)
+
+    assert media_texts(window) == ["jogo.mp4\n1:15 · 1920×1080 · com áudio"]
+    assert window.isWindowModified()
+    assert window.editor_screen.media_panel.status_label.text() == "1 arquivo(s) importado(s)."
+    assert prompts.errors == []
+
+
+def test_import_skips_duplicates_and_reports_bad_files(
+    qtbot, window, new_requests, prompts, tmp_path
+):
+    create_project(window, new_requests)
+    good, bad = tmp_path / "a.mp4", tmp_path / "ruim.mp4"
+    prompts.media_paths.extend([[good], [Path(str(good).upper()), bad]])
+
+    window.import_media()
+    wait_idle(qtbot, window)
+    window.import_media()
+    wait_idle(qtbot, window)
+
+    assert len(media_texts(window)) == 1
+    status = window.editor_screen.media_panel.status_label.text()
+    assert status == "0 arquivo(s) importado(s); 1 já estava(m) no projeto; 1 com erro."
+    assert prompts.errors == [("Importar mídia", "ruim.mp4: Arquivo corrompido.")]
+
+
+def test_missing_media_is_marked(qtbot, window, new_requests, prompts, tmp_path):
+    create_project(window, new_requests)
+    prompts.media_paths.append([tmp_path / "sumiu.mp4"])
+
+    window.import_media()
+    wait_idle(qtbot, window)
+
+    qtbot.waitUntil(lambda: media_texts(window)[0].endswith(MISSING_MEDIA_SUFFIX), timeout=WAIT_MS)
+
+
+def test_import_can_be_cancelled(qtbot, window, new_requests, prompts, prober, tmp_path):
+    create_project(window, new_requests)
+    prober.gate = threading.Event()
+    prompts.media_paths.append([tmp_path / "a.mp4", tmp_path / "b.mp4"])
+    panel = window.editor_screen.media_panel
+
+    window.import_media()
+    assert not window.import_action.isEnabled()
+    assert not panel.cancel_button.isHidden()
+    panel.cancel_button.click()
+    prober.gate.set()
+    wait_idle(qtbot, window)
+
+    assert media_texts(window) == []
+    assert panel.status_label.text() == "Importação cancelada."
+    assert window.import_action.isEnabled()
+    assert panel.cancel_button.isHidden()
+
+
+def test_result_for_a_closed_project_is_ignored(
+    qtbot, window, new_requests, prompts, prober, tmp_path
+):
+    create_project(window, new_requests)
+    prober.gate = threading.Event()
+    prompts.media_paths.append([tmp_path / "a.mp4"])
+    window.import_media()
+    prompts.unsaved_answers.append(CloseDecision.DISCARD)
+    window.close_project_action.trigger()
+
+    prober.gate.set()
+    wait_idle(qtbot, window)
+    create_project(window, new_requests, "Outro")
+
+    assert media_texts(window) == []
+    assert window.workspace.document.project.media == ()
+
+
+def test_remove_media(qtbot, window, new_requests, prompts, tmp_path):
+    create_project(window, new_requests)
+    prompts.media_paths.append([tmp_path / "a.mp4"])
+    window.import_media()
+    wait_idle(qtbot, window)
+    panel = window.editor_screen.media_panel
+
+    panel.media_list.setCurrentRow(0)
+    panel.media_list.actions()[0].trigger()
+
+    assert media_texts(window) == []
+    assert window.workspace.document.project.media == ()
+
+
+def test_import_disabled_without_ffmpeg(qtbot, services, prompts):
+    services.media_import = MediaImporter(None, "Importação desabilitada: sem FFmpeg")
+    main = MainWindow(
+        services.projects,
+        services.recent,
+        services.settings,
+        services.tasks,
+        services.media_import,
+        prompts=prompts,
+        ask_new_project=lambda d, p: NewProjectRequest("P", FrameRate(30), Resolution.FULL_HD),
+    )
+    qtbot.addWidget(
+        main,
+        before_close_func=lambda _w: setattr(
+            prompts, "default_unsaved_answer", CloseDecision.DISCARD
+        ),
+    )
+    main.new_project()
+
+    assert not main.import_action.isEnabled()
+    assert not main.editor_screen.media_panel.import_button.isEnabled()
+    assert "sem FFmpeg" in main.editor_screen.media_panel.status_label.text()

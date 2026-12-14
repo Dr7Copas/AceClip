@@ -8,6 +8,10 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox, QWidget
 from app.application.ports import CloseDecision
 
 PROJECT_FILE_FILTER = "Projetos AceClip (*.aceclip)"
+MEDIA_FILE_FILTER = (
+    "Vídeo e áudio (*.mp4 *.mov *.mkv *.webm *.avi *.mp3 *.wav *.m4a *.aac *.flac *.ogg);;"
+    "Todos os arquivos (*)"
+)
 
 
 class QtUserPrompts:
@@ -42,6 +46,12 @@ class QtUserPrompts:
             PROJECT_FILE_FILTER,
         )
         return Path(path) if path else None
+
+    def choose_media_files(self, start_dir: Path | None) -> list[Path]:
+        paths, _ = QFileDialog.getOpenFileNames(
+            self._parent, "Importar mídia", str(start_dir or Path.home()), MEDIA_FILE_FILTER
+        )
+        return [Path(path) for path in paths]
 
     def choose_save_path(self, suggested: Path) -> Path | None:
         path, _ = QFileDialog.getSaveFileName(

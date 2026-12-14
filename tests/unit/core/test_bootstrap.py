@@ -73,3 +73,19 @@ def test_bootstrap_wires_settings_and_recent_projects(tmp_path, isolated_logging
         assert len(reloaded.recent_projects.list()) == 1
     finally:
         reloaded.tasks.shutdown()
+
+
+def test_bootstrap_provides_media_import(tmp_path, isolated_logging):
+    context = bootstrap_runtime({APP_HOME_ENV: str(tmp_path)})
+    context.tasks.shutdown()
+    assert context.media_import is not None
+
+
+def test_bootstrap_without_ffmpeg_still_starts(tmp_path, isolated_logging):
+    environ = {APP_HOME_ENV: str(tmp_path), "ACECLIP_FFMPEG_DIR": str(tmp_path / "vazio")}
+
+    context = bootstrap_runtime(environ)
+    context.tasks.shutdown()
+
+    assert not context.media_import.available
+    assert "Importação desabilitada" in context.media_import.unavailable_reason

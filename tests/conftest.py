@@ -31,10 +31,45 @@ def isolated_logging():
     uninstall_qt_message_handler()
 
 
+class FakeProber:
+    """Lê "mídias" sem ffprobe: nomes com ``ruim`` falham; ``gate`` segura a leitura."""
+
+    def __init__(self):
+        self.gate = None
+
+    def probe(self, path):
+        from app.domain.media import (
+            AudioStreamInfo,
+            MediaFingerprint,
+            MediaInfo,
+            MediaProbeError,
+            MediaSource,
+            VideoStreamInfo,
+            new_media_id,
+        )
+
+        if self.gate is not None:
+            assert self.gate.wait(5)
+        if "ruim" in path.name:
+            raise MediaProbeError("Arquivo corrompido.", path)
+        info = MediaInfo(
+            75,
+            VideoStreamInfo(0, "h264", 1920, 1080),
+            (AudioStreamInfo(1, "aac", 48000, 2),),
+        )
+        return MediaSource(new_media_id(), path, MediaFingerprint(1, 1), info)
+
+
+@pytest.fixture
+def prober():
+    return FakeProber()
+
+
 class FakePrompts:
     def __init__(self):
         self.unsaved_answers = []
         self.open_paths = []
+        self.media_paths = []
         self.save_paths = []
         self.confirm_answers = []
         self.errors = []
@@ -51,6 +86,9 @@ class FakePrompts:
 
     def choose_project_to_open(self, start_dir):
         return self.open_paths.pop(0)
+
+    def choose_media_files(self, start_dir):
+        return self.media_paths.pop(0)
 
     def choose_save_path(self, suggested):
         self.suggested_save_paths.append(suggested)

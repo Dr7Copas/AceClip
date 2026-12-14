@@ -13,11 +13,13 @@ from pathlib import Path
 
 from app.application.task_manager import TaskManager
 from app.application.use_cases import (
+    MediaImporter,
     ProjectUseCases,
     RecentProjectsUseCases,
     SettingsUseCases,
 )
 from app.core.logging_bootstrap import setup_logging
+from app.infrastructure.ffmpeg import FFmpegNotFoundError, FFprobeMediaProber, locate_ffmpeg
 from app.infrastructure.filesystem import AppPaths, resolve_app_paths_with_fallback
 from app.infrastructure.logging.qt_messages import install_qt_message_handler
 from app.infrastructure.preferences import JsonPreferencesStore
@@ -34,6 +36,17 @@ class AppContext:
     recent_projects: RecentProjectsUseCases
     projects: ProjectUseCases
     tasks: TaskManager
+    media_import: MediaImporter
+
+
+def _media_importer(environ: Mapping[str, str]) -> MediaImporter:
+    """Sem FFmpeg o app abre normalmente; só a importação fica desabilitada."""
+    try:
+        binaries = locate_ffmpeg(environ)
+    except FFmpegNotFoundError as error:
+        _logger.warning("Importação desabilitada: %s", error)
+        return MediaImporter(None, f"Importação desabilitada: {error}")
+    return MediaImporter(FFprobeMediaProber(binaries.ffprobe))
 
 
 def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
@@ -64,4 +77,5 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         recent_projects=recent_projects,
         projects=projects,
         tasks=TaskManager(),
+        media_import=_media_importer(environ),
     )

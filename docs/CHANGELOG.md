@@ -2,6 +2,12 @@
 
 ## Não lançado
 
+### Fase 2 — Etapa 2.5 (importação de mídia)
+- Importar vídeo e áudio em background, com progresso, cancelamento e erros por arquivo; lista de mídias com remoção e marcação de ausentes.
+- Sem FFmpeg, o app abre e a importação fica desabilitada.
+- Correção: alterações seguidas com o mesmo horário do relógio continuam contando como não salvas.
+- 19 novos testes.
+
 ### Fase 2 — Etapa 2.4 (formato `.aceclip` v2)
 - v2 grava mídia e timeline; migração v1→v2 (com backup ao regravar o original).
 - Projeto abre com mídia ausente; pasta movida é reencontrada pelo caminho relativo.

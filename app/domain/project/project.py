@@ -9,7 +9,7 @@ import unicodedata
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from app.domain.errors import DomainValidationError
 from app.domain.frame_rate import FrameRate
@@ -140,8 +140,9 @@ class AceClipProject:
         # Valida antes de qualquer alteração: um erro não deixa o projeto pela metade.
         now = clock()
         _require_aware("modified_at", now)
-        # Relógio do sistema pode voltar (NTP, fuso); nunca registrar modificação no passado.
-        return max(now, self.modified_at)
+        # Sempre estritamente depois: o relógio pode voltar (NTP, fuso) ou repetir o mesmo
+        # valor (resolução de ~16 ms no Windows), e a alteração precisa continuar visível.
+        return now if now > self.modified_at else self.modified_at + timedelta(microseconds=1)
 
     def __eq__(self, other: object) -> bool:
         # Identidade de entidade: mesmo projeto = mesmo ID.

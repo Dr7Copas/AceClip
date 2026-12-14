@@ -99,7 +99,7 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - `app/ui/dialogs/new_project_dialog.py`: nome, taxa de quadros e resolução, com padrões vindos das configurações.
 - `core/application.py::create_main_window` entrega à janela só serviços da aplicação (a interface não importa `app.core`).
 - Os cartões “Gameplay Clips / Music Edits / Manual Editor — Em desenvolvimento” saíram da tela inicial; voltam quando os módulos existirem (Fases 3–5).
-- Limitações: abrir/salvar rodam na thread da interface; abrir um projeto com mídia verifica o disco para cada caminho (pode travar em unidade de rede desconectada; decidir na 2.5); não abre `.aceclip` passado na linha de comando; atalhos e textos ainda não revisados para acessibilidade; aparência só verificada em modo offscreen.
+- Limitações: abrir/salvar ficam na thread da interface por decisão (2.5): abrir faz um `isfile` por mídia e pode travar se o caminho absoluto estiver numa unidade de rede desconectada; tratar no fechamento da Fase 2 (2.10) ou na Fase 7; não abre `.aceclip` passado na linha de comando; atalhos e textos ainda não revisados para acessibilidade; aparência só verificada em modo offscreen.
 
 ## Tela de configurações (implementada na Fase 1.8)
 - `app/ui/dialogs/settings_dialog.py`: taxa de quadros e resolução padrão de novos projetos e limite de projetos recentes (1–50). Só coleta valores; `MainWindow.edit_settings` grava via `SettingsUseCases.update` e mostra `PreferencesOperationError` ao usuário (o valor anterior é mantido).
@@ -112,7 +112,7 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - `app/domain/media/`: `MediaSource` (UUID, caminho absoluto, `MediaFingerprint`, `MediaInfo`; igualdade por ID), `MediaInfo` (duração, vídeo opcional e zero ou mais faixas de áudio), `VideoStreamInfo` (tamanho gravado, rotação 0/90/180/270, `display_size`, taxa média e marca de taxa variável) e `AudioStreamInfo`.
 - Leitura de metadados (2.2): porta `app/application/ports/media_prober.py::MediaProber`, implementada por `app/infrastructure/ffmpeg/probe.py::FFprobeMediaProber` (`ffprobe -of json`, só o protocolo `file`, timeout de 30 s). Devolve `MediaSource` ou `MediaProbeError` com mensagem para o usuário. Bloqueia: chamar fora da thread da interface.
 - Critérios: taxa variável quando a média difere da nominal em mais de 0,1% ou não é informada (heurística por metadados; variações menores passam como constantes); rotação em graus anti-horários, como no ffprobe; capa de álbum não é vídeo; imagens (inclusive GIF) são recusadas; faixa de áudio incompleta é ignorada com aviso; nome da faixa vem só da tag `title`.
-- Ainda não ligado ao `AppContext`: quem usa é a importação (2.5). Timeline: ver abaixo nem campos de mídia no `.aceclip` (2.4). O projeto ainda não guarda mídia.
+- Ligado ao `AppContext` pela importação (2.5); ver abaixo.
 
 ## Timeline (implementada na Fase 2.3)
 - `app/domain/timeline/model.py`: `Timeline` → `Track` (vídeo/áudio) → `Clip`, todos imutáveis. `Clip`: ID, `media_id`, tipo, `stream_index`, `start` e `duration` em quadros (intervalo semiaberto), `source_in` (`Fraction`) e `link_id` opcional.
@@ -121,6 +121,13 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - `AceClipProject` é dono de `media` e `timeline`: `add_media`, `remove_media` (recusa mídia em uso) e `set_timeline` (valida e marca a alteração). A taxa de quadros não muda com clipes na timeline.
 - `app/application/commands/timeline.py`: um comando por edição e `execute(projeto, comando)`. `AddMediaToTimeline` cria vídeo e áudios vinculados e as trilhas que faltarem. Sem histórico de desfazer (Fase 3).
 - Gravação no `.aceclip` v2 (2.4): `project_files/schema_v2.py` e `codec_media.py`; ver `PROJECT_FORMAT.md`. Ainda sem interface.
+
+## Importação de mídia (implementada na Fase 2.5)
+- Arquivo → Importar mídia (Ctrl+I) ou o botão na tela do projeto. `application/use_cases/media_import.py::MediaImporter` lê os arquivos numa tarefa de background, com progresso e cancelamento; um arquivo com erro não impede os outros (erros listados ao final).
+- `Workspace.add_media`/`remove_media` alteram o projeto na thread da interface e avisam os ouvintes; o resultado de uma leitura é descartado se o projeto foi trocado. Arquivo já presente (mesmo caminho, sem diferenciar maiúsculas) é ignorado.
+- `ui/screens/media_panel.py` lista as mídias; arquivos ausentes são verificados em background e marcados. "Remover do projeto" no menu de contexto (não apaga o arquivo).
+- `core/bootstrap.py` localiza o `ffprobe`; sem FFmpeg o app abre normalmente e só a importação fica desabilitada, com o motivo na tela.
+- Limitações: sem arrastar e soltar; sem miniaturas (2.6); abrir/salvar ainda na thread da interface. Cancelar só vale entre arquivos: a leitura em andamento (`ffprobe`) não é interrompida e pode segurar o cancelamento, e o fechamento do app, até o limite de 30 s (resolvido pelo executor cancelável da 2.6).
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

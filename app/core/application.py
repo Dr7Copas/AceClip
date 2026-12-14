@@ -38,6 +38,7 @@ def create_main_window(context: AppContext) -> MainWindow:
         recent_projects=context.recent_projects,
         settings=context.settings,
         tasks=context.tasks,
+        media_import=context.media_import,
     )
 
 

@@ -6,13 +6,16 @@ Uma única janela com ``QStackedWidget`` (sem janelas de topo extras). Os fluxos
 """
 
 from collections.abc import Callable
+from pathlib import Path
 
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import QDialog, QMainWindow, QStackedWidget, QWidget
 
 from app.application.ports import UserPrompts
-from app.application.task_manager import TaskManager
+from app.application.task_manager import TaskContext, TaskHandle, TaskManager
 from app.application.use_cases import (
+    ImportBatch,
+    MediaImporter,
     PreferencesOperationError,
     ProjectDocument,
     ProjectUseCases,
@@ -53,6 +56,15 @@ def ask_settings_with_dialog(current: AppSettings, parent: QWidget) -> SettingsC
     return dialog.choice()
 
 
+def _import_summary(added: int, skipped: int, failed: int) -> str:
+    parts = [f"{added} arquivo(s) importado(s)"]
+    if skipped:
+        parts.append(f"{skipped} já estava(m) no projeto")
+    if failed:
+        parts.append(f"{failed} com erro")
+    return "; ".join(parts) + "."
+
+
 class MainWindow(QMainWindow):
     def __init__(
         self,
@@ -60,6 +72,7 @@ class MainWindow(QMainWindow):
         recent_projects: RecentProjectsUseCases,
         settings: SettingsUseCases,
         tasks: TaskManager,
+        media_import: MediaImporter,
         *,
         prompts: UserPrompts | None = None,
         ask_new_project: AskNewProject = ask_new_project_with_dialog,
@@ -78,7 +91,12 @@ class MainWindow(QMainWindow):
         self._ask_settings = ask_settings
         self._runner = TaskRunner(tasks, self)
         self._recent_request = 0
+        self._importer = media_import
+        self._import_task: TaskHandle[ImportBatch] | None = None
+        self._media_check_request = 0
+        self._last_media_dir: Path | None = None
         self.workspace = Workspace(projects, self._prompts)
+        self._shown_document: ProjectDocument | None = None
 
         self.start_screen = StartScreen()
         self.editor_screen = EditorScreen()
@@ -89,6 +107,7 @@ class MainWindow(QMainWindow):
 
         self._create_actions()
         self._connect_start_screen()
+        self._connect_media_panel()
         self.workspace.subscribe(self._on_document_changed)
         self._on_document_changed(None)
 
@@ -110,6 +129,7 @@ class MainWindow(QMainWindow):
             "Salvar &como…", self.workspace.save_as, QKeySequence("Ctrl+Shift+S")
         )
         self.close_project_action = action("&Fechar projeto", self.workspace.close_project)
+        self.import_action = action("&Importar mídia…", self.import_media, QKeySequence("Ctrl+I"))
         self.settings_action = action("Confi&gurações…", self.edit_settings, QKeySequence("Ctrl+,"))
         self.quit_action = action("Sai&r", self.close, QKeySequence("Ctrl+Q"))
 
@@ -119,6 +139,8 @@ class MainWindow(QMainWindow):
         file_menu.addActions([self.save_action, self.save_as_action])
         file_menu.addSeparator()
         file_menu.addAction(self.close_project_action)
+        file_menu.addSeparator()
+        file_menu.addAction(self.import_action)
         file_menu.addSeparator()
         file_menu.addAction(self.settings_action)
         file_menu.addSeparator()
@@ -130,6 +152,94 @@ class MainWindow(QMainWindow):
         self.start_screen.recent_activated.connect(self._open_recent)
         self.start_screen.recent_remove_requested.connect(self._remove_recent)
         self.start_screen.clear_recent_requested.connect(self._clear_recent)
+
+    def _connect_media_panel(self) -> None:
+        panel = self.editor_screen.media_panel
+        panel.import_requested.connect(self.import_media)
+        panel.cancel_requested.connect(self.cancel_import)
+        panel.remove_requested.connect(self.workspace.remove_media)
+
+    # --- importação ---
+    def import_media(self) -> None:
+        document = self.workspace.document
+        if document is None or self._import_task is not None or not self._importer.available:
+            return
+        project_dir = document.path.parent if document.path else None
+        paths = self._prompts.choose_media_files(self._last_media_dir or project_dir)
+        if not paths or self.workspace.document is not document:
+            return
+        self._last_media_dir = paths[0].parent
+        panel = self.editor_screen.media_panel
+
+        def read(context: TaskContext) -> ImportBatch:
+            def report(done: int, total: int, name: str) -> None:
+                context.report_progress(done / total, f"Lendo {done + 1} de {total}: {name}")
+
+            return self._importer.read(paths, report, context.raise_if_cancelled)
+
+        def finished(batch: ImportBatch) -> None:
+            self._end_import()
+            added, skipped = self.workspace.add_media(document, batch.sources)
+            if self.workspace.document is document:
+                panel.set_status(_import_summary(added, skipped, len(batch.failures)))
+                if batch.failures:
+                    details = "\n".join(f"{f.path.name}: {f.message}" for f in batch.failures)
+                    self._prompts.show_error("Importar mídia", details)
+
+        def failed(message: str) -> None:
+            self._end_import()
+            self._prompts.show_error("Importar mídia", message)
+
+        def cancelled() -> None:
+            self._end_import()
+            if self.workspace.document is document:
+                panel.set_status("Importação cancelada.")
+
+        panel.set_busy(True, "Lendo arquivos…")
+        self._import_task = self._runner.run_with_context(
+            "Importar mídia",
+            read,
+            finished,
+            failed,
+            on_cancel=cancelled,
+            on_progress=panel.set_status,
+        )
+        self._update_import_controls()
+
+    def cancel_import(self) -> None:
+        if self._import_task is not None:
+            self._import_task.cancel()
+
+    def _end_import(self) -> None:
+        self._import_task = None
+        self.editor_screen.media_panel.set_busy(False)
+        self._update_import_controls()
+
+    def _update_import_controls(self) -> None:
+        enabled = (
+            self.workspace.document is not None
+            and self._importer.available
+            and self._import_task is None
+        )
+        self.import_action.setEnabled(enabled)
+        self.editor_screen.media_panel.import_button.setEnabled(enabled)
+
+    def _check_missing_media(self, document: ProjectDocument) -> None:
+        """Verifica em background: unidades de rede desconectadas demoram a responder."""
+        self._media_check_request += 1
+        request = self._media_check_request
+        sources = document.project.media
+        if not sources:
+            return
+
+        def check() -> set[str]:
+            return {source.media_id for source in sources if not source.path.is_file()}
+
+        def show(missing: set[str]) -> None:
+            if request == self._media_check_request:
+                self.editor_screen.media_panel.mark_missing(missing)
+
+        self._runner.run("Verificar mídias", check, show, lambda _message: None)
 
     # --- fluxos ---
     def new_project(self) -> bool:
@@ -201,6 +311,13 @@ class MainWindow(QMainWindow):
         has_document = document is not None
         for item in (self.save_action, self.save_as_action, self.close_project_action):
             item.setEnabled(has_document)
+        panel = self.editor_screen.media_panel
+        if document is not self._shown_document:
+            # Outro projeto (ou nenhum): a leitura em andamento não interessa mais.
+            self.cancel_import()
+            panel.set_status("" if self._importer.available else self._importer.unavailable_reason)
+            self._shown_document = document
+        self._update_import_controls()
         if document is None:
             self.setWindowTitle(APP_TITLE)
             self.setWindowModified(False)
@@ -211,6 +328,7 @@ class MainWindow(QMainWindow):
         self.setWindowModified(document.has_unsaved_changes)
         self.editor_screen.show_document(document)
         self._stack.setCurrentWidget(self.editor_screen)
+        self._check_missing_media(document)
 
     @property
     def current_screen(self) -> QWidget:

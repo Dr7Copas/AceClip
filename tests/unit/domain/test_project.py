@@ -133,6 +133,15 @@ def test_invalid_rename_keeps_previous_state():
     assert project.modified_at == T0
 
 
+@pytest.mark.parametrize("offset", [timedelta(0), timedelta(hours=-1)])
+def test_change_is_visible_even_if_clock_repeats_or_goes_back(offset):
+    project = _project()
+
+    project.rename("Outro", clock=FakeClock(T0 + offset))
+
+    assert project.modified_at > T0
+
+
 def test_change_settings_updates_modified_at():
     clock = FakeClock()
     project = _project()
@@ -157,7 +166,7 @@ def test_change_settings_reject_wrong_types():
 def test_clock_going_backwards_never_moves_modified_at_back():
     project = _project(modified_at=T0 + timedelta(hours=1))
     project.rename("Outro", clock=FakeClock(T0))
-    assert project.modified_at == T0 + timedelta(hours=1)
+    assert project.modified_at == T0 + timedelta(hours=1, microseconds=1)  # nunca volta
 
 
 def test_naive_clock_is_rejected():

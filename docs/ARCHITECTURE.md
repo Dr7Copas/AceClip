@@ -180,12 +180,18 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Painel do clipe: volume (0–200%, só se houver áudio) e fade de entrada/saída. Com um clipe de áudio selecionado, muda só ele; com o de vídeo, a imagem e todo o som vinculado (“vários” quando os volumes diferem). Arrastar o controle só mostra o número; o comando sai ao soltar, como uma ação de desfazer. Trilha travada desabilita.
 - Cabeçalho das trilhas: silenciar (áudio) ou ocultar (vídeo) e travar. Marcadores: botão ou M no cursor; clicar leva o cursor; botão direito renomeia, troca a cor ou remove; entram no encaixe.
 - Comandos `SetVolume`, `SetFades`, `SetTrackFlags` e, para marcadores, `Workspace.add/update/remove_marker`.
-- Preview: aplica volume e fades de áudio até 100%. Volume acima de 100% e o fade da imagem só aparecem na exportação.
+- Preview: aplica volume e fades de áudio até 100%. Volume acima de 100% só se ouve na exportação; o fade da imagem aparece com o vídeo pausado (3.7).
 
 ## Velocidade (implementada na Fase 3.6)
 - Constante, de 0,25× a 4× (painel do clipe). `set_speed` mantém o início e o trecho usado: duração = trecho ÷ velocidade, limitada pelo próximo clipe e pelo fim da mídia; vale para o grupo vinculado, encurta fades e remove transições ligadas. Um passo de desfazer.
 - Exportação: `setpts` antes do `fps` no vídeo; `atempo` (encadeado abaixo de 0,5) no áudio, mantendo o tom, com a contagem de amostras completada e cortada no tamanho da timeline.
 - Preview: `setPlaybackRate` com compensação de tom quando disponível. O clipe na timeline mostra a velocidade. Medido em gravação 1080p HEVC de taxa variável: de 0,25× a 4× sem reposicionamentos. A roda do mouse sobre um controle do painel sem foco rola o painel em vez de alterar o clipe.
+
+## Cor e quadro exato (implementado na Fase 3.7)
+- Painel do clipe de vídeo: brilho, contraste e saturação (-100 a 100) e “Redefinir cor”; um passo de desfazer por ajuste. Selecionar o áudio não mostra cor (o comando `SetColor` sempre age nos clipes de vídeo do grupo).
+- Com o vídeo pausado, se o quadro tem cor ou está num fade, `ui/preview/exact.py` pede ao motor de exportação (`render_still`, mesmo grafo de filtros) a imagem e a mostra sobre o vídeo. Roda em background, com atraso de 150 ms, cache em `cache_dir/preview_frames` (100 imagens). Medido em 1080p: cerca de 0,4–0,5 s.
+- Tocando, o preview mostra o vídeo sem cor nem fade de imagem.
+- Limitações: ao mover o cursor pausado aparece primeiro a imagem sem cor e, cerca de meio segundo depois, a exata; o pedido divide a fila de uma thread com as miniaturas (depois de importar muitos arquivos, espera por elas); o cache pode chegar a cerca de 100 MB.
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

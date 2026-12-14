@@ -233,6 +233,32 @@ def set_fades(timeline: Timeline, clip_id: str, fade_in: int, fade_out: int) -> 
     return _rebuild(timeline, changes)
 
 
+def set_color(
+    timeline: Timeline, clip_id: str, brightness: int, contrast: int, saturation: int
+) -> Timeline:
+    """Cor fixa dos clipes de vídeo do grupo (selecionar o áudio ajusta o vídeo dele).
+    Cor com keyframes não é sobrescrita."""
+    videos = [c for c in timeline.group(clip_id) if c.kind is TrackKind.VIDEO]
+    if not videos:
+        raise TimelineError("Esse clipe não tem imagem")
+    if any(_track_of(timeline, c).locked for c in videos):
+        raise TimelineError(LOCKED)
+    if any(v.keyframes for c in videos for v in (c.brightness, c.contrast, c.saturation)):
+        raise TimelineError("A cor desse clipe é animada por keyframes")
+    return _rebuild(
+        timeline,
+        {
+            c.clip_id: replace(
+                c,
+                brightness=AnimatedValue(brightness),
+                contrast=AnimatedValue(contrast),
+                saturation=AnimatedValue(saturation),
+            )
+            for c in videos
+        },
+    )
+
+
 def set_speed(
     timeline: Timeline,
     clip_id: str,

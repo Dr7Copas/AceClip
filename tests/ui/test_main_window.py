@@ -63,6 +63,16 @@ class FakeEngine:
         self.error = None
         self.plans = []
         self.check_error = None
+        self.stills = []
+
+    def render_still(self, plan, folder, check_cancelled=None):
+        self.stills.append(plan)
+        folder.mkdir(parents=True, exist_ok=True)
+        image = QImage(64, 36, QImage.Format.Format_RGB32)
+        image.fill(Qt.GlobalColor.green)
+        path = folder / f"{len(self.stills)}.png"
+        image.save(str(path))
+        return path
 
     def check_encoder(self, check_cancelled=None):
         if self.check_error:
@@ -117,7 +127,7 @@ def settings_choices():
 
 
 @pytest.fixture
-def window(qtbot, services, prompts, new_requests, settings_choices, preview_player):
+def window(qtbot, services, prompts, new_requests, settings_choices, preview_player, tmp_path):
     def ask_new_project(defaults, parent):
         return new_requests.pop(0) if new_requests else None
 
@@ -133,6 +143,7 @@ def window(qtbot, services, prompts, new_requests, settings_choices, preview_pla
         thumbnails=services.thumbnails,
         preview_player=preview_player,
         export=ExportService(services.engine),
+        stills_folder=tmp_path / "quadros",
     )
     # Só quando o pytest-qt fecha a janela no fim do teste: descartar o que ficou sem salvar.
     # Durante o teste, uma pergunta inesperada continua falhando (lista de respostas vazia).
@@ -1189,6 +1200,7 @@ def test_mouse_wheel_over_property_controls_does_not_edit(
         inspector.volume_slider,
         inspector.fade_in_spin,
         inspector.fade_out_spin,
+        *inspector.color_sliders,
     )
     for control in controls:
         for delta in (-120, 120):
@@ -1196,3 +1208,47 @@ def test_mouse_wheel_over_property_controls_does_not_edit(
 
     assert window.workspace.document.project.timeline == before
     assert window.undo_action.text() == label
+
+
+def test_color_sliders_commit_once_and_show_the_exact_frame(
+    qtbot, window, services, new_requests, prompts, tmp_path
+):
+    inspector, _ = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    (tmp_path / "a.mp4").write_bytes(b"x")
+    panel = window.editor_screen.preview_panel
+    saturation = inspector.color_sliders[2]
+
+    saturation.setSliderDown(True)
+    saturation.setValue(-40)
+    saturation.setValue(-60)
+    assert window.undo_action.text() == "&Desfazer: adicionar à timeline"
+    saturation.setSliderDown(False)
+    saturation.sliderReleased.emit()
+
+    video_clip = timeline_clips(window)[0]
+    assert video_clip.saturation.base == -60
+    assert window.undo_action.text() == "&Desfazer: ajustar cor"
+    qtbot.waitUntil(lambda: panel.stack.currentWidget() is panel.still_label, timeout=WAIT_MS)
+    assert services.engine.stills[-1].video[0].saturation == -60
+
+    window.preview.play()  # tocando mostra o vídeo do player
+    assert panel.stack.currentWidget() is not panel.still_label
+    window.preview.pause()  # sem mover o cursor: o quadro exato volta sozinho
+    qtbot.waitUntil(lambda: panel.stack.currentWidget() is panel.still_label, timeout=WAIT_MS)
+    panel.play_button.click()
+    assert panel.stack.currentWidget() is not panel.still_label
+    panel.play_button.click()
+    qtbot.waitUntil(lambda: panel.stack.currentWidget() is panel.still_label, timeout=WAIT_MS)
+
+    inspector.reset_color_button.click()
+    assert timeline_clips(window)[0].saturation.base == 0
+    qtbot.waitUntil(lambda: panel.stack.currentWidget() is not panel.still_label, timeout=WAIT_MS)
+
+
+def test_color_controls_only_for_video(qtbot, window, new_requests, prompts, tmp_path):
+    inspector, view = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    assert not inspector.color_box.isHidden()
+
+    view.select(audio_clip(window).clip_id)
+
+    assert inspector.color_box.isHidden()

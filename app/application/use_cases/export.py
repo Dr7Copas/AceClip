@@ -8,7 +8,6 @@ from app.application.use_cases.render_plan import build_render_plan
 from app.domain.export.plan import RenderError, RenderPlan
 from app.domain.preferences import path_key
 from app.domain.project import AceClipProject
-from app.domain.timeline import NEUTRAL_COLOR
 
 EXPORT_EXTENSION = ".mp4"
 
@@ -19,10 +18,8 @@ def unsupported_features(project: AceClipProject) -> list[str]:
     clips = list(project.timeline.clips())
     checks = {
         "volume animado": any(c.volume.keyframes for c in clips),
-        "ajustes de cor": any(
-            color != NEUTRAL_COLOR
-            for c in clips
-            for color in (c.brightness, c.contrast, c.saturation)
+        "cor animada": any(
+            color.keyframes for c in clips for color in (c.brightness, c.contrast, c.saturation)
         ),
         "transições": any(c.transition_out for c in clips),
     }
@@ -46,6 +43,16 @@ class ExportService:
     def disable(self, reason: str) -> None:
         self._engine = None
         self.unavailable_reason = reason
+
+    def still(
+        self, plan: RenderPlan, folder: Path, check_cancelled: Callable[[], None] | None = None
+    ) -> Path | None:
+        """Quadro exato para o preview pausado (roda em background)."""
+        if self._engine is None:
+            return None
+        if any(not source.path.is_file() for source in plan.media_sources()):
+            return None
+        return self._engine.render_still(plan, folder, check_cancelled)
 
     def prepare(self, project: AceClipProject, output: Path) -> tuple[RenderPlan, Path]:
         """Valida o pedido (rápido, sem tocar nos arquivos de mídia)."""

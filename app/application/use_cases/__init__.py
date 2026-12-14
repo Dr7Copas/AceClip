@@ -17,7 +17,7 @@ from app.application.use_cases.projects import (
     ProjectUseCases,
     SaveResult,
 )
-from app.application.use_cases.render_plan import build_render_plan
+from app.application.use_cases.render_plan import build_render_plan, build_still_plan
 from app.application.use_cases.workspace import Workspace, WorkspaceListener, safe_file_name
 
 __all__ = [
@@ -37,6 +37,7 @@ __all__ = [
     "Workspace",
     "WorkspaceListener",
     "build_render_plan",
+    "build_still_plan",
     "next_boundary",
     "preview_at",
     "safe_file_name",

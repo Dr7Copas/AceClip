@@ -43,6 +43,7 @@ def create_main_window(context: AppContext) -> MainWindow:
         thumbnail_tasks=context.thumbnail_tasks,
         export=context.export,
         export_tasks=context.export_tasks,
+        stills_folder=context.paths.cache_dir / "preview_frames",
     )
 
 

@@ -12,6 +12,12 @@ class RenderEngine(Protocol):
         """Testa de verdade se é possível exportar; levanta ``RenderError`` se não."""
         ...
 
+    def render_still(
+        self, plan: RenderPlan, folder: Path, check_cancelled: Callable[[], None] | None = None
+    ) -> Path:
+        """Imagem do (único) quadro do plano, em cache em ``folder``. Levanta ``RenderError``."""
+        ...
+
     def render(
         self,
         plan: RenderPlan,

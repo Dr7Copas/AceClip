@@ -62,6 +62,9 @@
 
 - **Mudar a velocidade mantém o trecho** (2026-12-14, Etapa 3.6): o que muda é a duração na timeline; o material usado só diminui se o clipe bater no vizinho.
 
+- **Quadro exato só com o vídeo pausado** (2026-12-14, Etapa 3.7): o player do Qt não aplica cor; gerar o quadro pelo grafo da exportação garante que o que se vê é o que sai.
+- **`eq` entra na decisão de licença do FFmpeg** (Fase 8): é um filtro GPL, como o `libx264`.
+
 ## Ambiente e ferramentas
 - **`.gitignore` ancorado na raiz** (2026-12-14): `media/` e `cache/` sem barra inicial escondiam `app/domain/media` e `app/infrastructure/cache` desde o commit inicial. `tests/unit/test_gitignore.py` impede a volta. Gravações de teste ficam em `amostras/`, fora do Git.
 - Desenvolvimento em Python 3.12; mínimo suportado 3.11. O `ruff` usa `target-version = "py311"` e rejeita sintaxe exclusiva do 3.12. APIs da biblioteca padrão novas no 3.12 **não** são detectadas: um teste real em 3.11 (CI) continua pendente.

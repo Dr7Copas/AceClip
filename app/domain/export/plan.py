@@ -27,6 +27,9 @@ class VideoSegment:
     fade_in: int = 0
     fade_out: int = 0
     speed: Fraction = Fraction(1)  # ``source_start`` é do arquivo; ``frames`` é da timeline
+    brightness: int = 0  # -100 a 100
+    contrast: int = 0
+    saturation: int = 0
 
 
 @dataclass(frozen=True)

@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QScrollArea,
     QSlider,
     QStackedWidget,
@@ -19,7 +20,7 @@ from PySide6.QtWidgets import (
 from app.application.use_cases import ProjectDocument
 from app.domain.frame_rate import FrameRate
 from app.domain.project import AceClipProject
-from app.domain.timeline import VOLUME_RANGE, Clip, TrackKind
+from app.domain.timeline import COLOR_RANGE, VOLUME_RANGE, Clip, TrackKind
 from app.domain.timing import Rounding, frames_to_seconds, seconds_to_frames
 from app.ui.formatting import (
     SPEED_CHOICES,
@@ -30,6 +31,8 @@ from app.ui.formatting import (
 )
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
+VALUE_WIDTH = 46  # cabe "200%", "vários" e "-100"
+SCROLLBAR_GAP = 12  # para a barra de rolagem não cobrir os valores
 EXPORT_HINT = "Exporte com o botão Exportar (MP4, pelo processador)."
 
 
@@ -72,6 +75,7 @@ class Inspector(QWidget):
     volume_changed = Signal(str, int)  # clip_id, %
     fades_changed = Signal(str, int, int)  # clip_id, entrada, saída (quadros)
     speed_changed = Signal(str, object)  # clip_id, Fraction
+    color_changed = Signal(str, int, int, int)  # clip_id, brilho, contraste, saturação
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -111,6 +115,8 @@ class Inspector(QWidget):
         )
         self._build_controls(self.clip_page.layout())
 
+        for page in (self.project_page, self.clip_page):
+            page.layout().setContentsMargins(0, 0, SCROLLBAR_GAP, 0)
         self.stack = QStackedWidget()
         self.stack.addWidget(self.project_page)
         self.stack.addWidget(self.clip_page)
@@ -134,6 +140,7 @@ class Inspector(QWidget):
         self._fades = (0, 0)
         self._volume = 100
         self._speed = Fraction(1)
+        self._color = (0, 0, 0)
         box = QWidget()
         form = QFormLayout(box)
         form.setContentsMargins(0, 8, 0, 0)
@@ -151,6 +158,7 @@ class Inspector(QWidget):
         self.volume_slider.setRange(*VOLUME_RANGE)
         self.volume_slider.setPageStep(10)
         self.volume_value = QLabel()
+        self.volume_value.setFixedWidth(VALUE_WIDTH)
         row = QHBoxLayout()
         row.addWidget(self.volume_slider, 1)
         row.addWidget(self.volume_value)
@@ -173,6 +181,35 @@ class Inspector(QWidget):
             label = QLabel(title)
             label.setStyleSheet(MUTED_STYLE)
             form.addRow(label, spin)
+        self.color_box = QWidget()
+        color = QFormLayout(self.color_box)
+        color.setContentsMargins(0, 0, 0, 0)
+        color.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+        self.color_sliders: list[QSlider] = []
+        self.color_values: list[QLabel] = []
+        for title in ("Brilho", "Contraste", "Saturação"):
+            slider = QSlider(Qt.Orientation.Horizontal)
+            slider.setRange(*COLOR_RANGE)
+            value = QLabel()
+            value.setFixedWidth(VALUE_WIDTH)
+            line = QHBoxLayout()
+            line.setContentsMargins(0, 0, 0, 0)
+            line.addWidget(slider, 1)
+            line.addWidget(value)
+            holder = QWidget()
+            holder.setLayout(line)
+            name = QLabel(title)
+            name.setStyleSheet(MUTED_STYLE)
+            color.addRow(name, holder)
+            slider.valueChanged.connect(lambda _v: self._on_color_moved())
+            slider.sliderReleased.connect(self._commit_color)
+            self.color_sliders.append(slider)
+            self.color_values.append(value)
+        self.reset_color_button = QPushButton("Redefinir cor")
+        self.reset_color_button.clicked.connect(self._reset_color)
+        color.addRow(self.reset_color_button)
+        form.addRow(self.color_box)
+
         self.locked_label = QLabel("Trilha travada: destrave para editar.")
         self.locked_label.setStyleSheet(MUTED_STYLE)
         self.locked_label.setWordWrap(True)
@@ -185,6 +222,7 @@ class Inspector(QWidget):
             self.volume_slider,
             self.fade_in_spin,
             self.fade_out_spin,
+            *self.color_sliders,
         ):
             control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # a roda não dá foco
             control.installEventFilter(self._wheel_guard)
@@ -194,6 +232,38 @@ class Inspector(QWidget):
         self.volume_slider.sliderReleased.connect(self._commit_volume)
         self.fade_in_spin.valueChanged.connect(lambda _v: self._commit_fades())
         self.fade_out_spin.valueChanged.connect(lambda _v: self._commit_fades())
+
+    def _on_color_moved(self) -> None:
+        for slider, value in zip(self.color_sliders, self.color_values, strict=True):
+            value.setText(f"{slider.value():+d}" if slider.value() else "0")
+        if not any(slider.isSliderDown() for slider in self.color_sliders):
+            self._commit_color()
+
+    def _commit_color(self) -> None:
+        values = tuple(slider.value() for slider in self.color_sliders)
+        if self._clip_id is not None and values != self._color:
+            self._color = values
+            self.color_changed.emit(self._clip_id, *values)
+
+    def _reset_color(self) -> None:
+        if self._clip_id is not None and self._color != (0, 0, 0):
+            self._color = (0, 0, 0)
+            self.color_changed.emit(self._clip_id, 0, 0, 0)
+
+    def _show_color(self, project: AceClipProject, clip: Clip) -> None:
+        video = clip if clip.kind is TrackKind.VIDEO else None
+        self.color_box.setVisible(video is not None)
+        if video is None:
+            return
+        properties = (video.brightness, video.contrast, video.saturation)
+        animated = any(p.keyframes for p in properties)
+        locked = project.timeline.find(video.clip_id)[0].locked
+        self._color = tuple(p.base for p in properties)
+        for slider, value in zip(self.color_sliders, self._color, strict=True):
+            slider.setValue(value)
+        self._on_color_moved()
+        for widget in (*self.color_sliders, self.reset_color_button):
+            widget.setEnabled(not locked and not animated)
 
     def _commit_speed(self) -> None:
         speed = self.speed_combo.currentData()
@@ -268,6 +338,7 @@ class Inspector(QWidget):
             spin.setValue(float(frames_to_seconds(frames, rate)))
             spin.setEnabled(not locked)
         self.locked_label.setVisible(locked)
+        self._show_color(project, clip)
         self._rate, self._clip_id = rate, clip.clip_id
 
     def set_export_unavailable(self, reason: str | None) -> None:

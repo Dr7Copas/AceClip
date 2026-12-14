@@ -11,13 +11,19 @@ from app.application.commands.timeline import (
     AddMediaToTimeline,
     DeleteClip,
     MoveClip,
+    SetColor,
     SetSpeed,
     SplitClip,
     TrimClipEnd,
     TrimClipStart,
     execute,
 )
-from app.application.use_cases import ExportService, build_render_plan, preview_at
+from app.application.use_cases import (
+    ExportService,
+    build_render_plan,
+    build_still_plan,
+    preview_at,
+)
 from app.domain.errors import DomainValidationError
 from app.domain.export.plan import RenderError
 from app.domain.media import (
@@ -378,7 +384,7 @@ class Engine:
     ("track", "values", "name"),
     [
         (1, {"volume": AnimatedValue(50, (Keyframe(0, 50),))}, "volume animado"),
-        (0, {"saturation": AnimatedValue(5)}, "ajustes de cor"),
+        (0, {"saturation": AnimatedValue(5, (Keyframe(0, 5),))}, "cor animada"),
     ],
 )
 def test_export_refuses_what_it_would_ignore(track, values, name):
@@ -619,3 +625,59 @@ def test_plan_carries_speed_and_source_positions():
     (segment,), (piece,) = plan.video, plan.audio
     assert (segment.frames, segment.speed, segment.source_start) == (30, 2, 1)
     assert (piece.duration, piece.speed) == (1, 2)
+
+
+# --- comando de cor e quadro do preview ---------------------------------------------------
+
+
+def test_set_color_changes_only_video_even_from_the_audio_clip():
+    source = media()
+    target = project(source)
+    add(target, source, duration=30)
+    audio = next(c for c in target.timeline.clips() if c.kind is TrackKind.AUDIO)
+
+    execute(target, SetColor(audio.clip_id, 30, -20, 100))
+
+    clip_ = video(target).clips[0]
+    values = (clip_.brightness.base, clip_.contrast.base, clip_.saturation.base)
+    assert values == (30, -20, 100)
+    assert all(
+        c.brightness == AnimatedValue(0) for c in target.timeline.clips() if c.kind == "audio"
+    )
+    with pytest.raises(DomainValidationError):
+        execute(target, SetColor(audio.clip_id, 101, 0, 0))
+
+
+def test_set_color_refuses_locked_and_animated():
+    source = media()
+    target = project(source)
+    add(target, source, duration=30)
+    change_clips(target, 0, (0, {"brightness": AnimatedValue(0, (Keyframe(0, 5),))}))
+    with pytest.raises(TimelineError, match="keyframes"):
+        execute(target, SetColor(video(target).clips[0].clip_id, 1, 1, 1))
+    locked = project(source)
+    add(locked, source, duration=30)
+    tracks = list(locked.timeline.tracks)
+    tracks[0] = replace(tracks[0], locked=True)
+    locked.set_timeline(Timeline(tuple(tracks)))
+    with pytest.raises(TimelineError, match="travada"):
+        execute(locked, SetColor(video(locked).clips[0].clip_id, 1, 1, 1))
+
+
+def test_still_plan_only_when_the_player_cannot_show_the_frame():
+    source = media()
+    target = project(source)
+    assert build_still_plan(target, 0) is None
+    add(target, source, duration=60, source_in=Fraction(2))
+    assert build_still_plan(target, 10) is None
+
+    change_clips(target, 0, (0, {"fade_in": 10, "fade_out": 10}))
+    assert build_still_plan(target, 30) is None  # fora dos fades
+    for frame in (0, 9, 50, 59):
+        assert build_still_plan(target, frame) is not None
+
+    change_clips(target, 0, (0, {"saturation": AnimatedValue(-100)}))
+    plan = build_still_plan(target, 30)
+    (segment,) = plan.video
+    assert (plan.total_frames, segment.frames, segment.saturation) == (1, 1, -100)
+    assert (segment.source_start, segment.offset) == (3, 30)

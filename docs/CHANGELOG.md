@@ -2,6 +2,10 @@
 
 ## Não lançado
 
+### Fase 3 — Etapa 3.7 (cor)
+- Brilho, contraste e saturação por clipe, exportados; com o vídeo pausado o preview mostra o quadro como vai sair (cor e fades).
+- 8 novos testes.
+
 ### Fase 3 — Etapa 3.6 (velocidade)
 - Velocidade constante de 0,25× a 4× no painel, no preview (mantendo o tom) e na exportação.
 - Correção: a roda do mouse sobre os controles do clipe alterava o valor sem querer.

@@ -1,10 +1,14 @@
-"""Área do preview: vídeo (ou aviso) e os controles de reprodução."""
+"""Área do preview: vídeo (ou aviso, ou quadro exato) e os controles de reprodução."""
+
+from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -39,6 +43,14 @@ class PreviewPanel(QWidget):
         self.message_label.setStyleSheet(f"background: #000000; color: {MUTED};")
         self.stack = QStackedWidget()
         self.stack.addWidget(self.message_label)
+        self.still_label = QLabel()  # quadro exato (cor e fade) com o vídeo pausado
+        self.still_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.still_label.setStyleSheet("background: #000000;")
+        self.still_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        self.stack.addWidget(self.still_label)
+        self._still: QPixmap | None = None
+        self._video: QWidget | None = None
+        self._showing_video = False
         self.stack.setMinimumHeight(120)
         layout.addWidget(self.stack, 1)
 
@@ -68,15 +80,47 @@ class PreviewPanel(QWidget):
         layout.addLayout(bar)
 
     def set_video_widget(self, widget: QWidget) -> None:
+        self._video = widget
         self.stack.addWidget(widget)
 
     def show_message(self, message: str | None) -> None:
         """``None`` mostra o vídeo; texto (mesmo vazio) cobre com tela preta e aviso."""
-        if message is None and self.stack.count() > 1:
-            self.stack.setCurrentIndex(1)
-        else:
+        self._showing_video = message is None and self._video is not None
+        if not self._showing_video:
             self.message_label.setText(message or "")
-            self.stack.setCurrentIndex(0)
+        self._refresh()
+
+    def show_still(self, path: Path) -> None:
+        pixmap = QPixmap(str(path))
+        self._still = None if pixmap.isNull() else pixmap
+        self._refresh()
+
+    def clear_still(self) -> None:
+        self._still = None
+        self._refresh()
+
+    def _refresh(self) -> None:
+        if not self._showing_video:
+            self.stack.setCurrentWidget(self.message_label)
+        elif self._still is not None:
+            self.stack.setCurrentWidget(self.still_label)
+            self._fit_still()
+        else:
+            self.stack.setCurrentWidget(self._video)
+
+    def _fit_still(self) -> None:
+        if self._still is not None:
+            self.still_label.setPixmap(
+                self._still.scaled(
+                    self.stack.size(),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit_still()
 
     def set_playing(self, playing: bool) -> None:
         self.play_button.setText("Pausar" if playing else "Tocar")

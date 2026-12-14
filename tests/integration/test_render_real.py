@@ -9,12 +9,13 @@ import pytest
 
 from app.application.commands.timeline import (
     AddMediaToTimeline,
+    SetColor,
     SetFades,
     SetSpeed,
     SetVolume,
     execute,
 )
-from app.application.use_cases import ExportService
+from app.application.use_cases import ExportService, build_still_plan
 from app.domain.project import AceClipProject, FrameRate, Resolution
 from app.infrastructure.ffmpeg import (
     FFmpegNotFoundError,
@@ -223,3 +224,43 @@ def test_export_with_speed_has_exact_length_and_keeps_the_pitch(binaries, make, 
     samples = memoryview(raw).cast("h")
     crossings = sum((a < 0) != (b < 0) for a, b in pairwise(samples))
     assert crossings == pytest.approx(440, rel=0.05)  # 440 Hz em meio segundo
+
+
+def yuv(binaries, path, at=0.5):
+    """Médias de Y, U e V de um quadro (vídeo ou imagem)."""
+    raw = subprocess.run(
+        [str(binaries.ffmpeg), "-v", "error", "-ss", str(at), "-i", str(path), "-frames:v", "1",
+         "-vf", "crop=16:16:600:300,format=yuv444p", "-f", "rawvideo", "-"],
+        check=True, capture_output=True,
+    ).stdout  # fmt: skip
+    size = len(raw) // 3
+    return [sum(raw[i * size : (i + 1) * size]) / size for i in range(3)]
+
+
+def test_color_changes_the_export_and_the_paused_frame_matches(binaries, make, tmp_path):
+    source = make(
+        "cor.mp4", *lavfi("color=c=0x806040:size=1280x720:rate=30"), "-t", "2",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p",
+    )  # fmt: skip
+    project = project_with(
+        binaries, [(source, 60)], rate=FrameRate.FPS_30, resolution=Resolution.HD_720
+    )
+    plain = yuv(binaries, export(binaries, project, tmp_path / "a.mp4"))
+    clip = next(project.timeline.clips())
+
+    execute(project, SetColor(clip.clip_id, 60, 0, -100))
+    changed = yuv(binaries, export(binaries, project, tmp_path / "b.mp4"))
+    still = FFmpegRenderer(binaries.ffmpeg).render_still(
+        build_still_plan(project, 15), tmp_path / "quadros"
+    )
+
+    assert changed[0] > plain[0] + 30  # mais claro
+    assert changed[1] == pytest.approx(128, abs=2) and changed[2] == pytest.approx(128, abs=2)
+    assert abs(plain[1] - 128) > 8  # a fonte era colorida
+    shown = subprocess.run(
+        [str(binaries.ffmpeg), "-v", "error", "-i", str(still), "-vf",
+         "crop=8:8:450:220,format=rgb24", "-f", "rawvideo", "-"],
+        check=True, capture_output=True,
+    ).stdout  # fmt: skip
+    red, green, blue = shown[0], shown[1], shown[2]
+    assert max(red, green, blue) - min(red, green, blue) <= 4  # cinza, como na exportação

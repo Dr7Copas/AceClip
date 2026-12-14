@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from app.application.commands.timeline import (
     AddMediaToTimeline,
+    SetColor,
     SetFades,
     SetSpeed,
     SetVolume,
@@ -51,6 +52,7 @@ from app.ui.dialogs import (
     SettingsDialog,
 )
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
+from app.ui.preview.exact import ExactFrames
 from app.ui.screens import EditorScreen, StartScreen
 from app.ui.style import WINDOW_STYLESHEET
 from app.ui.tasks import TaskRunner
@@ -101,6 +103,7 @@ class MainWindow(QMainWindow):
         preview_player: PreviewPlayer | None = None,
         export: ExportService | None = None,
         export_tasks: TaskManager | None = None,
+        stills_folder: Path | None = None,
     ) -> None:
         super().__init__()
         self.setWindowTitle(APP_TITLE)
@@ -142,6 +145,7 @@ class MainWindow(QMainWindow):
             self._preview_player, self.editor_screen.media_panel.is_missing, self
         )
         self._connect_preview()
+        self._connect_exact_frames(stills_folder)
         self._create_status_bar()
         self._create_actions()
         self._create_top_bar()
@@ -273,11 +277,24 @@ class MainWindow(QMainWindow):
         self.export_button.setEnabled(self.export_action.isEnabled())
         self.export_button.setVisible(document is not None)
 
+    def _connect_exact_frames(self, folder: Path | None) -> None:
+        """Sem pasta de cache (testes simples), o preview fica só com o player."""
+        if folder is None:
+            return
+        self.exact_frames = ExactFrames(self._export, self._thumbnail_runner, folder, self)
+        panel = self.editor_screen.preview_panel
+        self.preview.state_changed.connect(self.exact_frames.update)
+        self.exact_frames.image_ready.connect(panel.show_still)
+        self.exact_frames.cleared.connect(panel.clear_still)
+
     # --- propriedades e marcadores ---
     def _connect_properties(self) -> None:
         inspector = self.editor_screen.inspector
         inspector.speed_changed.connect(
             lambda clip_id, speed: self.workspace.run_timeline(SetSpeed(clip_id, speed))
+        )
+        inspector.color_changed.connect(
+            lambda clip_id, *values: self.workspace.run_timeline(SetColor(clip_id, *values))
         )
         inspector.volume_changed.connect(
             lambda clip_id, percent: self.workspace.run_timeline(SetVolume(clip_id, percent))

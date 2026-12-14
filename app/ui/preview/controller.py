@@ -38,6 +38,7 @@ class PreviewController(QObject):
     frame_changed = Signal(int)  # o relógio avançou o cursor
     playing_changed = Signal(bool)
     message_changed = Signal(object)  # None = mostrar o vídeo; texto = cobrir com aviso
+    state_changed = Signal(object, int, bool)  # projeto, quadro, tocando
 
     def __init__(
         self,
@@ -101,6 +102,7 @@ class PreviewController(QObject):
         self._project = None  # nada atrasado pode recarregar o arquivo de um projeto fechado
         self.frame = 0
         self.message_changed.emit(NOTHING)
+        self.state_changed.emit(None, 0, False)
 
     # --- transporte ---
     def toggle(self) -> None:
@@ -125,6 +127,7 @@ class PreviewController(QObject):
         self._timer.stop()
         self._player.pause()
         self.playing_changed.emit(False)
+        self.state_changed.emit(self._project, self.frame, False)  # ex.: pedir o quadro exato
 
     # --- relógio ---
     def tick(self) -> None:
@@ -153,6 +156,7 @@ class PreviewController(QObject):
     def refresh(self, *, correct_only: bool = False) -> None:
         """Deixa o player mostrando o quadro atual. ``correct_only``: durante a reprodução,
         não reposiciona se o player está acompanhando."""
+        self.state_changed.emit(self._project, self.frame, self.playing)
         if self._project is None:
             return
         # No último quadro (cursor no fim) mostra o anterior em vez de um vazio.

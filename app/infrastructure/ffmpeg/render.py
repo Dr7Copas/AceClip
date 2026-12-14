@@ -6,6 +6,7 @@ temporário na pasta de destino e só substitui o arquivo final se tudo der cert
 """
 
 import contextlib
+import hashlib
 import logging
 import os
 import tempfile
@@ -24,6 +25,8 @@ from app.infrastructure.ffmpeg.process import (
 )
 
 AUDIO_RATE = 48_000
+STILL_TIMEOUT_SECONDS = 30.0
+MAX_CACHED_STILLS = 100
 LIMIT = 0.97  # pico máximo da mistura (limitador), quando ela pode passar do original
 VIDEO_CRF = 20
 VIDEO_PRESET = "medium"
@@ -53,7 +56,10 @@ class FFmpegRenderer:
             return
         with tempfile.TemporaryDirectory(prefix="aceclip-check-") as folder:
             graph = Path(folder) / "filtros.txt"
-            graph.write_text("color=s=64x64:d=0.2[v];anullsrc=r=48000:d=0.2[a]", encoding="utf-8")
+            graph.write_text(
+                "color=s=64x64:d=0.2,eq=saturation=0.5[v];anullsrc=r=48000:d=0.2[a]",
+                encoding="utf-8",
+            )
             self._test_encode(graph, check_cancelled)
         self._checked = True
 
@@ -74,6 +80,48 @@ class FFmpegRenderer:
                 "Este FFmpeg não serve para exportar: é preciso a versão 7 ou mais nova, "
                 "com H.264 pelo processador (libx264) e AAC."
             )
+
+    def render_still(
+        self, plan: RenderPlan, folder: Path, check_cancelled: CancelCheck | None = None
+    ) -> Path:
+        """Um quadro, pelo mesmo grafo da exportação (o que se vê é o que sai)."""
+        inputs, filters, _ = build_graph(plan)
+        filters += ";\n[video]scale=w=960:h=540:force_original_aspect_ratio=decrease[still]"
+        try:
+            # Estado atual dos arquivos (não o da importação): regravado gera outra imagem.
+            stats = [s.path.stat() for s in plan.media_sources()]
+        except OSError as error:
+            raise RenderError("Arquivo de mídia inacessível.") from error
+        identity = (inputs, filters, [(st.st_size, st.st_mtime_ns) for st in stats])
+        key = hashlib.sha256(repr(identity).encode("utf-8")).hexdigest()[:32]
+        target = folder / f"{key}.png"
+        if target.is_file():
+            return target
+        temporary = folder / f".{key}.{uuid.uuid4().hex}.tmp.png"
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            _prune(folder)
+            with tempfile.TemporaryDirectory(prefix="aceclip-still-") as work:
+                graph = Path(work) / "filtros.txt"
+                graph.write_text(filters, encoding="utf-8")
+                args = [str(self._ffmpeg), "-v", "error", "-nostdin", "-y"]
+                for one in inputs:
+                    args += one
+                args += [
+                    "-/filter_complex", str(graph), "-map", "[still]",
+                    "-frames:v", "1", "-f", "image2", "-update", "1", str(temporary),
+                ]  # fmt: skip
+                result = self._runner(args, STILL_TIMEOUT_SECONDS, check_cancelled)
+            if result.returncode != 0 or not temporary.is_file():
+                _logger.warning("Quadro do preview falhou: %s", result.stderr.strip()[-400:])
+                raise RenderError("Não foi possível gerar o quadro do preview.")
+            os.replace(temporary, target)
+        except (CommandError, OSError) as error:
+            raise RenderError(str(error)) from error
+        finally:
+            with contextlib.suppress(OSError):
+                temporary.unlink(missing_ok=True)
+        return target
 
     def render(
         self,
@@ -117,6 +165,14 @@ class FFmpegRenderer:
                 with contextlib.suppress(OSError):
                     temporary.unlink(missing_ok=True)
         _logger.info("Exportado para %s (%d quadros)", output, plan.total_frames)
+
+
+def _prune(folder: Path) -> None:
+    """Guarda só os quadros mais recentes."""
+    stills = sorted(folder.glob("*.png"), key=lambda path: path.stat().st_mtime, reverse=True)
+    for old in stills[MAX_CACHED_STILLS:]:
+        with contextlib.suppress(OSError):
+            old.unlink()
 
 
 def build_graph(plan: RenderPlan) -> tuple[list[list[str]], str, bool]:
@@ -174,8 +230,22 @@ def _video_chain(plan: RenderPlan, segment: VideoSegment, rate: str, add_input: 
         f"tpad=stop={segment.frames}:stop_mode=clone,"
         f"scale={plan.width}:{plan.height}:force_original_aspect_ratio=decrease:"
         "force_divisible_by=2:out_range=tv,"
+        # cor antes das bordas (as barras pretas continuam pretas) e antes do fade (que
+        # precisa chegar ao preto de verdade).
+        f"{_color(segment)}"
         f"pad={plan.width}:{plan.height}:(ow-iw)/2:(oh-ih)/2,"
         f"{_video_fades(plan, segment)}{finish}"
+    )
+
+
+def _color(segment: VideoSegment) -> str:
+    """-100..100 → ``eq``: brilho ±1/3, contraste 0,5–1,5, saturação 0 (cinza) a 2."""
+    if not (segment.brightness or segment.contrast or segment.saturation):
+        return ""
+    return (
+        f"eq=brightness={segment.brightness / 300:.6f}"
+        f":contrast={1 + segment.contrast / 200:.6f}"
+        f":saturation={1 + segment.saturation / 100:.6f},"
     )
 
 

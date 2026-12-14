@@ -212,3 +212,46 @@ def test_speed_reads_more_source_and_keeps_exact_output():
 )
 def test_tempo_is_chained_below_half(speed, chain):
     assert _tempo(speed) == chain
+
+
+def test_color_is_applied_before_padding_and_fades():
+    video = (
+        VideoSegment(
+            30, media(), clip_frames=30, fade_in=10, brightness=100, contrast=-100, saturation=-100
+        ),
+    )
+    built = build_graph(RenderPlan(NTSC, 640, 360, 30, video, ()))[1]
+
+    eq = "eq=brightness=0.333333:contrast=0.500000:saturation=0.000000,"
+    assert built.index(eq) < built.index("pad=640:360") < built.index("fade=t=in")
+    assert "eq=" not in build_graph(plan())[1]
+
+
+def test_still_is_cached_and_failures_leave_nothing(tmp_path):
+    calls = []
+
+    def runner(args, timeout, check_cancelled=None):
+        calls.append(args)
+        Path(args[-1]).write_bytes(b"png")
+        return CommandResult(0, "", "")
+
+    engine = renderer(Streamer(), runner)
+    original = tmp_path / "a.mp4"
+    original.write_bytes(b"x")
+    source = media()
+    source = MediaSource(source.media_id, original, source.fingerprint, source.info)
+    still = plan(audio_pieces=0, segments=(VideoSegment(1, source, saturation=10),))
+
+    first = engine.render_still(still, tmp_path / "q")
+    assert engine.render_still(still, tmp_path / "q") == first and len(calls) == 1
+    assert [p.name for p in (tmp_path / "q").iterdir()] == [first.name]
+    original.write_bytes(b"regravado")  # mesmo MediaSource, arquivo novo
+    assert engine.render_still(still, tmp_path / "q") != first
+
+    def failing(args, timeout, check_cancelled=None):
+        Path(args[-1]).write_bytes(b"meio")
+        return CommandResult(1, "", "erro")
+
+    with pytest.raises(RenderError):
+        renderer(Streamer(), failing).render_still(still, tmp_path / "f")
+    assert list((tmp_path / "f").iterdir()) == []

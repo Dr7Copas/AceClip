@@ -24,6 +24,7 @@ from app.domain.timeline import (
     max_duration_frames,
     move_clip,
     new_id,
+    set_color,
     set_fades,
     set_speed,
     set_track_flags,
@@ -204,4 +205,19 @@ class SetSpeed:
     def apply(self, project: AceClipProject) -> Timeline:
         return set_speed(
             project.timeline, self.clip_id, self.speed, project.media_by_id, project.frame_rate
+        )
+
+
+@dataclass(frozen=True)
+class SetColor:
+    label: ClassVar[str] = "ajustar cor"
+
+    clip_id: str
+    brightness: int
+    contrast: int
+    saturation: int
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return set_color(
+            project.timeline, self.clip_id, self.brightness, self.contrast, self.saturation
         )

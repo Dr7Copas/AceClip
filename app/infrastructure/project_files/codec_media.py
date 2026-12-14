@@ -13,8 +13,20 @@ from app.domain.media import (
     MediaSource,
     VideoStreamInfo,
 )
-from app.domain.timeline import Clip, Timeline, Track, TrackKind
-from app.infrastructure.project_files.schema_v2 import FractionV2, MediaV2, TimelineV2
+from app.domain.timeline import (
+    AnimatedValue,
+    Clip,
+    Direction,
+    Interpolation,
+    Keyframe,
+    Timeline,
+    Track,
+    TrackKind,
+    Transition,
+    TransitionKind,
+)
+from app.infrastructure.project_files.schema_v2 import FractionV2, MediaV2
+from app.infrastructure.project_files.schema_v3 import AnimatedValueV3, TimelineV3, TransitionV3
 
 
 def media_to_document(source: MediaSource, base_dir: Path | None) -> dict[str, Any]:
@@ -92,25 +104,54 @@ def timeline_to_document(timeline: Timeline) -> dict[str, Any]:
             {
                 "track_id": track.track_id,
                 "kind": track.kind.value,
-                "clips": [
-                    {
-                        "clip_id": clip.clip_id,
-                        "media_id": clip.media_id,
-                        "stream_index": clip.stream_index,
-                        "start": clip.start,
-                        "duration": clip.duration,
-                        "source_in": _fraction(clip.source_in),
-                        "link_id": clip.link_id,
-                    }
-                    for clip in track.clips
-                ],
+                "muted": track.muted,
+                "hidden": track.hidden,
+                "locked": track.locked,
+                "clips": [_clip_to_document(clip) for clip in track.clips],
             }
             for track in timeline.tracks
         ]
     }
 
 
-def document_to_timeline(document: TimelineV2) -> Timeline:
+def _clip_to_document(clip: Clip) -> dict[str, Any]:
+    transition = clip.transition_out
+    return {
+        "clip_id": clip.clip_id,
+        "media_id": clip.media_id,
+        "stream_index": clip.stream_index,
+        "start": clip.start,
+        "duration": clip.duration,
+        "source_in": _fraction(clip.source_in),
+        "link_id": clip.link_id,
+        "speed": _fraction(clip.speed),
+        "volume": _animated_to_document(clip.volume),
+        "brightness": _animated_to_document(clip.brightness),
+        "contrast": _animated_to_document(clip.contrast),
+        "saturation": _animated_to_document(clip.saturation),
+        "fade_in": clip.fade_in,
+        "fade_out": clip.fade_out,
+        "transition_out": None
+        if transition is None
+        else {
+            "kind": transition.kind.value,
+            "duration": transition.duration,
+            "direction": transition.direction.value,
+        },
+    }
+
+
+def _animated_to_document(value: AnimatedValue) -> dict[str, Any]:
+    return {
+        "base": value.base,
+        "keyframes": [
+            {"time": _fraction(k.time), "value": k.value, "interpolation": k.interpolation.value}
+            for k in value.keyframes
+        ],
+    }
+
+
+def document_to_timeline(document: TimelineV3) -> Timeline:
     tracks = []
     for track in document.tracks:
         kind = TrackKind(track.kind)
@@ -124,11 +165,35 @@ def document_to_timeline(document: TimelineV2) -> Timeline:
                 c.duration,
                 _to_fraction(c.source_in),
                 c.link_id,
+                speed=_to_fraction(c.speed),
+                volume=_to_animated(c.volume),
+                brightness=_to_animated(c.brightness),
+                contrast=_to_animated(c.contrast),
+                saturation=_to_animated(c.saturation),
+                fade_in=c.fade_in,
+                fade_out=c.fade_out,
+                transition_out=_to_transition(c.transition_out),
             )
             for c in track.clips
         )
-        tracks.append(Track(track.track_id, kind, clips))
+        tracks.append(Track(track.track_id, kind, clips, track.muted, track.hidden, track.locked))
     return Timeline(tuple(tracks))
+
+
+def _to_animated(value: AnimatedValueV3) -> AnimatedValue:
+    return AnimatedValue(
+        value.base,
+        tuple(
+            Keyframe(_to_fraction(k.time), k.value, Interpolation(k.interpolation))
+            for k in value.keyframes
+        ),
+    )
+
+
+def _to_transition(value: TransitionV3 | None) -> Transition | None:
+    if value is None:
+        return None
+    return Transition(TransitionKind(value.kind), value.duration, Direction(value.direction))
 
 
 def _fraction(value: Fraction) -> dict[str, int]:

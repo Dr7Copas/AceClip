@@ -171,5 +171,10 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - É aplicado antes de montar o comando: as regras continuam no domínio. A linha-guia só aparece se o clipe realmente ficar no ponto.
 - Botão “Encaixe” na timeline (ligado por padrão, vale só na sessão); Alt ignora durante um arraste. O cursor (playhead) não gruda ao ser arrastado.
 
+## Modelo v3 (implementado na Fase 3.4, sem interface)
+- `domain/timeline/adjustments.py` (velocidade, valores animáveis, keyframes, transições), campos novos em `Clip`/`Track`, `domain/project/marker.py`; `codec` v3 e migração v2→v3 (`PROJECT_FORMAT.md`).
+- Trilha travada recusa adicionar, mover, aparar, dividir e apagar (vale para o grupo vinculado). Edições que desfazem um corte removem a transição dele.
+- `ExportService` recusa o que a exportação ainda não aplica; cada etapa seguinte libera o seu.
+
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

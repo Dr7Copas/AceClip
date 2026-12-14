@@ -1,0 +1,122 @@
+"""Ajustes de um clipe: velocidade, valores animáveis (volume e cor) e transições.
+
+Unidades inteiras, iguais às da interface: volume em porcentagem; brilho, contraste e
+saturação de -100 a 100 (0 = sem mudança). Keyframes ficam presos ao **instante do
+arquivo de origem** (segundos exatos): aparar, dividir e mover não os deslocam.
+"""
+
+from dataclasses import dataclass
+from enum import StrEnum
+from fractions import Fraction
+
+from app.domain.errors import DomainValidationError
+from app.domain.timing import exact_seconds
+
+MIN_SPEED = Fraction(1, 4)
+MAX_SPEED = Fraction(4)
+VOLUME_RANGE = (0, 200)
+COLOR_RANGE = (-100, 100)
+
+
+class Interpolation(StrEnum):
+    LINEAR = "linear"
+    HOLD = "hold"  # mantém o valor até o próximo keyframe
+
+
+class TransitionKind(StrEnum):
+    FADE = "fade"  # um clipe esmaece no outro
+    WIPE = "wipe"
+    SLIDE = "slide"
+
+
+class Direction(StrEnum):
+    LEFT = "left"
+    RIGHT = "right"
+    UP = "up"
+    DOWN = "down"
+
+
+@dataclass(frozen=True)
+class Keyframe:
+    time: Fraction  # segundos no arquivo de origem
+    value: int
+    interpolation: Interpolation = Interpolation.LINEAR
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "time", exact_seconds(self.time, "keyframe"))
+        _require_int("keyframe", self.value)
+        if not isinstance(self.interpolation, Interpolation):
+            raise DomainValidationError(f"Interpolação inválida: {self.interpolation!r}")
+
+
+@dataclass(frozen=True)
+class AnimatedValue:
+    """Valor fixo (``base``) ou animado (``keyframes`` em ordem de tempo).
+
+    Com keyframes, são eles que valem e ``base`` fica só guardado (é o valor se forem
+    removidos): antes do primeiro vale o primeiro, depois do último vale o último. A
+    ``interpolation`` de um keyframe descreve o trecho que **sai** dele até o próximo."""
+
+    base: int
+    keyframes: tuple[Keyframe, ...] = ()
+
+    def __post_init__(self) -> None:
+        _require_int("valor", self.base)
+        keyframes = tuple(self.keyframes)
+        times = [keyframe.time for keyframe in keyframes]
+        if times != sorted(times) or len(times) != len(set(times)):
+            raise DomainValidationError("Keyframes precisam estar em ordem e sem repetir tempo")
+        object.__setattr__(self, "keyframes", keyframes)
+
+    def require_range(self, name: str, limits: tuple[int, int]) -> None:
+        low, high = limits
+        for value in (self.base, *(k.value for k in self.keyframes)):
+            if not low <= value <= high:
+                raise DomainValidationError(f"{name} fora do intervalo {low}–{high}: {value}")
+
+
+@dataclass(frozen=True)
+class Transition:
+    """Na emenda entre um clipe e o seguinte (encostados), guardada no clipe da esquerda.
+
+    Não sobrepõe os clipes: usa a sobra do arquivo além de cada borda.
+    """
+
+    kind: TransitionKind
+    duration: int  # quadros
+    direction: Direction = Direction.LEFT  # só para limpar e deslizar
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.kind, TransitionKind):
+            raise DomainValidationError(f"Transição inválida: {self.kind!r}")
+        if not isinstance(self.direction, Direction):
+            raise DomainValidationError(f"Direção inválida: {self.direction!r}")
+        _require_int("duração da transição", self.duration)
+        if self.duration < 1:
+            raise DomainValidationError("A transição precisa de pelo menos um quadro")
+
+    @property
+    def after_left(self) -> int:
+        """Quadros usados além do fim do clipe da esquerda."""
+        return (self.duration + 1) // 2
+
+    @property
+    def before_right(self) -> int:
+        """Quadros usados antes do início do clipe da direita."""
+        return self.duration // 2
+
+
+def validate_speed(value: Fraction | int) -> Fraction:
+    speed = exact_seconds(value, "velocidade")
+    if not MIN_SPEED <= speed <= MAX_SPEED:
+        raise DomainValidationError(f"Velocidade fora de {MIN_SPEED}x–{MAX_SPEED}x: {speed}")
+    return speed
+
+
+def _require_int(name: str, value: int) -> None:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise DomainValidationError(f"{name} precisa ser inteiro: {value!r}")
+
+
+DEFAULT_VOLUME = AnimatedValue(100)
+NEUTRAL_COLOR = AnimatedValue(0)

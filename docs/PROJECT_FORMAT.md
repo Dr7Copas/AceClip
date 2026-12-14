@@ -6,9 +6,31 @@ Documento JSON UTF-8 com extensão `.aceclip`. Campos obrigatórios: `format_nam
 - **Modelo de domínio (Etapa 1.1, implementado):** `app/domain/project/` (`AceClipProject`, `Resolution`) e `app/domain/frame_rate.py` (`FrameRate`). Dataclasses puras, sem dependência de formato de arquivo.
 - **Serialização e repositório (Etapa 1.2, implementado):** `app/infrastructure/project_files/` — `JsonProjectRepository.save/load`, esquema v1 em pydantic, gravação atômica em `app/infrastructure/filesystem/atomic_write.py`.
 - **Migrações (Etapa 1.3):** `app/infrastructure/project_files/migrations.py`. Versões maiores que a atual são recusadas com pedido de atualização do app.
-- **Versão 2 (Etapa 2.4, atual):** mídia e timeline.
+- **Versão 2 (Etapa 2.4):** mídia e timeline.
+- **Versão 3 (Etapa 3.4, atual):** velocidade, ajustes, transições, opções de trilha e marcadores.
 
-## Versão 2 (atual)
+## Versão 3 (atual)
+
+Exemplo completo: `tests/fixtures/projects/v3_reference.aceclip` (um teste garante que o AceClip gera exatamente esse conteúdo). Acrescenta à v2, com todos os campos obrigatórios:
+
+| Onde | Campo | Significado e limites |
+|---|---|---|
+| clipe | `speed` | fração; velocidade constante de 1/4 a 4 |
+| clipe (áudio) | `volume` | valor animável, em %, 0 a 200 (100 = original) |
+| clipe (vídeo) | `brightness`, `contrast`, `saturation` | valor animável, -100 a 100 (0 = sem mudança) |
+| clipe | `fade_in`, `fade_out` | quadros; juntos não passam da duração. Em áudio é fade de volume; em vídeo, do/para o preto |
+| clipe (vídeo) | `transition_out` | `null` ou `{kind: fade/wipe/slide, duration (quadros), direction: left/right/up/down}` na emenda com o clipe seguinte |
+| trilha | `muted` (áudio), `hidden` (vídeo), `locked` | booleanos |
+| projeto | `markers` | lista de `{marker_id, frame, label (até 60, pode ser vazio), color "#rrggbb"}`, por posição |
+
+- **Valor animável:** `{"base": int, "keyframes": [{"time": fração, "value": int, "interpolation": "linear"|"hold"}]}`. `time` é o instante **no arquivo de origem** (aparar, dividir e mover não deslocam os keyframes); lista vazia = valor fixo `base`. Com keyframes, `base` é ignorado (fica guardado para quando forem removidos); antes do primeiro vale o primeiro e depois do último vale o último; `interpolation` descreve o trecho que **sai** do keyframe.
+- **Velocidade:** o trecho usado é `source_in + duração × velocidade`; os dois clipes vinculados têm a mesma velocidade.
+- **Transição:** ocupa os quadros `[corte - ⌊d/2⌋, corte + ⌈d/2⌉)`; num clipe com transição nas duas pontas, as janelas não podem se cruzar. Os clipes continuam sem se sobrepor. O da esquerda usa ⌈d/2⌉ quadros além do seu fim e o da direita ⌊d/2⌋ antes do seu início (multiplicados pela velocidade); o arquivo precisa ter essa sobra e o corte precisa ser de clipes encostados, senão o projeto é recusado.
+- **Exportação (Fase 3 em andamento):** um projeto que use velocidade, volume, fade, cor ou transição é recusado com mensagem, em vez de exportar ignorando; trilhas ocultas e silenciadas já são respeitadas.
+
+Migração v2→v3: acrescenta valores neutros (nada muda no vídeo); um arquivo v2 que já tenha esses campos é recusado. Antes de regravar um v2, o original é copiado para `<nome>.v2-backup.aceclip`.
+
+## Versão 2 (antiga, só leitura)
 
 Exemplo completo: `tests/fixtures/projects/v2_reference.aceclip` (um teste garante que o AceClip gera exatamente esse conteúdo). Acrescenta à v1:
 

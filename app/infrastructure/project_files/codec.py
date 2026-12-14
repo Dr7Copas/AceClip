@@ -7,7 +7,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.domain.errors import DomainValidationError
-from app.domain.project import AceClipProject, FrameRate, Resolution
+from app.domain.project import AceClipProject, FrameRate, Marker, Resolution
 from app.infrastructure.project_files.codec_media import (
     document_to_media,
     document_to_timeline,
@@ -19,9 +19,9 @@ from app.infrastructure.project_files.errors import (
     UnsupportedProjectVersionError,
 )
 from app.infrastructure.project_files.schema_v1 import FORMAT_NAME
-from app.infrastructure.project_files.schema_v2 import FORMAT_VERSION_2, ProjectDocumentV2
+from app.infrastructure.project_files.schema_v3 import FORMAT_VERSION_3, ProjectDocumentV3
 
-CURRENT_FORMAT_VERSION = FORMAT_VERSION_2
+CURRENT_FORMAT_VERSION = FORMAT_VERSION_3
 MAX_ERRORS_IN_MESSAGE = 5
 
 
@@ -47,6 +47,15 @@ def project_to_document(project: AceClipProject, base_dir: Path | None = None) -
         },
         "media": [media_to_document(source, base_dir) for source in project.media],
         "timeline": timeline_to_document(project.timeline),
+        "markers": [
+            {
+                "marker_id": marker.marker_id,
+                "frame": marker.frame,
+                "label": marker.label,
+                "color": marker.color,
+            }
+            for marker in project.markers
+        ],
     }
 
 
@@ -88,7 +97,7 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
         )
 
     try:
-        document = ProjectDocumentV2.model_validate(data)
+        document = ProjectDocumentV3.model_validate(data)
     except ValidationError as error:
         raise ProjectFormatError(_describe_validation_error(error), path) from error
 
@@ -103,6 +112,7 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
             resolution=Resolution(document.resolution.width, document.resolution.height),
             media=tuple(document_to_media(item, base_dir) for item in document.media),
             timeline=document_to_timeline(document.timeline),
+            markers=tuple(Marker(m.marker_id, m.frame, m.label, m.color) for m in document.markers),
         )
     except DomainValidationError as error:
         raise ProjectFormatError(f"Projeto inválido: {error}", path) from error

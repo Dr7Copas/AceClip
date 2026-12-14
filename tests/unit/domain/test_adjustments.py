@@ -1,0 +1,550 @@
+import random
+from dataclasses import replace
+from datetime import UTC, datetime
+from fractions import Fraction
+from itertools import pairwise
+from pathlib import Path
+
+import pytest
+
+from app.application.commands.timeline import (
+    AddMediaToTimeline,
+    DeleteClip,
+    MoveClip,
+    SplitClip,
+    TrimClipEnd,
+    TrimClipStart,
+    execute,
+)
+from app.application.use_cases import ExportService, build_render_plan, preview_at
+from app.domain.errors import DomainValidationError
+from app.domain.export.plan import RenderError
+from app.domain.media import (
+    AudioStreamInfo,
+    MediaFingerprint,
+    MediaInfo,
+    MediaSource,
+    VideoStreamInfo,
+    new_media_id,
+)
+from app.domain.project import AceClipProject, FrameRate, Marker, new_marker_id
+from app.domain.timeline import (
+    AnimatedValue,
+    Clip,
+    Direction,
+    Keyframe,
+    Timeline,
+    TimelineError,
+    Track,
+    TrackKind,
+    Transition,
+    TransitionKind,
+    max_duration_frames,
+    new_id,
+)
+
+T0 = datetime(2026, 12, 14, tzinfo=UTC)
+NTSC = FrameRate.NTSC_29_97
+FADE = Transition(TransitionKind.FADE, 10)
+
+
+def media(duration=20, name="a.mp4"):
+    return MediaSource(
+        new_media_id(),
+        Path(rf"C:\m\{name}"),
+        MediaFingerprint(1, 1),
+        MediaInfo(
+            Fraction(duration),
+            VideoStreamInfo(0, "hevc", 1920, 1080, variable_frame_rate=True),
+            (AudioStreamInfo(1, "aac", 48000, 2),),
+        ),
+    )
+
+
+def project(*sources, rate=FrameRate.FPS_30):
+    result = AceClipProject.create("P", frame_rate=rate, clock=lambda: T0)
+    for source in sources:
+        result.add_media(source)
+    return result
+
+
+def add(target, source, **kwargs):
+    execute(target, AddMediaToTimeline(source.media_id, **kwargs))
+
+
+def video(target):
+    return next(t for t in target.timeline.tracks if t.kind is TrackKind.VIDEO)
+
+
+def change_clips(target, track_index, *changes):
+    """Aplica ``replace`` nos clipes de uma trilha (como as próximas etapas farão)."""
+    tracks = list(target.timeline.tracks)
+    clips = list(tracks[track_index].clips)
+    for index, values in changes:
+        clips[index] = replace(clips[index], **values)
+    tracks[track_index] = replace(tracks[track_index], clips=tuple(clips))
+    target.set_timeline(Timeline(tuple(tracks)))
+
+
+def set_speed(target, speed, duration):
+    """Acelera o par vídeo+áudio do primeiro clipe."""
+    change_clips_all = {"speed": Fraction(speed), "duration": duration}
+    tracks = tuple(
+        replace(t, clips=tuple(replace(c, **change_clips_all) for c in t.clips))
+        for t in target.timeline.tracks
+    )
+    target.set_timeline(Timeline(tracks))
+
+
+# --- velocidade ----------------------------------------------------------------------
+
+
+def test_speed_limits_how_much_fits_and_where_the_source_goes():
+    source = media(Fraction("59.464"))
+    assert max_duration_frames(source, Fraction(0), NTSC, Fraction(1)) == 1782
+    assert max_duration_frames(source, Fraction(0), NTSC, Fraction(2)) == 891
+    assert max_duration_frames(source, Fraction(0), NTSC, Fraction(1, 2)) == 3564
+    target = project(source, rate=NTSC)
+    add(target, source, duration=100)
+    set_speed(target, 2, 891)  # o último quadro válido
+    with pytest.raises(TimelineError, match="passa do fim"):
+        set_speed(target, 2, 892)
+    shown = preview_at(target, 100)
+    assert shown.seconds_at(100, NTSC) == 2 * Fraction(100 * 1001, 30000)
+
+
+@pytest.mark.parametrize("speed", [Fraction(1, 2), Fraction(3, 2), Fraction(4)])
+def test_split_and_trim_back_keep_the_exact_source_range_with_speed(speed):
+    source = media(40)
+    target = project(source, rate=NTSC)
+    add(target, source, duration=100)
+    set_speed(target, speed, 100)
+    clip_id = video(target).clips[0].clip_id
+
+    execute(target, SplitClip(clip_id, 40))
+
+    left, right = video(target).clips
+    assert right.source_in == left.source_seconds(40, NTSC) == Fraction(40 * 1001, 30000) * speed
+    assert (left.speed, right.speed) == (speed, speed)
+    execute(target, TrimClipStart(right.clip_id, 60))
+    execute(target, TrimClipStart(right.clip_id, 40))
+    assert video(target).clips[1].source_in == right.source_in
+    execute(target, DeleteClip(right.clip_id))
+    execute(target, TrimClipEnd(left.clip_id, 100))
+    whole = video(target).clips[0]
+    assert (whole.duration, whole.source_in) == (100, 0)
+
+
+@pytest.mark.parametrize("speed", [Fraction(1, 8), 5, 1.5, -1])
+def test_speed_out_of_range(speed):
+    with pytest.raises(DomainValidationError):
+        Clip(new_id(), new_media_id(), TrackKind.VIDEO, 0, 0, 10, speed=speed)
+
+
+def test_linked_clips_must_share_the_speed():
+    link, media_id = new_id(), new_media_id()
+    first = Clip(new_id(), media_id, TrackKind.VIDEO, 0, 0, 10, 0, link, speed=2)
+    second = Clip(new_id(), media_id, TrackKind.AUDIO, 1, 0, 10, 0, link)
+    with pytest.raises(TimelineError, match="alinhados"):
+        Timeline(
+            (
+                Track(new_id(), TrackKind.VIDEO, (first,)),
+                Track(new_id(), TrackKind.AUDIO, (second,)),
+            )
+        )
+
+
+# --- ajustes ----------------------------------------------------------------------------
+
+
+def clip(kind=TrackKind.VIDEO, **values):
+    return Clip(new_id(), new_media_id(), kind, 0, 0, 30, **values)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"brightness": AnimatedValue(101)},
+        {"contrast": AnimatedValue(0, (Keyframe(1, -101),))},
+        {"volume": AnimatedValue(50)},  # volume em vídeo
+        {"fade_in": 20, "fade_out": 11},
+        {"fade_in": -1},
+        {"transition_out": "fade"},
+    ],
+)
+def test_invalid_video_adjustments(values):
+    with pytest.raises(DomainValidationError):
+        clip(**values)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"volume": AnimatedValue(201)},
+        {"saturation": AnimatedValue(1)},
+        {"transition_out": FADE},
+    ],
+)
+def test_invalid_audio_adjustments(values):
+    with pytest.raises(DomainValidationError):
+        clip(TrackKind.AUDIO, **values)
+
+
+def test_keyframes_must_be_ordered_and_unique():
+    AnimatedValue(0, (Keyframe(1, 0), Keyframe(2, 5)))
+    for times in ((2, 1), (1, 1)):
+        with pytest.raises(DomainValidationError):
+            AnimatedValue(0, tuple(Keyframe(t, 0) for t in times))
+    with pytest.raises(DomainValidationError):
+        Keyframe(1.5, 0)
+
+
+def test_default_values_compare_equal():
+    assert clip().brightness == AnimatedValue(0) and clip().volume == AnimatedValue(100)
+
+
+def test_trim_shortens_fades_and_split_shares_them():
+    source = media()
+    target = project(source)
+    add(target, source, duration=100)
+    change_clips(target, 0, (0, {"fade_in": 20, "fade_out": 30}))
+    clip_id = video(target).clips[0].clip_id
+
+    execute(target, SplitClip(clip_id, 50))
+    left, right = video(target).clips
+    assert (left.fade_in, left.fade_out, right.fade_in, right.fade_out) == (20, 0, 0, 30)
+
+    execute(target, TrimClipEnd(left.clip_id, 10))
+    assert video(target).clips[0].fade_in == 10
+
+
+# --- transições -----------------------------------------------------------------------
+
+
+def two_touching(source_in=Fraction(1)):
+    """Dois clipes de 30 quadros encostados, com sobra de ambos os lados."""
+    source = media()
+    target = project(source)
+    add(target, source, start=0, duration=30, source_in=source_in)
+    add(target, source, start=30, duration=30, source_in=source_in + 5)
+    return target, source
+
+
+def with_transition(target, transition=FADE):
+    change_clips(target, 0, (0, {"transition_out": transition}))
+    return video(target).clips
+
+
+def test_transition_needs_touching_clips_and_handles():
+    target, _ = two_touching()
+    assert with_transition(target)[0].transition_out == FADE
+
+    source = media()
+    target = project(source)
+    add(target, source, start=0, duration=30, source_in=Fraction(1))
+    add(target, source, start=30, duration=30, source_in=Fraction(0))  # sem sobra antes
+    with pytest.raises(TimelineError, match="início do segundo"):
+        with_transition(target)
+
+    source = media(2)  # o primeiro clipe vai até o fim do arquivo
+    target = project(source)
+    add(target, source, start=0, duration=30, source_in=Fraction(1))
+    add(target, source, start=30, duration=30, source_in=Fraction(1, 2))
+    with pytest.raises(TimelineError, match="fim do primeiro"):
+        with_transition(target)
+
+
+def test_transition_kinds_and_handle_split():
+    odd = Transition(TransitionKind.SLIDE, 7, Direction.DOWN)
+    assert (odd.after_left, odd.before_right) == (4, 3)
+    for bad in ({"duration": 0}, {"duration": True}, {"kind": "fade"}, {"direction": "up"}):
+        with pytest.raises(DomainValidationError):
+            Transition(**{"kind": TransitionKind.FADE, "duration": 5, **bad})
+
+
+@pytest.mark.parametrize("edit", ["move_right", "move_left", "delete", "trim_end", "trim_start"])
+def test_edits_that_break_the_cut_drop_the_transition(edit):
+    target, _ = two_touching()
+    left, right = with_transition(target)
+    command = {
+        "move_right": MoveClip(right.clip_id, 40),
+        "move_left": MoveClip(left.clip_id, 100),
+        "delete": DeleteClip(right.clip_id),
+        "trim_end": TrimClipEnd(left.clip_id, 20),
+        "trim_start": TrimClipStart(right.clip_id, 40),
+    }[edit]
+
+    execute(target, command)
+
+    assert all(c.transition_out is None for c in target.timeline.clips())
+
+
+def test_split_moves_the_transition_to_the_second_half():
+    target, _ = two_touching()
+    left, _ = with_transition(target)
+
+    execute(target, SplitClip(left.clip_id, 10))
+
+    first, second, _ = video(target).clips
+    assert first.transition_out is None and second.transition_out == FADE
+
+
+def test_split_too_close_to_the_cut_drops_it():
+    target, _ = two_touching()
+    left, _ = with_transition(target)
+
+    execute(target, SplitClip(left.clip_id, 28))  # sobram 2 quadros para 5
+
+    assert all(c.transition_out is None for c in target.timeline.clips())
+
+
+def test_a_file_like_state_with_a_bad_transition_is_refused():
+    lonely = Clip(new_id(), new_media_id(), TrackKind.VIDEO, 0, 0, 30, transition_out=FADE)
+    with pytest.raises(TimelineError, match="não a comporta"):
+        Track(new_id(), TrackKind.VIDEO, (lonely,))
+
+
+# --- trilhas ----------------------------------------------------------------------------
+
+
+def locked_project():
+    source = media()
+    target = project(source)
+    add(target, source, duration=30)
+    tracks = list(target.timeline.tracks)
+    tracks[1] = replace(tracks[1], locked=True)  # só o áudio
+    target.set_timeline(Timeline(tuple(tracks)))
+    return target, source
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda c: DeleteClip(c),
+        lambda c: MoveClip(c, 50),
+        lambda c: SplitClip(c, 10),
+        lambda c: TrimClipStart(c, 5),
+        lambda c: TrimClipEnd(c, 10),
+    ],
+)
+def test_locked_track_protects_the_linked_group(make):
+    target, _ = locked_project()
+    before = target.timeline
+    with pytest.raises(TimelineError, match="travada"):
+        execute(target, make(video(target).clips[0].clip_id))
+    assert target.timeline is before
+
+
+def test_add_skips_locked_tracks():
+    target, source = locked_project()
+
+    add(target, source, duration=30)
+
+    kinds = [t.kind for t in target.timeline.tracks]
+    assert kinds == [TrackKind.VIDEO, TrackKind.AUDIO, TrackKind.AUDIO]
+    assert len(target.timeline.tracks[2].clips) == 1
+
+
+def test_flags_match_the_track_kind():
+    for kind, flags in ((TrackKind.VIDEO, {"muted": True}), (TrackKind.AUDIO, {"hidden": True})):
+        with pytest.raises(TimelineError):
+            Track(new_id(), kind, **flags)
+
+
+def test_hidden_and_muted_tracks_are_left_out_of_preview_and_export():
+    source = media()
+    target = project(source)
+    add(target, source, duration=30)
+    video_track, audio_track = target.timeline.tracks
+    target.set_timeline(
+        Timeline((replace(video_track, hidden=True), replace(audio_track, muted=True)))
+    )
+
+    assert preview_at(target, 5) is None
+    plan = build_render_plan(target)
+    assert plan.audio == () and plan.video[0].media is None
+
+
+# --- exportação ainda não aplica os ajustes --------------------------------------------
+
+
+class Engine:
+    def render(self, *args):
+        raise AssertionError("não deveria renderizar")
+
+
+@pytest.mark.parametrize(
+    ("track", "values", "name"),
+    [
+        (0, {"speed": Fraction(2)}, "velocidade"),
+        (1, {"volume": AnimatedValue(50)}, "volume"),
+        (0, {"fade_in": 3}, "fade"),
+        (0, {"saturation": AnimatedValue(5)}, "ajustes de cor"),
+    ],
+)
+def test_export_refuses_what_it_would_ignore(track, values, name):
+    source = media()
+    target = project(source)
+    add(target, source, duration=30)
+    if "speed" in values:
+        set_speed(target, 2, 30)
+    else:
+        change_clips(target, track, (0, values))
+
+    with pytest.raises(RenderError, match=name):
+        ExportService(Engine()).prepare(target, Path(r"C:\s\x.mp4"))
+
+
+def test_export_refuses_transitions():
+    target, _ = two_touching()
+    with_transition(target)
+    with pytest.raises(RenderError, match="transições"):
+        ExportService(Engine()).prepare(target, Path(r"C:\s\x.mp4"))
+
+
+# --- marcadores ---------------------------------------------------------------------------
+
+
+def test_markers_are_sorted_validated_and_undoable():
+    target = project()
+    later, sooner = Marker(new_marker_id(), 90, "b"), Marker(new_marker_id(), 10, " Ação ")
+    target.add_marker(later)
+    before = target.state()
+
+    target.add_marker(sooner)
+
+    assert [m.label for m in target.markers] == ["Ação", "b"]
+    target.restore(before)
+    assert target.markers == (later,)
+    with pytest.raises(DomainValidationError, match="repetidos"):
+        target.add_marker(later)
+    with pytest.raises(DomainValidationError, match="não encontrado"):
+        target.remove_marker(sooner.marker_id)
+    with pytest.raises(DomainValidationError, match="marcadores"):
+        target.change_frame_rate(FrameRate.FPS_60)
+    target.remove_marker(later.marker_id)
+    assert target.markers == ()
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"frame": -1},
+        {"label": "a" * 61},
+        {"label": "a\nb"},
+        {"color": "vermelho"},
+        {"marker_id": "x"},
+    ],
+)
+def test_invalid_marker(values):
+    with pytest.raises(DomainValidationError):
+        Marker(**{"marker_id": new_marker_id(), "frame": 0, "label": "", **values})
+
+
+# --- edições aleatórias com velocidade, transições e trilha travada ---------------------
+
+
+def check(target):
+    for track in target.timeline.tracks:
+        for left, right in pairwise(track.clips):
+            assert left.end <= right.start
+        for index, c in enumerate(track.clips):
+            end = c.source_in + c.source_seconds(c.duration, target.frame_rate)
+            incoming = track.clips[index - 1].transition_out if index else None
+            used = incoming.after_left if incoming else 0
+            used += c.transition_out.before_right if c.transition_out else 0
+            assert used <= c.duration, "transições cruzadas"
+            assert c.source_in >= 0 and end <= target.media_by_id[c.media_id].info.duration
+            if c.transition_out:
+                after = track.clips[index + 1]
+                assert after.start == c.end
+    groups = {}
+    for c in target.timeline.clips():
+        if c.link_id:
+            groups.setdefault(c.link_id, set()).add((c.start, c.duration, c.source_in, c.speed))
+    assert all(len(shapes) == 1 for shapes in groups.values())
+
+
+def test_random_edits_with_speed_and_transitions_keep_the_rules():
+    """Inclui trilha travada e transições de duração par e ímpar."""
+    rng = random.Random(77)
+    sources = [media(30), media(25, "b.mp4")]
+    target = project(*sources, rate=NTSC)
+    frozen = Clip(new_id(), sources[0].media_id, TrackKind.VIDEO, 0, 0, 60)
+    target.set_timeline(Timeline((Track(new_id(), TrackKind.VIDEO, (frozen,), locked=True),)))
+    applied = refused = transitions = 0
+
+    for _ in range(700):
+        clips = list(target.timeline.clips())
+        choice = rng.choice(
+            ["add", "move", "trim_start", "trim_end", "split", "delete", "speed", "transition"]
+        )
+        try:
+            if choice == "add" or not clips:
+                add(
+                    target,
+                    rng.choice(sources),
+                    start=rng.choice([None, rng.randrange(0, 900)]),
+                    source_in=Fraction(rng.randrange(30, 150), 30),
+                    duration=rng.randrange(1, 120),
+                )
+            elif choice in ("speed", "transition"):
+                group = target.timeline.group(rng.choice(clips).clip_id)
+                ids = {c.clip_id for c in group}
+                speed = rng.choice([Fraction(1, 2), Fraction(3, 2), Fraction(1)])
+                tracks = []
+                for track in target.timeline.tracks:
+                    if track.locked:  # os comandos de propriedades terão de respeitar a trava
+                        tracks.append(track)
+                        continue
+                    changed = []
+                    for c in track.clips:
+                        if choice == "speed" and c.clip_id in ids:
+                            c = replace(c, speed=speed)
+                        if choice == "transition" and c.clip_id in ids and c.kind == "video":
+                            d = rng.choice([1, 4, 5, 6, 9])  # pares e ímpares
+                            c = replace(c, transition_out=Transition(TransitionKind.FADE, d))
+                        changed.append(c)
+                    tracks.append(replace(track, clips=tuple(changed)))
+                target.set_timeline(Timeline(tuple(tracks)))
+            else:
+                clip_id, frame = rng.choice(clips).clip_id, rng.randrange(-50, 1200)
+                execute(target, {
+                    "move": MoveClip(clip_id, max(0, frame)),
+                    "trim_start": TrimClipStart(clip_id, frame),
+                    "trim_end": TrimClipEnd(clip_id, frame),
+                    "split": SplitClip(clip_id, frame),
+                    "delete": DeleteClip(clip_id),
+                }[choice])  # fmt: skip
+            applied += 1
+        except TimelineError:
+            refused += 1
+        check(target)
+        assert target.timeline.tracks[0].clips == (frozen,)  # a trilha travada nunca muda
+        transitions += any(c.transition_out for c in target.timeline.clips())
+
+    assert applied > 150 and refused > 30 and transitions > 20
+
+
+def chain(first, middle_frames, second):
+    """Três clipes encostados; o do meio tem ``middle_frames`` e duas transições."""
+    media_id = new_media_id()
+
+    def piece(start, duration, transition=None):
+        return Clip(
+            new_id(), media_id, TrackKind.VIDEO, 0, start, duration, transition_out=transition
+        )
+
+    return (
+        piece(0, 30, Transition(TransitionKind.FADE, first)),
+        piece(30, middle_frames, Transition(TransitionKind.FADE, second)),
+        piece(30 + middle_frames, 30),
+    )
+
+
+def test_two_transitions_must_not_overlap_inside_the_middle_clip():
+    # d=5 entra 3 quadros no clipe do meio; d=4 ocupa os 2 últimos: 5 > 4
+    with pytest.raises(TimelineError, match="não a comporta"):
+        Track(new_id(), TrackKind.VIDEO, chain(5, 4, 4))
+    # d=4 entra 2 quadros; d=5 ocupa os 2 últimos: cabe exatamente
+    Track(new_id(), TrackKind.VIDEO, chain(4, 4, 5))

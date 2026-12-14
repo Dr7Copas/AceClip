@@ -43,14 +43,25 @@ def test_save_and_load_round_trip(repo, tmp_path, reference_project):
 
 
 def test_saved_document_matches_reference_format(
-    reference_media_project, reference_v2_path, project_dir
+    reference_v3_project, reference_v3_path, project_dir
 ):
-    """Protege o formato v2: mudar a saída exige nova versão e migração.
+    """Protege o formato v3: mudar a saída exige nova versão e migração.
 
     Usa uma pasta de projeto fixa para o caminho relativo não depender da máquina.
     """
-    data = encode_project(reference_media_project, project_dir)
-    assert data == reference_v2_path.read_bytes().replace(b"\r\n", b"\n")
+    data = encode_project(reference_v3_project, project_dir)
+    assert data == reference_v3_path.read_bytes().replace(b"\r\n", b"\n")
+
+
+def test_reference_v3_loads_and_round_trips_exactly(
+    repo, tmp_path, reference_v3_project, reference_v3_path
+):
+    loaded = repo.load(reference_v3_path)
+    assert_same_project(loaded, reference_v3_project)
+
+    repo.save(loaded, tmp_path / "p.aceclip")
+
+    assert_same_project(repo.load(tmp_path / "p.aceclip"), reference_v3_project)
 
 
 def test_reference_v2_loads_exactly(repo, reference_media_project, reference_v2_path):
@@ -104,6 +115,13 @@ def test_offline_media_still_opens(repo, tmp_path, reference_media_project):
     ("change", "message"),
     [
         (lambda d: d["media"][0]["duration"].update(denominator=0), "denominator"),
+        (
+            lambda d: d["markers"].append(
+                {"marker_id": "x", "frame": 0, "label": "", "color": "#000000"}
+            ),
+            "UUID",
+        ),
+        (lambda d: d["timeline"]["tracks"][0]["clips"][0].pop("speed"), "obrigatório"),
         (lambda d: d["media"][0]["duration"].update(numerator=1.5), "inteiro"),
         (lambda d: d["timeline"]["tracks"][1]["clips"][1].update(duration=99999), "passa do fim"),
         (lambda d: d["timeline"]["tracks"][0]["clips"][0].update(media_id="x"), "UUID"),
@@ -134,6 +152,7 @@ def test_v1_reference_loads_with_empty_media(repo, reference_project, reference_
 
 def assert_same_project(loaded, expected):
     fields = ("project_id", "name", "created_at", "modified_at", "frame_rate", "resolution")
+    assert loaded.markers == expected.markers
     assert [getattr(loaded, f) for f in fields] == [getattr(expected, f) for f in fields]
     assert loaded.timeline == expected.timeline
     assert [(m.media_id, m.path, m.fingerprint, m.info) for m in loaded.media] == [

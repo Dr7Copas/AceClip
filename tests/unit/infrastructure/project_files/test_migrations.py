@@ -40,10 +40,11 @@ def test_real_v1_to_v2_adds_empty_media_and_timeline(v1_document):
 
     result = migrate_to_current(v1_document)
 
-    assert (result.source_version, result.applied) == (1, (1,))
-    assert result.document["format_version"] == 2
+    assert (result.source_version, result.applied) == (1, (1, 2))
+    assert result.document["format_version"] == 3
     assert result.document["media"] == []
     assert result.document["timeline"] == {"tracks": []}
+    assert result.document["markers"] == []
     assert v1_document == original
 
 
@@ -163,3 +164,33 @@ def test_repository_open_current_version(tmp_path, reference_project):
 
     assert loaded.project == reference_project
     assert (loaded.source_version, loaded.migrated) == (CURRENT_FORMAT_VERSION, False)
+
+
+def test_v2_to_v3_adds_neutral_values_without_touching_the_original():
+    v2 = json.loads((FIXTURES / "v2_reference.aceclip").read_text(encoding="utf-8"))
+    original = copy.deepcopy(v2)
+
+    result = migrate_to_current(v2)
+
+    assert result.applied == (2,)
+    clip = result.document["timeline"]["tracks"][0]["clips"][0]
+    assert clip["speed"] == {"numerator": 1, "denominator": 1}
+    assert clip["volume"] == {"base": 100, "keyframes": []}
+    assert clip["transition_out"] is None
+    assert result.document["timeline"]["tracks"][0]["locked"] is False
+    assert v2 == original
+
+
+@pytest.mark.parametrize(
+    "add",
+    [
+        lambda d: d.update(markers=[]),
+        lambda d: d["timeline"]["tracks"][0].update(muted=True),
+        lambda d: d["timeline"]["tracks"][0]["clips"][0].update(speed=2),
+    ],
+)
+def test_v2_with_v3_fields_is_not_overwritten(add):
+    v2 = json.loads((FIXTURES / "v2_reference.aceclip").read_text(encoding="utf-8"))
+    add(v2)
+    with pytest.raises(ProjectFormatError, match="campo desconhecido"):
+        migrate_to_current(v2)

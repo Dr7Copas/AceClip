@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from app.domain.errors import DomainValidationError
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
+from app.domain.project.marker import Marker, sorted_markers
 from app.domain.project.resolution import Resolution
 from app.domain.project.state import ProjectState
 from app.domain.timeline import Timeline, validate_against_media
@@ -45,6 +46,7 @@ class AceClipProject:
     resolution: Resolution = field(default=Resolution.FULL_HD)
     media: tuple[MediaSource, ...] = ()
     timeline: Timeline = field(default_factory=Timeline)
+    markers: tuple[Marker, ...] = ()
 
     def __post_init__(self) -> None:
         self.project_id = validate_project_id(self.project_id)
@@ -61,6 +63,7 @@ class AceClipProject:
         if len({source.media_id for source in self.media}) != len(self.media):
             raise DomainValidationError("Mídias repetidas no projeto")
         validate_against_media(self.timeline, self.media_by_id, self.frame_rate)
+        self.markers = sorted_markers(tuple(self.markers))
 
     @classmethod
     def create(
@@ -91,9 +94,9 @@ class AceClipProject:
     def change_frame_rate(self, frame_rate: FrameRate, *, clock: Clock = utc_now) -> None:
         if not isinstance(frame_rate, FrameRate):
             raise DomainValidationError("frame_rate precisa ser FrameRate")
-        if frame_rate != self.frame_rate and self.timeline.has_clips:
+        if frame_rate != self.frame_rate and (self.timeline.has_clips or self.markers):
             raise DomainValidationError(
-                "A taxa de quadros não pode mudar depois que há clipes na timeline."
+                "A taxa de quadros não pode mudar depois que há clipes ou marcadores."
             )
         modified_at = self._next_modified_at(clock)
         self.frame_rate = frame_rate
@@ -103,8 +106,29 @@ class AceClipProject:
     def media_by_id(self) -> dict[str, MediaSource]:
         return {source.media_id: source for source in self.media}
 
+    def add_marker(self, marker: Marker, *, clock: Clock = utc_now) -> None:
+        markers = sorted_markers((*self.markers, marker))
+        modified_at = self._next_modified_at(clock)
+        self.markers = markers
+        self.modified_at = modified_at
+
+    def remove_marker(self, marker_id: str, *, clock: Clock = utc_now) -> None:
+        markers = tuple(m for m in self.markers if m.marker_id != marker_id)
+        if len(markers) == len(self.markers):
+            raise DomainValidationError("Marcador não encontrado")
+        modified_at = self._next_modified_at(clock)
+        self.markers = markers
+        self.modified_at = modified_at
+
     def state(self) -> ProjectState:
-        return ProjectState(self.name, self.frame_rate, self.resolution, self.media, self.timeline)
+        return ProjectState(
+            self.name,
+            self.frame_rate,
+            self.resolution,
+            self.media,
+            self.timeline,
+            self.markers,
+        )
 
     def restore(self, state: ProjectState, *, clock: Clock = utc_now) -> None:
         """Volta o conteúdo a um estado anterior (desfazer/refazer), validando tudo antes."""
@@ -113,7 +137,9 @@ class AceClipProject:
         validate_against_media(
             state.timeline, {source.media_id: source for source in media}, state.frame_rate
         )
+        markers = sorted_markers(tuple(state.markers))
         modified_at = self._next_modified_at(clock)
+        self.markers = markers
         self.name = name
         self.frame_rate = state.frame_rate
         self.resolution = state.resolution

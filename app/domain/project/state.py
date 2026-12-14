@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
+from app.domain.project.marker import Marker
 from app.domain.project.resolution import Resolution
 from app.domain.timeline import Timeline
 
@@ -19,3 +20,4 @@ class ProjectState:
     resolution: Resolution
     media: tuple[MediaSource, ...]
     timeline: Timeline
+    markers: tuple[Marker, ...] = ()

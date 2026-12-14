@@ -77,7 +77,7 @@ class AddMediaToTimeline:
         for kind, stream_index in streams:
             position = used.get(kind, 0)
             used[kind] = position + 1
-            of_kind = [track for track in tracks if track.kind is kind]
+            of_kind = [track for track in tracks if track.kind is kind and not track.locked]
             if position == len(of_kind):
                 of_kind.append(Track(new_id(), kind))
                 tracks.append(of_kind[-1])

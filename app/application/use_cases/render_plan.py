@@ -23,7 +23,7 @@ def build_render_plan(project: AceClipProject) -> RenderPlan:
 
     edges = {0, total}
     for track in timeline.tracks:
-        if track.kind is TrackKind.VIDEO:
+        if track.kind is TrackKind.VIDEO and not track.hidden:
             edges.update(edge for clip in track.clips for edge in (clip.start, clip.end))
     ordered = sorted(edges)
 
@@ -41,7 +41,7 @@ def build_render_plan(project: AceClipProject) -> RenderPlan:
         else VideoSegment(
             end - start,
             media[clip.media_id],
-            clip.source_in + frames_to_seconds(start - clip.start, rate),
+            clip.source_in + clip.source_seconds(start - clip.start, rate),
         )
         for clip, start, end in runs
     )
@@ -51,10 +51,10 @@ def build_render_plan(project: AceClipProject) -> RenderPlan:
             clip.stream_index,
             clip.source_in,
             frames_to_seconds(clip.start, rate),
-            frames_to_seconds(clip.duration, rate),
+            frames_to_seconds(clip.duration, rate),  # só vale a 1x (velocidade: 3.6)
         )
         for track in timeline.tracks
-        if track.kind is TrackKind.AUDIO
+        if track.kind is TrackKind.AUDIO and not track.muted
         for clip in track.clips
     )
     return RenderPlan(

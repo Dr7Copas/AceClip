@@ -1,4 +1,5 @@
 import copy
+from dataclasses import replace
 from datetime import UTC, datetime
 from fractions import Fraction
 from pathlib import Path
@@ -12,15 +13,26 @@ from app.domain.media import (
     MediaSource,
     VideoStreamInfo,
 )
-from app.domain.project import AceClipProject, FrameRate, Resolution
-from app.domain.timeline import Clip, Timeline, Track, TrackKind
+from app.domain.project import AceClipProject, FrameRate, Marker, Resolution
+from app.domain.timeline import (
+    AnimatedValue,
+    Clip,
+    Direction,
+    Interpolation,
+    Keyframe,
+    Timeline,
+    Track,
+    TrackKind,
+    Transition,
+    TransitionKind,
+)
 
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures" / "projects"
 REFERENCE_V1 = FIXTURES / "v1_reference.aceclip"
 
 VALID_DOCUMENT = {
     "format_name": "AceClip",
-    "format_version": 2,
+    "format_version": 3,
     "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
     "name": "Projeto",
     "created_at": "2026-12-05T12:00:00Z",
@@ -29,6 +41,7 @@ VALID_DOCUMENT = {
     "resolution": {"width": 1920, "height": 1080},
     "media": [],
     "timeline": {"tracks": []},
+    "markers": [],
 }
 
 
@@ -40,12 +53,13 @@ def valid_document():
 @pytest.fixture
 def v1_document(valid_document):
     """Documento como o AceClip gravava na versão 1."""
-    del valid_document["media"], valid_document["timeline"]
+    del valid_document["media"], valid_document["timeline"], valid_document["markers"]
     valid_document["format_version"] = 1
     return valid_document
 
 
 REFERENCE_V2 = FIXTURES / "v2_reference.aceclip"
+REFERENCE_V3 = FIXTURES / "v3_reference.aceclip"
 PROJECT_DIR = Path(r"C:\Projetos\AceClip")
 
 
@@ -112,6 +126,66 @@ def reference_media_project():
         media=(game, music),
         timeline=timeline,
     )
+
+
+@pytest.fixture
+def reference_v3_project(reference_media_project):
+    """A referência v2 com tudo o que a v3 acrescenta: velocidade até o fim exato da mídia,
+    transição com sobra, keyframes, fades, cor, opções de trilha e marcador."""
+    base = reference_media_project
+    game, _music = base.media
+    video_track, audio_track, mic_track = base.timeline.tracks
+    (video,), (game_audio, song), (mic,) = video_track.clips, audio_track.clips, mic_track.clips
+    rate = base.frame_rate
+
+    color = AnimatedValue(
+        -10,
+        (
+            Keyframe(Fraction(1, 2), 20, Interpolation.HOLD),
+            Keyframe(Fraction(3, 2), -30),
+        ),
+    )
+    video = replace(
+        video, brightness=color, contrast=AnimatedValue(15), saturation=AnimatedValue(-100),
+        fade_in=5, transition_out=Transition(TransitionKind.WIPE, 8, Direction.UP),
+    )  # fmt: skip
+    second = Clip(
+        "88888888-8888-4888-8888-888888888888", game.media_id, TrackKind.VIDEO, 0, 90, 30,
+        Fraction(20), fade_out=10,
+    )  # fmt: skip
+    volume = AnimatedValue(80, (Keyframe(Fraction(1), 0), Keyframe(Fraction(2), 200)))
+    game_audio = replace(game_audio, volume=volume)
+    mic = replace(mic, volume=AnimatedValue(150))
+    # 1,5x terminando exatamente no fim da música (30 s)
+    fast = Fraction(3, 2)
+    song = replace(
+        song, duration=60, speed=fast, source_in=30 - Fraction(60) / rate.as_fraction() * fast
+    )
+    timeline = Timeline(
+        (
+            replace(video_track, clips=(video, second), locked=True),
+            replace(audio_track, clips=(game_audio, song)),
+            replace(mic_track, clips=(mic,), muted=True),
+            Track("dddddddd-dddd-4ddd-8ddd-dddddddddddd", TrackKind.VIDEO, hidden=True),
+        )
+    )
+    marker = Marker("99999999-9999-4999-8999-999999999999", 45, "Ação — combo", "#e0603f")
+    return AceClipProject(
+        project_id=base.project_id,
+        name=base.name,
+        created_at=base.created_at,
+        modified_at=base.modified_at,
+        frame_rate=base.frame_rate,
+        resolution=base.resolution,
+        media=base.media,
+        timeline=timeline,
+        markers=(marker,),
+    )
+
+
+@pytest.fixture
+def reference_v3_path():
+    return REFERENCE_V3
 
 
 @pytest.fixture

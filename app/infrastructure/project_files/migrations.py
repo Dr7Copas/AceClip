@@ -33,8 +33,39 @@ def _v1_to_v2(document: Document) -> Document:
     return {**document, "format_version": 2, "media": [], "timeline": {"tracks": []}}
 
 
+_V3_TRACK_DEFAULTS = {"muted": False, "hidden": False, "locked": False}
+_V3_CLIP_DEFAULTS = {
+    "speed": {"numerator": 1, "denominator": 1},
+    "volume": {"base": 100, "keyframes": []},
+    "brightness": {"base": 0, "keyframes": []},
+    "contrast": {"base": 0, "keyframes": []},
+    "saturation": {"base": 0, "keyframes": []},
+    "fade_in": 0,
+    "fade_out": 0,
+    "transition_out": None,
+}
+
+
+def _v2_to_v3(document: Document) -> Document:
+    """A v3 só acrescenta campos com valores neutros (nada muda no vídeo)."""
+    if "markers" in document:
+        raise ValueError("campo desconhecido na versão 2: markers")
+    for track in document["timeline"]["tracks"]:
+        _add_defaults(track, _V3_TRACK_DEFAULTS)
+        for clip in track["clips"]:
+            _add_defaults(clip, _V3_CLIP_DEFAULTS)
+    return {**document, "format_version": 3, "markers": []}
+
+
+def _add_defaults(target: Document, defaults: Document) -> None:
+    present = sorted(key for key in defaults if key in target)
+    if present:  # a v2 recusava campos desconhecidos: não sobrescrever em silêncio
+        raise ValueError(f"campo desconhecido na versão 2: {', '.join(present)}")
+    target.update(copy.deepcopy(defaults))
+
+
 # versão de origem -> função que leva à versão seguinte
-MIGRATIONS: Mapping[int, Migration] = {1: _v1_to_v2}
+MIGRATIONS: Mapping[int, Migration] = {1: _v1_to_v2, 2: _v2_to_v3}
 
 
 @dataclass(frozen=True)

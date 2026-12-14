@@ -37,7 +37,7 @@ def test_document_header_and_utc_dates():
     document = project_to_document(project)
 
     assert document["format_name"] == "AceClip"
-    assert document["format_version"] == CURRENT_FORMAT_VERSION == 2
+    assert document["format_version"] == CURRENT_FORMAT_VERSION == 3
     assert document["created_at"] == "2026-12-05T12:00:00Z"
     assert document_to_project(document).created_at == datetime(2026, 12, 5, 12, tzinfo=UTC)
 

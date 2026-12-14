@@ -112,11 +112,12 @@ class Inspector(QWidget):
         source = project.media_by_id[clip.media_id]
         rate = project.frame_rate
         length = frames_to_seconds(clip.duration, rate)
+        source_end = clip.source_in + clip.source_seconds(clip.duration, rate)
         self.clip_name_label.setText(source.display_name)
         self.clip_kind_label.setText("Vídeo" if clip.kind is TrackKind.VIDEO else "Áudio")
         self.clip_start_label.setText(format_clock(frames_to_seconds(clip.start, rate)))
         self.clip_duration_label.setText(format_clock(length))
         self.clip_source_label.setText(
-            f"{format_clock(clip.source_in)} – {format_clock(clip.source_in + length)}"
+            f"{format_clock(clip.source_in)} – {format_clock(source_end)}"
         )
         self.stack.setCurrentWidget(self.clip_page)

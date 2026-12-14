@@ -2,6 +2,10 @@
 
 ## Não lançado
 
+### Fase 3 — Etapa 3.4 (formato `.aceclip` v3)
+- Modelo e arquivo com velocidade, volume, fades, cor, keyframes, transições, opções de trilha e marcadores; migração v2→v3 com backup. Nada muda na interface.
+- 61 novos testes.
+
 ### Fase 3 — Etapa 3.3 (encaixe magnético)
 - Bordas dos clipes grudam em outros clipes, no cursor e no início; botão Encaixe e Alt para ignorar.
 - 9 novos testes.

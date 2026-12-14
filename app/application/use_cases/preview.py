@@ -22,11 +22,13 @@ class PreviewSource:
     media: MediaSource
     clip_start: int
     source_in: Fraction
+    speed: Fraction
     has_picture: bool
     audio_track: int | None  # posição entre as faixas de áudio do arquivo; None = sem som
 
     def seconds_at(self, frame: int, frame_rate: FrameRate) -> Fraction:
-        return self.source_in + frames_to_seconds(max(0, frame - self.clip_start), frame_rate)
+        elapsed = frames_to_seconds(max(0, frame - self.clip_start), frame_rate)
+        return self.source_in + elapsed * self.speed
 
 
 def preview_at(project: AceClipProject, frame: int) -> PreviewSource | None:
@@ -40,7 +42,7 @@ def preview_at(project: AceClipProject, frame: int) -> PreviewSource | None:
                 (
                     clip
                     for track in timeline.tracks
-                    if track.kind is TrackKind.AUDIO
+                    if track.kind is TrackKind.AUDIO and not track.muted
                     for clip in track.clips
                     if clip.link_id == video.link_id
                 ),
@@ -60,7 +62,12 @@ def next_boundary(timeline: Timeline, frame: int) -> int:
 
 
 def clip_at(timeline: Timeline, kind: TrackKind, frame: int, *, topmost: bool) -> Clip | None:
-    tracks = [track for track in timeline.tracks if track.kind is kind]
+    # Ocultas não aparecem e silenciadas não tocam: a mesma regra vale para a exportação.
+    tracks = [
+        track
+        for track in timeline.tracks
+        if track.kind is kind and not track.hidden and not track.muted
+    ]
     for track in reversed(tracks) if topmost else tracks:
         for clip in track.clips:
             if clip.start <= frame < clip.end:
@@ -75,4 +82,4 @@ def _source(
     if audio is not None:
         indexes = [stream.index for stream in media.info.audio]
         track = indexes.index(audio.stream_index)
-    return PreviewSource(media, clip.start, clip.source_in, has_picture, track)
+    return PreviewSource(media, clip.start, clip.source_in, clip.speed, has_picture, track)

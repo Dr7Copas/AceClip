@@ -9,7 +9,7 @@
 
 import uuid
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from fractions import Fraction
 from itertools import pairwise
@@ -18,6 +18,15 @@ from math import floor
 from app.domain.errors import DomainValidationError
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
+from app.domain.timeline.adjustments import (
+    COLOR_RANGE,
+    DEFAULT_VOLUME,
+    NEUTRAL_COLOR,
+    VOLUME_RANGE,
+    AnimatedValue,
+    Transition,
+    validate_speed,
+)
 from app.domain.timing import exact_seconds, frames_to_seconds
 
 
@@ -40,6 +49,14 @@ class Clip:
     duration: int
     source_in: Fraction = Fraction(0)
     link_id: str | None = None
+    speed: Fraction = field(default=Fraction(1), kw_only=True)
+    volume: AnimatedValue = field(default=DEFAULT_VOLUME, kw_only=True)  # só áudio
+    brightness: AnimatedValue = field(default=NEUTRAL_COLOR, kw_only=True)  # só vídeo
+    contrast: AnimatedValue = field(default=NEUTRAL_COLOR, kw_only=True)
+    saturation: AnimatedValue = field(default=NEUTRAL_COLOR, kw_only=True)
+    fade_in: int = field(default=0, kw_only=True)  # quadros
+    fade_out: int = field(default=0, kw_only=True)
+    transition_out: Transition | None = field(default=None, kw_only=True)  # só vídeo
 
     def __post_init__(self) -> None:
         for field_name in ("clip_id", "media_id"):
@@ -53,10 +70,40 @@ class Clip:
             if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
                 raise TimelineError(f"{field_name} inválido: {value!r}")
         object.__setattr__(self, "source_in", exact_seconds(self.source_in, "source_in"))
+        object.__setattr__(self, "speed", validate_speed(self.speed))
+        self._check_adjustments()
+
+    def _check_adjustments(self) -> None:
+        for field_name in ("fade_in", "fade_out"):
+            value = getattr(self, field_name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise TimelineError(f"{field_name} inválido: {value!r}")
+        if self.fade_in + self.fade_out > self.duration:
+            raise TimelineError("Os fades não cabem no clipe")
+        self.volume.require_range("Volume", VOLUME_RANGE)
+        for name, value in (
+            ("Brilho", self.brightness),
+            ("Contraste", self.contrast),
+            ("Saturação", self.saturation),
+        ):
+            value.require_range(name, COLOR_RANGE)
+        colors = (self.brightness, self.contrast, self.saturation)
+        if self.kind is TrackKind.VIDEO and self.volume != DEFAULT_VOLUME:
+            raise TimelineError("Volume é ajuste de clipe de áudio")
+        if self.kind is TrackKind.AUDIO and (
+            any(color != NEUTRAL_COLOR for color in colors) or self.transition_out is not None
+        ):
+            raise TimelineError("Cor e transição são ajustes de clipe de vídeo")
+        if self.transition_out is not None and not isinstance(self.transition_out, Transition):
+            raise TimelineError("Transição inválida")
 
     @property
     def end(self) -> int:
         return self.start + self.duration
+
+    def source_seconds(self, frames: int, frame_rate: FrameRate) -> Fraction:
+        """Quanto do arquivo ``frames`` quadros da timeline percorrem (com a velocidade)."""
+        return frames_to_seconds(frames, frame_rate) * self.speed
 
 
 @dataclass(frozen=True)
@@ -64,6 +111,9 @@ class Track:
     track_id: str
     kind: TrackKind
     clips: tuple[Clip, ...] = ()
+    muted: bool = False  # só trilhas de áudio
+    hidden: bool = False  # só trilhas de vídeo
+    locked: bool = False  # impede editar os clipes
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "track_id", _uuid("track_id", self.track_id))
@@ -76,6 +126,15 @@ class Track:
             if current.start < previous.end:
                 raise TimelineError("Os clipes se sobrepõem na mesma trilha")
         object.__setattr__(self, "clips", clips)
+        for name in ("muted", "hidden", "locked"):
+            if not isinstance(getattr(self, name), bool):
+                raise TimelineError(f"{name} precisa ser verdadeiro ou falso")
+        if (self.muted and self.kind is not TrackKind.AUDIO) or (
+            self.hidden and self.kind is not TrackKind.VIDEO
+        ):
+            raise TimelineError("Silenciar é para áudio e ocultar é para vídeo")
+        if clips != drop_invalid_transitions(clips):
+            raise TimelineError("Transição em um corte que não a comporta")
 
 
 @dataclass(frozen=True)
@@ -89,10 +148,10 @@ class Timeline:
         clip_ids = [clip.clip_id for clip in self.clips()]
         if len(track_ids) != len(set(track_ids)) or len(clip_ids) != len(set(clip_ids)):
             raise TimelineError("Identificadores repetidos na timeline")
-        groups: dict[str, set[tuple[str, int, int, Fraction]]] = {}
+        groups: dict[str, set[tuple[str, int, int, Fraction, Fraction]]] = {}
         for clip in self.clips():
             if clip.link_id is not None:
-                shape = (clip.media_id, clip.start, clip.duration, clip.source_in)
+                shape = (clip.media_id, clip.start, clip.duration, clip.source_in, clip.speed)
                 groups.setdefault(clip.link_id, set()).add(shape)
         if any(len(shapes) > 1 for shapes in groups.values()):
             raise TimelineError("Clipes vinculados precisam estar alinhados e usar a mesma mídia")
@@ -125,9 +184,35 @@ class Timeline:
         return tuple(other for other in self.clips() if other.link_id == clip.link_id)
 
 
-def max_duration_frames(media: MediaSource, source_in: Fraction, frame_rate: FrameRate) -> int:
+def max_duration_frames(
+    media: MediaSource, source_in: Fraction, frame_rate: FrameRate, speed: Fraction = Fraction(1)
+) -> int:
     """Quantos quadros completos cabem na mídia a partir de ``source_in``."""
-    return max(0, floor((media.info.duration - source_in) * frame_rate.as_fraction()))
+    return max(0, floor((media.info.duration - source_in) / speed * frame_rate.as_fraction()))
+
+
+def drop_invalid_transitions(clips: tuple[Clip, ...]) -> tuple[Clip, ...]:
+    """Remove transições cujo corte não as comporta (clipes em ordem): precisa haver um
+    clipe encostado depois, e as transições de entrada e saída precisam caber em cada um.
+
+    A janela de um corte é ``[corte - before_right, corte + after_left)``: a de entrada ocupa
+    os primeiros ``after_left`` quadros do clipe e a de saída os últimos ``before_right``."""
+    result = []
+    incoming = 0  # quadros que a transição anterior ocupa no início deste clipe
+    for index, clip in enumerate(clips):
+        transition = clip.transition_out
+        if transition is not None:
+            following = clips[index + 1] if index + 1 < len(clips) else None
+            if (
+                following is None
+                or following.start != clip.end
+                or incoming + transition.before_right > clip.duration
+                or transition.after_left > following.duration
+            ):
+                clip = replace(clip, transition_out=None)
+        incoming = clip.transition_out.after_left if clip.transition_out else 0
+        result.append(clip)
+    return tuple(result)
 
 
 def validate_against_media(
@@ -138,8 +223,26 @@ def validate_against_media(
         if source is None:
             raise TimelineError("A timeline usa uma mídia que não está no projeto")
         _check_stream(clip, source)
-        if clip.source_in + frames_to_seconds(clip.duration, frame_rate) > source.info.duration:
+        if clip.source_in + clip.source_seconds(clip.duration, frame_rate) > source.info.duration:
             raise TimelineError(f"O clipe passa do fim de {source.display_name}")
+    for track in timeline.tracks:
+        for left, right in pairwise(track.clips):
+            _check_handles(left, right, media, frame_rate)
+
+
+def _check_handles(
+    left: Clip, right: Clip, media: Mapping[str, MediaSource], frame_rate: FrameRate
+) -> None:
+    transition = left.transition_out
+    if transition is None:
+        return
+    left_end = left.source_in + left.source_seconds(
+        left.duration + transition.after_left, frame_rate
+    )
+    if left_end > media[left.media_id].info.duration:
+        raise TimelineError("Falta sobra no fim do primeiro clipe para a transição")
+    if right.source_in < right.source_seconds(transition.before_right, frame_rate):
+        raise TimelineError("Falta sobra no início do segundo clipe para a transição")
 
 
 def _check_stream(clip: Clip, source: MediaSource) -> None:

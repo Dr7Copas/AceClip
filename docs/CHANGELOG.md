@@ -2,6 +2,12 @@
 
 ## Não lançado
 
+### Fase 2 — Etapa 2.4 (formato `.aceclip` v2)
+- v2 grava mídia e timeline; migração v1→v2 (com backup ao regravar o original).
+- Projeto abre com mídia ausente; pasta movida é reencontrada pelo caminho relativo.
+- Arquivo de referência v2; o v1 continua abrindo.
+- 18 novos testes; 3 testes da v1 que deixaram de se aplicar foram substituídos.
+
 ### Fase 2 — Etapa 2.3 (timeline no domínio)
 - Trilhas e clipes imutáveis; adicionar, mover, aparar, dividir e apagar, com vídeo e áudio vinculados.
 - O projeto passa a ter `media` e `timeline`; a taxa de quadros não muda com clipes.

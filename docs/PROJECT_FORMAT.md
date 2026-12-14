@@ -5,11 +5,22 @@ Documento JSON UTF-8 com extensão `.aceclip`. Campos obrigatórios: `format_nam
 ## Situação
 - **Modelo de domínio (Etapa 1.1, implementado):** `app/domain/project/` (`AceClipProject`, `Resolution`) e `app/domain/frame_rate.py` (`FrameRate`). Dataclasses puras, sem dependência de formato de arquivo.
 - **Serialização e repositório (Etapa 1.2, implementado):** `app/infrastructure/project_files/` — `JsonProjectRepository.save/load`, esquema v1 em pydantic, gravação atômica em `app/infrastructure/filesystem/atomic_write.py`.
-- **Migrações (Etapa 1.3, mecanismo implementado):** `app/infrastructure/project_files/migrations.py`. Como só existe a versão 1, o registro `MIGRATIONS` está vazio; o mecanismo é testado com um registro simulado (v1→v2→v3). Versões maiores que a atual são recusadas com pedido de atualização do app.
+- **Migrações (Etapa 1.3):** `app/infrastructure/project_files/migrations.py`. Versões maiores que a atual são recusadas com pedido de atualização do app.
+- **Versão 2 (Etapa 2.4, atual):** mídia e timeline.
 
-## Versão 1 (atual)
+## Versão 2 (atual)
 
-Exemplo (é o arquivo de referência `tests/fixtures/projects/v1_reference.aceclip`; um teste garante que o AceClip grava exatamente esse conteúdo):
+Exemplo completo: `tests/fixtures/projects/v2_reference.aceclip` (um teste garante que o AceClip gera exatamente esse conteúdo). Acrescenta à v1:
+
+- `media`: lista de arquivos usados. Cada um com `media_id` (UUID), `path` (absoluto), `relative_path` (a partir da pasta do projeto, com `/`; `null` se estiver em outra unidade), `size_bytes`, `modified_ns`, `duration`, `video` (ou `null`: `index`, `codec_name`, `width`, `height`, `frame_rate` ou `null`, `variable_frame_rate`, `rotation`) e `audio` (lista: `index`, `codec_name`, `sample_rate`, `channels`, `title`).
+- `timeline.tracks`: em ordem (entre as trilhas de vídeo, a posterior fica por cima). Cada uma com `track_id`, `kind` (`video`/`audio`) e `clips`: `clip_id`, `media_id`, `stream_index`, `start` e `duration` (quadros do projeto), `source_in` e `link_id` (ou `null`). O tipo do clipe é o da trilha.
+- Valores exatos (`duration` da mídia, `source_in`) são `{"numerator", "denominator"}` inteiros; nunca decimais.
+- Os metadados da mídia são gravados: o projeto abre e a timeline é validada **mesmo com o arquivo ausente**.
+- Se o caminho absoluto não existir e o relativo apontar para um arquivo com o mesmo tamanho (pasta do projeto movida), ele é usado; o arquivo em disco só muda no próximo salvamento. Religar manualmente ainda não existe.
+
+## Versão 1 (antiga, só leitura)
+
+Exemplo (é o arquivo de referência `tests/fixtures/projects/v1_reference.aceclip`; um teste garante que continua abrindo):
 
 ```json
 {
@@ -64,4 +75,4 @@ Exemplo (é o arquivo de referência `tests/fixtures/projects/v1_reference.acecl
 
 Alterações (`rename`, `change_frame_rate`, `change_resolution`) validam tudo antes de mudar qualquer campo e atualizam `modified_at`.
 
-Mídia e timeline já existem no modelo (Fase 2.3), mas **não na v1**: salvar um projeto com mídia ou clipes é recusado até o formato v2 (Etapa 2.4). Marcadores ainda não existem.
+Marcadores ainda não existem. A migração v1→v2 só acrescenta `media: []` e `timeline: {"tracks": []}`; um arquivo v1 que já tenha esses campos é recusado. Antes de regravar um v1, o original é copiado para `<nome>.v1-backup.aceclip`.

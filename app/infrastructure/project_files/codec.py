@@ -8,28 +8,28 @@ from pydantic import ValidationError
 
 from app.domain.errors import DomainValidationError
 from app.domain.project import AceClipProject, FrameRate, Resolution
+from app.infrastructure.project_files.codec_media import (
+    document_to_media,
+    document_to_timeline,
+    media_to_document,
+    timeline_to_document,
+)
 from app.infrastructure.project_files.errors import (
     ProjectFormatError,
-    ProjectWriteError,
     UnsupportedProjectVersionError,
 )
-from app.infrastructure.project_files.schema_v1 import (
-    FORMAT_NAME,
-    FORMAT_VERSION_1,
-    ProjectDocumentV1,
-)
+from app.infrastructure.project_files.schema_v1 import FORMAT_NAME
+from app.infrastructure.project_files.schema_v2 import FORMAT_VERSION_2, ProjectDocumentV2
 
-CURRENT_FORMAT_VERSION = FORMAT_VERSION_1
+CURRENT_FORMAT_VERSION = FORMAT_VERSION_2
 MAX_ERRORS_IN_MESSAGE = 5
 
 
-def project_to_document(project: AceClipProject) -> dict[str, Any]:
-    """Documento da versão atual, pronto para ``json.dump``. Datas são gravadas em UTC."""
-    if project.media or project.timeline.has_clips:
-        # A v1 não tem campos para isso: recusar em vez de perder dados em silêncio.
-        raise ProjectWriteError(
-            "Esta versão ainda não salva mídia e timeline (formato v2, próxima etapa)."
-        )
+def project_to_document(project: AceClipProject, base_dir: Path | None = None) -> dict[str, Any]:
+    """Documento da versão atual, pronto para ``json.dump``. Datas são gravadas em UTC.
+
+    ``base_dir`` (pasta onde o projeto será salvo) permite gravar caminhos relativos.
+    """
     return {
         "format_name": FORMAT_NAME,
         "format_version": CURRENT_FORMAT_VERSION,
@@ -45,6 +45,8 @@ def project_to_document(project: AceClipProject) -> dict[str, Any]:
             "width": project.resolution.width,
             "height": project.resolution.height,
         },
+        "media": [media_to_document(source, base_dir) for source in project.media],
+        "timeline": timeline_to_document(project.timeline),
     }
 
 
@@ -75,6 +77,8 @@ def read_format_version(
 def document_to_project(data: object, path: Path | None = None) -> AceClipProject:
     """Valida um documento **na versão atual** e reconstrói o projeto.
 
+    ``path`` é o arquivo do projeto (para mensagens e caminhos relativos de mídia).
+
     Documentos de versões antigas devem passar pelas migrações antes (Etapa 1.3).
     """
     version = read_format_version(data, path)
@@ -84,10 +88,11 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
         )
 
     try:
-        document = ProjectDocumentV1.model_validate(data)
+        document = ProjectDocumentV2.model_validate(data)
     except ValidationError as error:
         raise ProjectFormatError(_describe_validation_error(error), path) from error
 
+    base_dir = path.parent if path is not None else None
     try:
         return AceClipProject(
             project_id=document.project_id,
@@ -96,6 +101,8 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
             modified_at=document.modified_at,
             frame_rate=FrameRate(document.frame_rate.numerator, document.frame_rate.denominator),
             resolution=Resolution(document.resolution.width, document.resolution.height),
+            media=tuple(document_to_media(item, base_dir) for item in document.media),
+            timeline=document_to_timeline(document.timeline),
         )
     except DomainValidationError as error:
         raise ProjectFormatError(f"Projeto inválido: {error}", path) from error
@@ -122,6 +129,8 @@ def _friendly(error_type: str, fallback: str) -> str:
         "timezone_aware": "data/hora precisa ter fuso horário",
         "int_type": "precisa ser número inteiro",
         "string_type": "precisa ser texto",
+        "bool_type": "precisa ser verdadeiro ou falso",
+        "list_type": "precisa ser uma lista",
         "datetime_from_date_parsing": "data/hora inválida",
         "datetime_parsing": "data/hora inválida",
         "datetime_type": "data/hora inválida",

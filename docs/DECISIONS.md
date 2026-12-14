@@ -33,6 +33,9 @@
 - **Empilhamento:** entre as trilhas **de vídeo**, a que vem depois em `timeline.tracks` é desenhada por cima (as de áudio não contam); o render (2.9) deve seguir isso.
 - **O formato v2 (2.4) precisa guardar pelo menos**, por mídia: duração, índice da faixa de vídeo e das faixas de áudio, para validar a timeline com o arquivo ausente.
 
+- **Formato v2** (2026-12-14, Etapa 2.4): grava os metadados completos da mídia, para abrir e validar sem o arquivo nem o ffprobe. Caminho absoluto e relativo, mais tamanho e data, para religar.
+- **Atenção para o render (2.9):** o limite de um clipe usa a duração do arquivo, que pode passar um pouco do fim da faixa de vídeo (12 ms numa gravação real). O render deve repetir o último quadro se o vídeo acabar antes.
+
 ## Ambiente e ferramentas
 - **`.gitignore` ancorado na raiz** (2026-12-14): `media/` e `cache/` sem barra inicial escondiam `app/domain/media` e `app/infrastructure/cache` desde o commit inicial. `tests/unit/test_gitignore.py` impede a volta. Gravações de teste ficam em `amostras/`, fora do Git.
 - Desenvolvimento em Python 3.12; mínimo suportado 3.11. O `ruff` usa `target-version = "py311"` e rejeita sintaxe exclusiva do 3.12. APIs da biblioteca padrão novas no 3.12 **não** são detectadas: um teste real em 3.11 (CI) continua pendente.

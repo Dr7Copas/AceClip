@@ -25,6 +25,7 @@ from app.infrastructure.project_files.repository import (
     PROJECT_EXTENSION,
     JsonProjectRepository,
     LoadedProject,
+    encode_project,
 )
 
 __all__ = [
@@ -43,6 +44,7 @@ __all__ = [
     "UnsupportedProjectVersionError",
     "check_migration_chain",
     "document_to_project",
+    "encode_project",
     "migrate_to_current",
     "project_to_document",
     "read_format_version",

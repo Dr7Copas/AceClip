@@ -1,7 +1,6 @@
 """Migrações explícitas do formato ``.aceclip``, uma versão por vez (N → N+1).
 
-Hoje só existe a versão 1, então o registro está vazio. Para criar a versão 2,
-veja "Como adicionar uma versão" em ``docs/PROJECT_FORMAT.md``.
+Para criar uma nova versão, veja "Como adicionar uma versão" em ``docs/PROJECT_FORMAT.md``.
 
 Contrato de cada migração:
 - recebe uma cópia do documento na versão N (dict já com ``format_version == N``);
@@ -25,8 +24,17 @@ from app.infrastructure.project_files.errors import (
 Document = dict[str, Any]
 Migration = Callable[[Document], Document]
 
+
+def _v1_to_v2(document: Document) -> Document:
+    """A v2 acrescenta mídia e timeline; projetos v1 não tinham nenhuma das duas."""
+    present = [key for key in ("media", "timeline") if key in document]
+    if present:  # a v1 recusava campos desconhecidos: não sobrescrever em silêncio
+        raise ValueError(f"campo desconhecido na versão 1: {', '.join(present)}")
+    return {**document, "format_version": 2, "media": [], "timeline": {"tracks": []}}
+
+
 # versão de origem -> função que leva à versão seguinte
-MIGRATIONS: Mapping[int, Migration] = {}
+MIGRATIONS: Mapping[int, Migration] = {1: _v1_to_v2}
 
 
 @dataclass(frozen=True)

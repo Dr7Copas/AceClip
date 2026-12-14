@@ -1,6 +1,7 @@
 import copy
 import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -183,7 +184,7 @@ def test_saving_migrated_over_original_creates_backup_once(migrated_file, tmp_pa
     assert second.backup_path is None
     assert document.pending_backup_version is None
     assert _files(tmp_path) == ["antigo.aceclip", "antigo.v0-backup.aceclip"]
-    assert json.loads(path.read_text(encoding="utf-8"))["format_version"] == 1
+    assert json.loads(path.read_text(encoding="utf-8"))["format_version"] == 2
 
 
 def test_save_as_elsewhere_leaves_original_untouched_without_backup(migrated_file, tmp_path):
@@ -284,3 +285,19 @@ def test_report_failure_never_breaks_open_or_save(clock, tmp_path, caplog):
     assert result.path.is_file()
     assert reopened.display_name == "Clipe"
     assert any("registrar uso" in r.getMessage() for r in caplog.records)
+
+
+def test_saving_a_real_v1_project_backs_it_up_and_upgrades(tmp_path):
+    original = (
+        Path(__file__).resolve().parents[2] / "fixtures" / "projects" / "v1_reference.aceclip"
+    ).read_bytes()
+    path = tmp_path / "antigo.aceclip"
+    path.write_bytes(original)
+    use_cases = ProjectUseCases(JsonProjectRepository())
+
+    result = use_cases.save(use_cases.open(path))
+
+    assert result.backup_path == tmp_path / "antigo.v1-backup.aceclip"
+    assert result.backup_path.read_bytes() == original
+    assert json.loads(path.read_text(encoding="utf-8"))["format_version"] == 2
+    assert use_cases.open(path).pending_backup_version is None

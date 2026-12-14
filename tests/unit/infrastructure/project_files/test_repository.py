@@ -3,6 +3,14 @@ import os
 
 import pytest
 
+from app.domain.media import (
+    MediaFingerprint,
+    MediaInfo,
+    MediaSource,
+    VideoStreamInfo,
+    new_media_id,
+)
+from app.domain.project import AceClipProject
 from app.infrastructure.project_files import (
     MAX_PROJECT_FILE_BYTES,
     JsonProjectRepository,
@@ -11,6 +19,7 @@ from app.infrastructure.project_files import (
     ProjectReadError,
     ProjectStorageError,
     ProjectWriteError,
+    encode_project,
 )
 
 
@@ -33,17 +42,103 @@ def test_save_and_load_round_trip(repo, tmp_path, reference_project):
     )
 
 
-def test_saved_file_matches_reference_format(repo, tmp_path, reference_project, reference_v1_path):
-    """Protege o formato v1: mudar a saída exige nova versão e migração (Etapa 1.3)."""
-    path = tmp_path / "ref.aceclip"
-    repo.save(reference_project, path)
-    assert path.read_bytes() == reference_v1_path.read_bytes().replace(b"\r\n", b"\n")
+def test_saved_document_matches_reference_format(
+    reference_media_project, reference_v2_path, project_dir
+):
+    """Protege o formato v2: mudar a saída exige nova versão e migração.
+
+    Usa uma pasta de projeto fixa para o caminho relativo não depender da máquina.
+    """
+    data = encode_project(reference_media_project, project_dir)
+    assert data == reference_v2_path.read_bytes().replace(b"\r\n", b"\n")
 
 
-def test_reference_file_loads(repo, reference_project, reference_v1_path):
-    loaded = repo.load(reference_v1_path)
-    assert loaded.name == reference_project.name
-    assert loaded.frame_rate == reference_project.frame_rate
+def test_reference_v2_loads_exactly(repo, reference_media_project, reference_v2_path):
+    loaded = repo.load(reference_v2_path)
+    assert_same_project(loaded, reference_media_project)
+
+
+def test_media_and_timeline_round_trip(repo, tmp_path, reference_media_project):
+    path = tmp_path / "Área" / "meu.aceclip"
+    path.parent.mkdir()
+
+    repo.save(reference_media_project, path)
+
+    assert_same_project(repo.load(path), reference_media_project)
+
+
+def test_moved_project_folder_finds_media_by_relative_path(repo, tmp_path):
+    old, new = tmp_path / "antigo", tmp_path / "novo"
+    (old / "midia").mkdir(parents=True)
+    media_file = old / "midia" / "a.mp4"
+    media_file.write_bytes(b"12345")
+    project = AceClipProject.create("P")
+    project.add_media(
+        MediaSource(
+            new_media_id(),
+            media_file,
+            MediaFingerprint(5, 1),
+            MediaInfo(1, VideoStreamInfo(0, "h264", 320, 240)),
+        )
+    )
+    repo.save(project, old / "p.aceclip")
+
+    old.rename(new)
+
+    assert repo.load(new / "p.aceclip").media[0].path == new / "midia" / "a.mp4"
+    (new / "midia" / "a.mp4").write_bytes(b"outro tamanho")
+    assert repo.load(new / "p.aceclip").media[0].path == old / "midia" / "a.mp4"
+
+
+def test_offline_media_still_opens(repo, tmp_path, reference_media_project):
+    path = tmp_path / "p.aceclip"
+    repo.save(reference_media_project, path)
+
+    loaded = repo.load(path)  # nenhuma das mídias existe neste computador
+
+    assert not loaded.media[0].path.exists()
+    assert loaded.timeline == reference_media_project.timeline
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda d: d["media"][0]["duration"].update(denominator=0), "denominator"),
+        (lambda d: d["media"][0]["duration"].update(numerator=1.5), "inteiro"),
+        (lambda d: d["timeline"]["tracks"][1]["clips"][1].update(duration=99999), "passa do fim"),
+        (lambda d: d["timeline"]["tracks"][0]["clips"][0].update(media_id="x"), "UUID"),
+        (lambda d: d["media"].pop(0), "não está no projeto"),
+        (lambda d: d["timeline"]["tracks"][0].update(kind="texto"), "tracks"),
+        (lambda d: d["media"][0].update(extra=1), "desconhecido"),
+    ],
+)
+def test_corrupt_media_or_timeline_is_a_format_error(
+    repo, tmp_path, reference_media_project, change, message
+):
+    path = tmp_path / "p.aceclip"
+    repo.save(reference_media_project, path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    change(document)
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(ProjectFormatError, match=message):
+        repo.load(path)
+
+
+def test_v1_reference_loads_with_empty_media(repo, reference_project, reference_v1_path):
+    opened = repo.open(reference_v1_path)
+
+    assert (opened.source_version, opened.migrated) == (1, True)
+    assert_same_project(opened.project, reference_project)
+
+
+def assert_same_project(loaded, expected):
+    fields = ("project_id", "name", "created_at", "modified_at", "frame_rate", "resolution")
+    assert [getattr(loaded, f) for f in fields] == [getattr(expected, f) for f in fields]
+    assert loaded.timeline == expected.timeline
+    assert [(m.media_id, m.path, m.fingerprint, m.info) for m in loaded.media] == [
+        (m.media_id, m.path, m.fingerprint, m.info) for m in expected.media
+    ]
 
 
 def test_file_is_utf8_without_bom_and_readable(repo, tmp_path, reference_project):

@@ -1,0 +1,148 @@
+{
+  "format_name": "AceClip",
+  "format_version": 2,
+  "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
+  "name": "Edição — Highlights",
+  "created_at": "2026-12-05T12:00:00Z",
+  "modified_at": "2026-12-05T12:30:15.250000Z",
+  "frame_rate": {
+    "numerator": 30000,
+    "denominator": 1001
+  },
+  "resolution": {
+    "width": 1080,
+    "height": 1920
+  },
+  "media": [
+    {
+      "media_id": "11111111-1111-4111-8111-111111111111",
+      "path": "C:\\Projetos\\Gravações\\Partida — ação.mp4",
+      "relative_path": "../Gravações/Partida — ação.mp4",
+      "size_bytes": 1234567,
+      "modified_ns": 1796000000000000000,
+      "duration": {
+        "numerator": 7433,
+        "denominator": 125
+      },
+      "video": {
+        "index": 0,
+        "codec_name": "hevc",
+        "width": 1920,
+        "height": 1080,
+        "frame_rate": {
+          "numerator": 1772000000,
+          "denominator": 29726377
+        },
+        "variable_frame_rate": true,
+        "rotation": 90
+      },
+      "audio": [
+        {
+          "index": 1,
+          "codec_name": "aac",
+          "sample_rate": 48000,
+          "channels": 2,
+          "title": "Jogo"
+        },
+        {
+          "index": 2,
+          "codec_name": "aac",
+          "sample_rate": 48000,
+          "channels": 1,
+          "title": "Microfone"
+        }
+      ]
+    },
+    {
+      "media_id": "22222222-2222-4222-8222-222222222222",
+      "path": "D:\\Músicas\\trilha.mp3",
+      "relative_path": null,
+      "size_bytes": 1234567,
+      "modified_ns": 1796000000000000000,
+      "duration": {
+        "numerator": 30,
+        "denominator": 1
+      },
+      "video": null,
+      "audio": [
+        {
+          "index": 0,
+          "codec_name": "mp3",
+          "sample_rate": 44100,
+          "channels": 2,
+          "title": ""
+        }
+      ]
+    }
+  ],
+  "timeline": {
+    "tracks": [
+      {
+        "track_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "kind": "video",
+        "clips": [
+          {
+            "clip_id": "44444444-4444-4444-8444-444444444444",
+            "media_id": "11111111-1111-4111-8111-111111111111",
+            "stream_index": 0,
+            "start": 0,
+            "duration": 90,
+            "source_in": {
+              "numerator": 143,
+              "denominator": 1000
+            },
+            "link_id": "33333333-3333-4333-8333-333333333333"
+          }
+        ]
+      },
+      {
+        "track_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "kind": "audio",
+        "clips": [
+          {
+            "clip_id": "55555555-5555-4555-8555-555555555555",
+            "media_id": "11111111-1111-4111-8111-111111111111",
+            "stream_index": 1,
+            "start": 0,
+            "duration": 90,
+            "source_in": {
+              "numerator": 143,
+              "denominator": 1000
+            },
+            "link_id": "33333333-3333-4333-8333-333333333333"
+          },
+          {
+            "clip_id": "77777777-7777-4777-8777-777777777777",
+            "media_id": "22222222-2222-4222-8222-222222222222",
+            "stream_index": 0,
+            "start": 120,
+            "duration": 60,
+            "source_in": {
+              "numerator": 0,
+              "denominator": 1
+            },
+            "link_id": null
+          }
+        ]
+      },
+      {
+        "track_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "kind": "audio",
+        "clips": [
+          {
+            "clip_id": "66666666-6666-4666-8666-666666666666",
+            "media_id": "11111111-1111-4111-8111-111111111111",
+            "stream_index": 2,
+            "start": 0,
+            "duration": 90,
+            "source_in": {
+              "numerator": 143,
+              "denominator": 1000
+            },
+            "link_id": "33333333-3333-4333-8333-333333333333"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -36,6 +36,12 @@ class LoadedProject:
     migrated: bool  # True: salvar vai gravar no formato atual (versões antigas não abrem mais)
 
 
+def encode_project(project: AceClipProject, base_dir: Path | None) -> bytes:
+    """Os bytes exatos que ``save`` grava (o teste de referência usa esta função)."""
+    document = project_to_document(project, base_dir)
+    return (json.dumps(document, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
 class JsonProjectRepository:
     def __init__(self, migrate: Migrator = migrate_to_current) -> None:
         self._migrate = migrate
@@ -47,9 +53,9 @@ class JsonProjectRepository:
         if path.is_dir():
             raise ProjectWriteError(f"Já existe uma pasta com esse nome: {path}", path)
 
-        text = json.dumps(project_to_document(project), ensure_ascii=False, indent=2) + "\n"
+        data = encode_project(project, path.parent)
         try:
-            atomic_write_bytes(path, text.encode("utf-8"))
+            atomic_write_bytes(path, data)
         except OSError as error:
             _logger.exception("Falha ao salvar projeto em %s", path)
             raise ProjectWriteError(

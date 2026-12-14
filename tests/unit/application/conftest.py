@@ -4,13 +4,15 @@ import pytest
 
 VALID_DOCUMENT = {
     "format_name": "AceClip",
-    "format_version": 1,
+    "format_version": 2,
     "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
     "name": "Projeto",
     "created_at": "2026-12-05T12:00:00Z",
     "modified_at": "2026-12-05T12:00:00Z",
     "frame_rate": {"numerator": 30, "denominator": 1},
     "resolution": {"width": 1920, "height": 1080},
+    "media": [],
+    "timeline": {"tracks": []},
 }
 
 

@@ -6,7 +6,6 @@ from app.domain.project import AceClipProject
 from app.infrastructure.project_files import (
     CURRENT_FORMAT_VERSION,
     ProjectFormatError,
-    ProjectWriteError,
     UnsupportedProjectVersionError,
     document_to_project,
     project_to_document,
@@ -38,7 +37,7 @@ def test_document_header_and_utc_dates():
     document = project_to_document(project)
 
     assert document["format_name"] == "AceClip"
-    assert document["format_version"] == CURRENT_FORMAT_VERSION == 1
+    assert document["format_version"] == CURRENT_FORMAT_VERSION == 2
     assert document["created_at"] == "2026-12-05T12:00:00Z"
     assert document_to_project(document).created_at == datetime(2026, 12, 5, 12, tzinfo=UTC)
 
@@ -113,23 +112,3 @@ def test_many_errors_are_summarized(valid_document):
         del valid_document[key]
     with pytest.raises(ProjectFormatError, match=r"\(\+1 outros\)"):
         document_to_project(valid_document)
-
-
-def test_v1_refuses_to_drop_media_silently():
-    from datetime import UTC, datetime
-    from pathlib import Path
-
-    from app.domain.media import (
-        MediaFingerprint,
-        MediaInfo,
-        MediaSource,
-        VideoStreamInfo,
-        new_media_id,
-    )
-
-    project = AceClipProject.create("P", clock=lambda: datetime(2026, 12, 14, tzinfo=UTC))
-    info = MediaInfo(1, VideoStreamInfo(0, "h264", 320, 240))
-    project.add_media(MediaSource(new_media_id(), Path(r"C:\a.mp4"), MediaFingerprint(1, 1), info))
-
-    with pytest.raises(ProjectWriteError, match="mídia"):
-        project_to_document(project)

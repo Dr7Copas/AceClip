@@ -1,7 +1,4 @@
-"""Testa o mecanismo de migração com um registro simulado (v1 → v2 → v3).
-
-O registro real ainda está vazio porque só existe a versão 1 do formato.
-"""
+"""Testa o mecanismo de migração (com um registro simulado) e a migração real v1 → v2."""
 
 import copy
 import json
@@ -38,8 +35,23 @@ def _v2_to_v3(document):
 FAKE_CHAIN = {1: _v1_to_v2, 2: _v2_to_v3}
 
 
-def _v1(valid_document):
-    return copy.deepcopy(valid_document)
+def test_real_v1_to_v2_adds_empty_media_and_timeline(v1_document):
+    original = copy.deepcopy(v1_document)
+
+    result = migrate_to_current(v1_document)
+
+    assert (result.source_version, result.applied) == (1, (1,))
+    assert result.document["format_version"] == 2
+    assert result.document["media"] == []
+    assert result.document["timeline"] == {"tracks": []}
+    assert v1_document == original
+
+
+@pytest.mark.parametrize("field", ["media", "timeline"])
+def test_v1_with_unexpected_v2_field_is_not_overwritten(v1_document, field):
+    v1_document[field] = []
+    with pytest.raises(ProjectFormatError, match="campo desconhecido"):
+        migrate_to_current(v1_document)
 
 
 def test_current_version_needs_no_migration(valid_document):
@@ -50,10 +62,10 @@ def test_current_version_needs_no_migration(valid_document):
     assert result.document is valid_document
 
 
-def test_chain_is_applied_in_order(valid_document):
-    original = _v1(valid_document)
+def test_chain_is_applied_in_order(v1_document):
+    original = copy.deepcopy(v1_document)
 
-    result = migrate_to_current(valid_document, migrations=FAKE_CHAIN, current_version=3)
+    result = migrate_to_current(v1_document, migrations=FAKE_CHAIN, current_version=3)
 
     assert result.applied == (1, 2)
     assert result.source_version == 1
@@ -61,18 +73,18 @@ def test_chain_is_applied_in_order(valid_document):
     assert result.document["format_version"] == 3
     assert result.document["title"] == "Projeto"
     assert result.document["tags"] == []
-    assert valid_document == original, "o documento original não pode ser alterado"
+    assert v1_document == original, "o documento original não pode ser alterado"
 
 
-def test_partial_chain_starts_at_document_version(valid_document):
-    v2 = _v1_to_v2(_v1(valid_document))
+def test_partial_chain_starts_at_document_version(v1_document):
+    v2 = _v1_to_v2(v1_document)
     result = migrate_to_current(v2, migrations=FAKE_CHAIN, current_version=3)
     assert result.applied == (2,)
 
 
-def test_missing_step_is_reported(valid_document):
+def test_missing_step_is_reported(v1_document):
     with pytest.raises(UnsupportedProjectVersionError, match="versão 2 não podem mais"):
-        migrate_to_current(valid_document, migrations={1: _v1_to_v2}, current_version=3)
+        migrate_to_current(v1_document, migrations={1: _v1_to_v2}, current_version=3)
 
 
 def test_future_version_is_still_rejected(valid_document):
@@ -81,19 +93,19 @@ def test_future_version_is_still_rejected(valid_document):
         migrate_to_current(valid_document, migrations=FAKE_CHAIN, current_version=3)
 
 
-def test_migration_failure_on_bad_data_becomes_format_error(valid_document):
-    del valid_document["name"]  # _v1_to_v2 depende desse campo
+def test_migration_failure_on_bad_data_becomes_format_error(v1_document):
+    del v1_document["name"]  # _v1_to_v2 depende desse campo
     with pytest.raises(ProjectFormatError, match="versão 1 para 2"):
-        migrate_to_current(valid_document, migrations=FAKE_CHAIN, current_version=3)
+        migrate_to_current(v1_document, migrations=FAKE_CHAIN, current_version=3)
 
 
-def test_migration_that_forgets_version_is_a_bug(valid_document):
+def test_migration_that_forgets_version_is_a_bug(v1_document):
     def broken(document):
         document["title"] = "x"
         return document
 
     with pytest.raises(RuntimeError, match="format_version"):
-        migrate_to_current(valid_document, migrations={1: broken}, current_version=2)
+        migrate_to_current(v1_document, migrations={1: broken}, current_version=2)
 
 
 def test_check_chain_accepts_contiguous_and_rejects_gaps():
@@ -124,7 +136,7 @@ def test_reference_fixture_exists_for_current_version():
 
 def test_repository_reports_migration(tmp_path, valid_document):
     """Liga o repositório a um migrador simulado: arquivo 'antigo' com campo renomeado."""
-    old = _v1(valid_document)
+    old = copy.deepcopy(valid_document)
     old["titulo_antigo"] = old.pop("name")
     path = tmp_path / "antigo.aceclip"
     path.write_text(json.dumps(old), encoding="utf-8")

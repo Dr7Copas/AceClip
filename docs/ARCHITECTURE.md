@@ -99,7 +99,7 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - `app/ui/dialogs/new_project_dialog.py`: nome, taxa de quadros e resolução, com padrões vindos das configurações.
 - `core/application.py::create_main_window` entrega à janela só serviços da aplicação (a interface não importa `app.core`).
 - Os cartões “Gameplay Clips / Music Edits / Manual Editor — Em desenvolvimento” saíram da tela inicial; voltam quando os módulos existirem (Fases 3–5).
-- Limitações: abrir/salvar rodam na thread da interface (arquivos pequenos hoje); não abre `.aceclip` passado na linha de comando; atalhos e textos ainda não revisados para acessibilidade; aparência só verificada em modo offscreen.
+- Limitações: abrir/salvar rodam na thread da interface; abrir um projeto com mídia verifica o disco para cada caminho (pode travar em unidade de rede desconectada; decidir na 2.5); não abre `.aceclip` passado na linha de comando; atalhos e textos ainda não revisados para acessibilidade; aparência só verificada em modo offscreen.
 
 ## Tela de configurações (implementada na Fase 1.8)
 - `app/ui/dialogs/settings_dialog.py`: taxa de quadros e resolução padrão de novos projetos e limite de projetos recentes (1–50). Só coleta valores; `MainWindow.edit_settings` grava via `SettingsUseCases.update` e mostra `PreferencesOperationError` ao usuário (o valor anterior é mantido).
@@ -120,7 +120,7 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - `operations.py`: adicionar, mover, aparar início/fim (limitado à mídia e aos vizinhos), dividir e apagar, sempre no grupo vinculado. Sem edição em cascata (ripple).
 - `AceClipProject` é dono de `media` e `timeline`: `add_media`, `remove_media` (recusa mídia em uso) e `set_timeline` (valida e marca a alteração). A taxa de quadros não muda com clipes na timeline.
 - `app/application/commands/timeline.py`: um comando por edição e `execute(projeto, comando)`. `AddMediaToTimeline` cria vídeo e áudios vinculados e as trilhas que faltarem. Sem histórico de desfazer (Fase 3).
-- Ainda sem interface e sem gravação no `.aceclip`: o formato v1 **recusa** salvar um projeto com mídia ou clipes, em vez de perder dados (2.4 cria o v2).
+- Gravação no `.aceclip` v2 (2.4): `project_files/schema_v2.py` e `codec_media.py`; ver `PROJECT_FORMAT.md`. Ainda sem interface.
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

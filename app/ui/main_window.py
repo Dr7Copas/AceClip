@@ -243,6 +243,16 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(message)
         self._update_export_action()
 
+    def _update_history_actions(self) -> None:
+        history = self.workspace.history
+        for item, verb, label in (
+            (self.undo_action, "&Desfazer", history.undo_label),
+            (self.redo_action, "&Refazer", history.redo_label),
+        ):
+            item.setEnabled(label is not None)
+            item.setText(f"{verb}: {label}" if label else verb)
+        self.editor_screen.timeline_panel.set_history(history.undo_label, history.redo_label)
+
     def _update_export_action(self) -> None:
         reason = None if self._export.available else self._export.unavailable_reason
         self.editor_screen.set_export_unavailable(reason)
@@ -274,6 +284,13 @@ class MainWindow(QMainWindow):
             item.triggered.connect(lambda _checked=False: slot())
             return item
 
+        self.undo_action = action("&Desfazer", self.workspace.undo)
+        self.undo_action.setShortcuts([QKeySequence("Ctrl+Z")])
+        self.redo_action = action("&Refazer", self.workspace.redo)
+        self.redo_action.setShortcuts([QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")])
+        timeline = self.editor_screen.timeline_panel
+        timeline.undo_requested.connect(self.workspace.undo)
+        timeline.redo_requested.connect(self.workspace.redo)
         self.new_action = action("&Novo projeto…", self.new_project, QKeySequence.StandardKey.New)
         self.open_action = action(
             "&Abrir projeto…", self.workspace.open_project, QKeySequence.StandardKey.Open
@@ -301,6 +318,9 @@ class MainWindow(QMainWindow):
         file_menu.addAction(self.settings_action)
         file_menu.addSeparator()
         file_menu.addAction(self.quit_action)
+
+        edit_menu = self.menuBar().addMenu("&Editar")
+        edit_menu.addActions([self.undo_action, self.redo_action])
 
     def _connect_start_screen(self) -> None:
         self.start_screen.new_requested.connect(self.new_project)
@@ -533,6 +553,7 @@ class MainWindow(QMainWindow):
             self._shown_document = document
         self._update_import_controls()
         self._update_export_action()
+        self._update_history_actions()
         if document is None:
             self.setWindowTitle(APP_TITLE)
             self.setWindowModified(False)

@@ -119,7 +119,7 @@ Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e
 - Regras: sem sobreposição na mesma trilha; clipe só em trilha do mesmo tipo; clipes vinculados têm a mesma mídia, posição, duração e `source_in`; o clipe não passa do fim da mídia (apenas quadros completos) e a faixa usada precisa existir.
 - `operations.py`: adicionar, mover, aparar início/fim (limitado à mídia e aos vizinhos), dividir e apagar, sempre no grupo vinculado. Sem edição em cascata (ripple).
 - `AceClipProject` é dono de `media` e `timeline`: `add_media`, `remove_media` (recusa mídia em uso) e `set_timeline` (valida e marca a alteração). A taxa de quadros não muda com clipes na timeline.
-- `app/application/commands/timeline.py`: um comando por edição e `execute(projeto, comando)`. `AddMediaToTimeline` cria vídeo e áudios vinculados e as trilhas que faltarem. Sem histórico de desfazer (Fase 3).
+- `app/application/commands/timeline.py`: um comando por edição e `execute(projeto, comando)`. `AddMediaToTimeline` cria vídeo e áudios vinculados e as trilhas que faltarem. Cada comando tem um rótulo, usado em desfazer/refazer (3.2).
 - Gravação no `.aceclip` v2 (2.4): `project_files/schema_v2.py` e `codec_media.py`; ver `PROJECT_FORMAT.md`. Ainda sem interface.
 
 ## Importação de mídia (implementada na Fase 2.5)
@@ -141,7 +141,7 @@ Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e
 - Gestos: clique seleciona (realça os vinculados); clique na régua ou no vazio move o cursor; arrastar o corpo move; arrastar as bordas apara; S divide no cursor; Del apaga; Esc cancela o arraste; setas/Home/End movem o cursor; Ctrl+rolagem ou −/+ faz zoom. Mídia entra por "Adicionar à timeline" (ou duplo clique), sempre depois do último clipe.
 - Vídeo aparece em cima (a última trilha de vídeo primeiro), áudio embaixo. Soltar onde o domínio não permite devolve o clipe e mostra o motivo na barra. Uma timeline longa entra com o zoom ajustado à largura. Editar a timeline não reconstrói a lista de mídia nem consulta o disco de novo.
 - Seleção e cursor são estado só da interface; o preview (2.8) vai usar o mesmo cursor.
-- Limitações: sem desfazer; sem encaixe magnético (snapping é Fase 3), então encostar dois clipes pelo mouse exige zoom; sem criar/remover trilhas; sem arrastar mídia da lista; sem miniaturas nos clipes.
+- Limitações: sem encaixe magnético (snapping é Fase 3), então encostar dois clipes pelo mouse exige zoom; sem criar/remover trilhas; sem arrastar mídia da lista; sem miniaturas nos clipes.
 
 ## Preview (implementado na Fase 2.8)
 - `application/use_cases/preview.py` (sem Qt): `preview_at(projeto, quadro)` diz que arquivo, instante exato e faixa de áudio mostrar. Vale o clipe da última trilha de vídeo; o som é o do áudio vinculado; sem vídeo, o primeiro clipe de áudio; sem nada, tela preta.
@@ -158,6 +158,13 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Propriedades (`ui/screens/inspector.py`): dados do projeto, ou do clipe selecionado (tipo, início, duração e trecho do original). Só leitura.
 - Tema em `ui/style.py`: cinza escuro com laranja dourado; texto escuro sobre o dourado. Fonte do sistema, sem ícones ou fontes de terceiros.
 - Só aparecem controles de funções que existem.
+
+## Desfazer e refazer (implementado na Fase 3.2)
+- `domain/project/state.py::ProjectState`: cópia imutável do que o usuário edita (nome, formato, mídia, timeline). `AceClipProject.state()` / `restore()` (valida antes de aplicar).
+- `application/use_cases/history.py`: pilhas com o estado anterior de cada ação, até 200. O `Workspace` registra uma entrada por ação (um lote de importação é uma só; comando recusado ou sem efeito não registra) e limpa o histórico ao criar, abrir ou fechar; salvar não apaga.
+- “Alterações não salvas” compara o **conteúdo** com o do último salvamento: desfazer até lá volta a contar como salvo. Projeto nunca salvo continua não salvo.
+- Menu Editar e botões na timeline, com o nome da ação; Ctrl+Z, Ctrl+Y e Ctrl+Shift+Z.
+- Limitações: o histórico não é gravado no arquivo; mudar o zoom, a seleção ou o cursor não é uma ação.
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

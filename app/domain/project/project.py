@@ -15,6 +15,7 @@ from app.domain.errors import DomainValidationError
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
 from app.domain.project.resolution import Resolution
+from app.domain.project.state import ProjectState
 from app.domain.timeline import Timeline, validate_against_media
 
 DEFAULT_PROJECT_NAME = "Novo Projeto"
@@ -101,6 +102,24 @@ class AceClipProject:
     @property
     def media_by_id(self) -> dict[str, MediaSource]:
         return {source.media_id: source for source in self.media}
+
+    def state(self) -> ProjectState:
+        return ProjectState(self.name, self.frame_rate, self.resolution, self.media, self.timeline)
+
+    def restore(self, state: ProjectState, *, clock: Clock = utc_now) -> None:
+        """Volta o conteúdo a um estado anterior (desfazer/refazer), validando tudo antes."""
+        name = validate_project_name(state.name)
+        media = tuple(state.media)
+        validate_against_media(
+            state.timeline, {source.media_id: source for source in media}, state.frame_rate
+        )
+        modified_at = self._next_modified_at(clock)
+        self.name = name
+        self.frame_rate = state.frame_rate
+        self.resolution = state.resolution
+        self.media = media
+        self.timeline = state.timeline
+        self.modified_at = modified_at
 
     def add_media(self, source: MediaSource, *, clock: Clock = utc_now) -> None:
         if source.media_id in self.media_by_id:

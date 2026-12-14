@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 3 — Etapa 3.2 (desfazer e refazer)
+- Desfazer e refazer de importação, remoção de mídia e edições da timeline (menu Editar, botões e Ctrl+Z / Ctrl+Y).
+- Voltar ao conteúdo salvo conta como salvo.
+- 15 novos testes.
+
 ### Fase 3 — Etapa 3.1 (nova interface)
 - Visual cinza escuro com laranja dourado e tela em quatro áreas, com painel de propriedades, grade de mídia e controles de reprodução.
 - 2 novos testes.

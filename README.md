@@ -1,6 +1,6 @@
 # AceClip
 
-Editor de vídeo desktop para Windows 10/11 x64. Ainda não é um editor completo: hoje é possível criar, salvar e reabrir projetos `.aceclip`, importar vídeo e áudio, montar uma timeline básica (mover, aparar, dividir e apagar clipes) com preview, exportar em MP4 e ajustar os padrões de novos projetos. Não há desfazer.
+Editor de vídeo desktop para Windows 10/11 x64. Ainda não é um editor completo: hoje é possível criar, salvar e reabrir projetos `.aceclip`, importar vídeo e áudio, montar uma timeline básica (mover, aparar, dividir e apagar clipes) com preview, exportar em MP4 e ajustar os padrões de novos projetos. Há desfazer e refazer.
 
 ## Identidade oficial
 - Aplicativo/interface: **AceClip**

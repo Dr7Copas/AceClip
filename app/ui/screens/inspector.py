@@ -15,7 +15,6 @@ from app.ui.formatting import (
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
 EXPORT_HINT = "Exporte com o botão Exportar (MP4, pelo processador)."
-NO_UNDO_NOTE = "Não há desfazer: para reverter uma edição, feche o projeto sem salvar."
 
 
 def _value() -> QLabel:
@@ -93,7 +92,7 @@ class Inspector(QWidget):
 
     def set_export_unavailable(self, reason: str | None) -> None:
         """Só diz como exportar quando dá para exportar; senão, mostra o motivo."""
-        self.note_label.setText(f"{reason or EXPORT_HINT}\n\n{NO_UNDO_NOTE}")
+        self.note_label.setText(reason or EXPORT_HINT)
 
     def show_document(self, document: ProjectDocument) -> None:
         project = document.project

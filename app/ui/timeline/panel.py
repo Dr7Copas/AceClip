@@ -20,6 +20,8 @@ EMPTY_HINT = "Selecione uma mídia e use “Adicionar à timeline”."
 
 class TimelinePanel(QWidget):
     command_requested = Signal(object)  # TimelineCommand
+    undo_requested = Signal()
+    redo_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -29,6 +31,8 @@ class TimelinePanel(QWidget):
         layout.setContentsMargins(10, 8, 10, 8)
 
         bar = QHBoxLayout()
+        self.undo_button = QPushButton("Desfazer")
+        self.redo_button = QPushButton("Refazer")
         self.split_button = QPushButton("Dividir (S)")
         self.delete_button = QPushButton("Apagar (Del)")
         self.zoom_out_button = QPushButton("−")
@@ -37,6 +41,9 @@ class TimelinePanel(QWidget):
         self.position_label.setStyleSheet(MUTED_STYLE)
         self.hint_label = QLabel()
         self.hint_label.setStyleSheet(MUTED_STYLE)
+        bar.addWidget(self.undo_button)
+        bar.addWidget(self.redo_button)
+        bar.addSpacing(12)
         bar.addWidget(self.split_button)
         bar.addWidget(self.delete_button)
         bar.addSpacing(12)
@@ -47,6 +54,8 @@ class TimelinePanel(QWidget):
         bar.addWidget(self.zoom_out_button)
         bar.addWidget(self.zoom_in_button)
         for button in (
+            self.undo_button,
+            self.redo_button,
             self.split_button,
             self.delete_button,
             self.zoom_out_button,
@@ -68,6 +77,8 @@ class TimelinePanel(QWidget):
         self.view.selection_changed.connect(lambda _id: self._clear_message())
         self.view.edit_rejected.connect(self._show_message)
         self.view.zoom_requested.connect(self._zoom)
+        self.undo_button.clicked.connect(self.undo_requested)
+        self.redo_button.clicked.connect(self.redo_requested)
         self.split_button.clicked.connect(self.view.split_at_playhead)
         self.delete_button.clicked.connect(self.view.delete_selected)
         self.zoom_in_button.clicked.connect(lambda: self._zoom(1))
@@ -84,6 +95,15 @@ class TimelinePanel(QWidget):
         if not had_clips and self.view.duration > 0:
             self.view.fit_to(self.scroll.viewport().width())
         self._update_controls()
+
+    def set_history(self, undo: str | None, redo: str | None) -> None:
+        """Nomes das próximas ações de desfazer/refazer (None = não há)."""
+        for button, verb, label in (
+            (self.undo_button, "Desfazer", undo),
+            (self.redo_button, "Refazer", redo),
+        ):
+            button.setEnabled(label is not None)
+            button.setToolTip(f"{verb}: {label}" if label else f"Nada para {verb.lower()}")
 
     def reset(self) -> None:
         self.view.set_project(None)

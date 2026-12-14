@@ -1,0 +1,21 @@
+"""Cópia imutável do que o usuário pode editar num projeto.
+
+Serve para desfazer e para saber se há alterações em relação ao último salvamento:
+voltar ao conteúdo salvo conta como salvo, mesmo que o relógio tenha avançado.
+"""
+
+from dataclasses import dataclass
+
+from app.domain.frame_rate import FrameRate
+from app.domain.media import MediaSource
+from app.domain.project.resolution import Resolution
+from app.domain.timeline import Timeline
+
+
+@dataclass(frozen=True)
+class ProjectState:
+    name: str
+    frame_rate: FrameRate
+    resolution: Resolution
+    media: tuple[MediaSource, ...]
+    timeline: Timeline

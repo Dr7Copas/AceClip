@@ -78,7 +78,7 @@ def test_add_media_notifies_and_skips_same_file_in_any_case(workspace, prober):
 def test_add_media_to_replaced_document_does_nothing(workspace, prober, prompts):
     old = workspace.document
     batch = MediaImporter(prober).read([PATHS[0]])
-    old.saved_modified_at = old.project.modified_at
+    old.mark_saved()
     workspace.new_project("Outro", FrameRate.FPS_30, Resolution.FULL_HD)
 
     assert workspace.add_media(old, batch.sources) == (0, 0)

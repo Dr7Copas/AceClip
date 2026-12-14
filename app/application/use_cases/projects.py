@@ -88,7 +88,7 @@ class ProjectUseCases:
         document = ProjectDocument(
             project=loaded.project,
             path=path,
-            saved_modified_at=loaded.project.modified_at,
+            saved_state=loaded.project.state(),
             pending_backup_version=loaded.source_version if loaded.migrated else None,
         )
         self._notify_used(path, loaded.project.name)
@@ -119,7 +119,7 @@ class ProjectUseCases:
             # Backup feito, ou salvo em outro lugar (original intacto): nada mais pendente.
             document.pending_backup_version = None
         document.path = target
-        document.saved_modified_at = document.project.modified_at
+        document.mark_saved()
         self._notify_used(target, document.project.name)
         return SaveResult(target, backup_path)
 

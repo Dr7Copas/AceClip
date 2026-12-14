@@ -898,3 +898,76 @@ def test_inspector_shows_clip_or_project_and_transport_shows_time(
     view.delete_selected()
 
     assert inspector.stack.currentWidget() is inspector.project_page
+
+
+# --- desfazer / refazer ---------------------------------------------------------------
+
+
+def test_undo_redo_actions_and_buttons(qtbot, window, new_requests, prompts, tmp_path):
+    create_project(window, new_requests)
+    panel = window.editor_screen.timeline_panel
+    assert not window.undo_action.isEnabled() and not panel.undo_button.isEnabled()
+
+    import_files(qtbot, window, prompts, tmp_path / "a.mp4")
+    wait_thumbnails(qtbot, window)
+    window.editor_screen.media_panel.media_list.setCurrentRow(0)
+    window.editor_screen.media_panel.add_button.click()
+
+    assert window.undo_action.text() == "&Desfazer: adicionar à timeline"
+    assert panel.undo_button.toolTip() == "Desfazer: adicionar à timeline"
+    panel.undo_button.click()
+    assert timeline_clips(window) == []
+    assert window.redo_action.isEnabled()
+    window.redo_action.trigger()
+    assert len(timeline_clips(window)) == 2
+
+
+def test_undoing_an_import_and_redoing_restores_list_and_thumbnail(
+    qtbot, window, services, new_requests, prompts, tmp_path
+):
+    create_project(window, new_requests)
+    import_files(qtbot, window, prompts, tmp_path / "a.mp4")
+    wait_thumbnails(qtbot, window)
+
+    window.undo_action.trigger()
+    assert media_texts(window) == []
+    window.redo_action.trigger()
+    wait_thumbnails(qtbot, window)
+
+    assert len(media_texts(window)) == 1
+    assert icon_is_red(window)
+    assert window.editor_screen.inspector.stack.currentIndex() == 0
+
+
+def test_undo_to_saved_state_clears_the_modified_mark(
+    qtbot, window, new_requests, prompts, tmp_path
+):
+    create_project(window, new_requests)
+    import_files(qtbot, window, prompts, tmp_path / "a.mp4")
+    prompts.save_paths.append(tmp_path / "p")
+    window.save_action.trigger()
+    window.editor_screen.media_panel.media_list.setCurrentRow(0)
+    window.editor_screen.media_panel.add_button.click()
+    assert window.isWindowModified()
+
+    window.undo_action.trigger()
+
+    assert not window.isWindowModified()
+    assert window.editor_screen.state_label.text() == "Salvo"
+
+
+def test_undo_shortcut_works_from_the_timeline(qtbot, window, new_requests, prompts, tmp_path):
+    create_project(window, new_requests)
+    import_files(qtbot, window, prompts, tmp_path / "a.mp4")
+    window.show()
+    qtbot.waitExposed(window)
+    window.activateWindow()
+    qtbot.waitUntil(window.isActiveWindow, timeout=WAIT_MS)
+    view = window.editor_screen.timeline_panel.view
+    view.setFocus()
+
+    qtbot.keyClick(view, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+
+    qtbot.waitUntil(lambda: media_texts(window) == [], timeout=WAIT_MS)
+    qtbot.keyClick(view, Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)
+    qtbot.waitUntil(lambda: len(media_texts(window)) == 1, timeout=WAIT_MS)

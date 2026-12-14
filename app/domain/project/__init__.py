@@ -8,12 +8,14 @@ from app.domain.project.project import (
     validate_project_name,
 )
 from app.domain.project.resolution import Resolution
+from app.domain.project.state import ProjectState
 
 __all__ = [
     "DEFAULT_PROJECT_NAME",
     "MAX_NAME_LENGTH",
     "AceClipProject",
     "FrameRate",
+    "ProjectState",
     "Resolution",
     "new_project_id",
     "validate_project_id",

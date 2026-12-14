@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from fractions import Fraction
-from typing import Protocol
+from typing import ClassVar, Protocol
 
 from app.domain.media import MediaSource
 from app.domain.project import AceClipProject
@@ -31,6 +31,8 @@ from app.domain.timeline import (
 
 
 class TimelineCommand(Protocol):
+    label: ClassVar[str]  # nome da ação, mostrado em desfazer/refazer
+
     def apply(self, project: AceClipProject) -> Timeline: ...
 
 
@@ -50,6 +52,8 @@ class AddMediaToTimeline:
     Sem ``start``, vai depois do último clipe. Cria as trilhas que faltarem, para
     nunca descartar uma faixa de áudio (ex.: jogo e microfone).
     """
+
+    label: ClassVar[str] = "adicionar à timeline"
 
     media_id: str
     start: int | None = None
@@ -94,6 +98,7 @@ class AddMediaToTimeline:
 
 @dataclass(frozen=True)
 class MoveClip:
+    label: ClassVar[str] = "mover clipe"
     clip_id: str
     start: int
     track_id: str | None = None
@@ -104,6 +109,7 @@ class MoveClip:
 
 @dataclass(frozen=True)
 class TrimClipStart:
+    label: ClassVar[str] = "aparar início"
     clip_id: str
     start: int
 
@@ -113,6 +119,7 @@ class TrimClipStart:
 
 @dataclass(frozen=True)
 class TrimClipEnd:
+    label: ClassVar[str] = "aparar fim"
     clip_id: str
     end: int
 
@@ -124,6 +131,7 @@ class TrimClipEnd:
 
 @dataclass(frozen=True)
 class SplitClip:
+    label: ClassVar[str] = "dividir clipe"
     clip_id: str
     frame: int
 
@@ -133,6 +141,7 @@ class SplitClip:
 
 @dataclass(frozen=True)
 class DeleteClip:
+    label: ClassVar[str] = "apagar clipe"
     clip_id: str
 
     def apply(self, project: AceClipProject) -> Timeline:

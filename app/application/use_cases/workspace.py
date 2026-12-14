@@ -11,12 +11,13 @@ from pathlib import Path
 
 from app.application.commands.timeline import TimelineCommand, execute
 from app.application.ports import CloseDecision, UserPrompts
+from app.application.use_cases.history import History
 from app.application.use_cases.project_document import ProjectDocument
 from app.application.use_cases.projects import ProjectOperationError, ProjectUseCases
 from app.domain.errors import DomainValidationError
 from app.domain.media import MediaSource
 from app.domain.preferences import path_key
-from app.domain.project import FrameRate, Resolution
+from app.domain.project import FrameRate, ProjectState, Resolution
 
 WorkspaceListener = Callable[[ProjectDocument | None], None]
 
@@ -28,6 +29,7 @@ class Workspace:
         self._document: ProjectDocument | None = None
         self._listeners: list[WorkspaceListener] = []
         self._last_dir: Path | None = None
+        self.history = History()
 
     @property
     def document(self) -> ProjectDocument | None:
@@ -106,6 +108,7 @@ class Workspace:
         """
         if document is not self._document:
             return 0, 0
+        before = document.project.state()
         known = {path_key(source.path) for source in document.project.media}
         added = skipped = 0
         for source in sources:
@@ -116,6 +119,7 @@ class Workspace:
             known.add(path_key(source.path))
             added += 1
         if added:
+            self.history.record("importar mídia", before)  # o lote inteiro é uma ação
             self._notify()
         return added, skipped
 
@@ -123,11 +127,13 @@ class Workspace:
         document = self._document
         if document is None:
             return False
+        before = document.project.state()
         try:
             document.project.remove_media(media_id)
         except DomainValidationError as error:
             self._prompts.show_error("Remover mídia", str(error))
             return False
+        self.history.record("remover mídia", before)
         self._notify()
         return True
 
@@ -137,11 +143,32 @@ class Workspace:
         document = self._document
         if document is None:
             return False
+        before = document.project.state()
         try:
             execute(document.project, command)
         except DomainValidationError as error:
             self._prompts.show_error("Timeline", str(error))
             return False
+        if document.project.state() != before:
+            self.history.record(command.label, before)
+        self._notify()
+        return True
+
+    # --- desfazer / refazer ---
+    def undo(self) -> bool:
+        return self._travel(self.history.undo)
+
+    def redo(self) -> bool:
+        return self._travel(self.history.redo)
+
+    def _travel(self, step: Callable[[ProjectState], ProjectState | None]) -> bool:
+        document = self._document
+        if document is None:
+            return False
+        state = step(document.project.state())
+        if state is None:
+            return False
+        document.project.restore(state)
         self._notify()
         return True
 
@@ -167,6 +194,7 @@ class Workspace:
 
     def _set_document(self, document: ProjectDocument | None) -> None:
         self._document = document
+        self.history.clear()  # o histórico é do documento aberto; salvar não o apaga
         self._notify()
 
     def _notify(self) -> None:

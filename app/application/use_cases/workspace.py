@@ -1,0 +1,131 @@
+"""Projeto aberto na janela e os fluxos novo/abrir/salvar/fechar (sem Qt).
+
+Regra única de proteção: antes de substituir ou fechar um projeto com alterações não
+salvas (inclusive um projeto novo nunca salvo), o usuário escolhe Salvar, Descartar ou
+Cancelar. Falhas são mostradas via ``UserPrompts.show_error`` e os métodos devolvem
+``False``; nada aqui levanta erro para a interface.
+"""
+
+from collections.abc import Callable
+from pathlib import Path
+
+from app.application.ports import CloseDecision, UserPrompts
+from app.application.use_cases.project_document import ProjectDocument
+from app.application.use_cases.projects import ProjectOperationError, ProjectUseCases
+from app.domain.project import FrameRate, Resolution
+
+WorkspaceListener = Callable[[ProjectDocument | None], None]
+
+
+class Workspace:
+    def __init__(self, projects: ProjectUseCases, prompts: UserPrompts) -> None:
+        self._projects = projects
+        self._prompts = prompts
+        self._document: ProjectDocument | None = None
+        self._listeners: list[WorkspaceListener] = []
+        self._last_dir: Path | None = None
+
+    @property
+    def document(self) -> ProjectDocument | None:
+        return self._document
+
+    @property
+    def needs_save_prompt(self) -> bool:
+        return self._document is not None and self._document.has_unsaved_changes
+
+    def subscribe(self, listener: WorkspaceListener) -> None:
+        """``listener(documento | None)`` é chamado a cada mudança de estado."""
+        self._listeners.append(listener)
+
+    # --- fluxos ---
+    def new_project(self, name: str, frame_rate: FrameRate, resolution: Resolution) -> bool:
+        if not self.release_current():
+            return False
+        try:
+            document = self._projects.create(name, frame_rate, resolution)
+        except ProjectOperationError as error:
+            self._prompts.show_error("Novo projeto", error.message)
+            return False
+        self._set_document(document)
+        return True
+
+    def open_project(self, path: Path | None = None) -> bool:
+        """Sem ``path``, pergunta ao usuário. O projeto atual só é trocado se abrir der certo."""
+        if not self.release_current():
+            return False
+        if path is None:
+            path = self._prompts.choose_project_to_open(self._last_dir)
+            if path is None:
+                return False
+        try:
+            document = self._projects.open(path)
+        except ProjectOperationError as error:
+            self._prompts.show_error("Abrir projeto", error.message)
+            return False
+        self._set_document(document)
+        return True
+
+    def save(self) -> bool:
+        document = self._document
+        if document is None:
+            return False
+        if document.path is None:
+            return self.save_as()
+        return self._write(lambda: self._projects.save(document))
+
+    def save_as(self) -> bool:
+        document = self._document
+        if document is None:
+            return False
+        folder = document.path.parent if document.path else (self._last_dir or Path.home())
+        suggested = folder / f"{_safe_file_name(document.display_name)}.aceclip"
+        target = self._prompts.choose_save_path(suggested)
+        if target is None:
+            return False
+        return self._write(lambda: self._projects.save_as(document, target))
+
+    def close_project(self) -> bool:
+        if not self.release_current():
+            return False
+        if self._document is not None:
+            self._set_document(None)
+        return True
+
+    def release_current(self) -> bool:
+        """Pode descartar o projeto atual? Pergunta se houver alterações não salvas."""
+        if not self.needs_save_prompt:
+            return True
+        assert self._document is not None
+        decision = self._prompts.ask_unsaved_changes(self._document.display_name)
+        if decision is CloseDecision.SAVE:
+            return self.save()
+        return decision is CloseDecision.DISCARD
+
+    # --- interno ---
+    def _write(self, operation: Callable[[], object]) -> bool:
+        try:
+            operation()
+        except ProjectOperationError as error:
+            self._prompts.show_error("Salvar projeto", error.message)
+            return False
+        self._notify()
+        return True
+
+    def _set_document(self, document: ProjectDocument | None) -> None:
+        self._document = document
+        self._notify()
+
+    def _notify(self) -> None:
+        if self._document is not None and self._document.path is not None:
+            self._last_dir = self._document.path.parent
+        for listener in list(self._listeners):
+            listener(self._document)
+
+
+_FORBIDDEN_IN_FILE_NAMES = '<>:"/\\|?*'
+
+
+def _safe_file_name(name: str) -> str:
+    cleaned = "".join("_" if c in _FORBIDDEN_IN_FILE_NAMES or ord(c) < 32 else c for c in name)
+    cleaned = cleaned.strip().rstrip(".")
+    return cleaned or "Projeto"

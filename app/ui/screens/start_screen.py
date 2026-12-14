@@ -1,0 +1,122 @@
+"""Tela inicial: novo projeto, abrir projeto e projetos recentes.
+
+Só exibe e emite sinais; quem carrega a lista e decide o que fazer é a ``MainWindow``.
+"""
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QAction
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from app.application.use_cases import RecentProjectEntry
+from app.ui.style import HEADING_STYLE, MUTED_STYLE, TITLE_STYLE
+
+MISSING_SUFFIX = " — arquivo não encontrado"
+
+
+class StartScreen(QWidget):
+    new_requested = Signal()
+    open_requested = Signal()
+    recent_activated = Signal(object)  # RecentProjectEntry
+    recent_remove_requested = Signal(object)  # RecentProjectEntry
+    clear_recent_requested = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(36, 28, 36, 28)
+        layout.setSpacing(14)
+
+        title = QLabel("AceClip")
+        title.setStyleSheet(TITLE_STYLE)
+        layout.addWidget(title)
+
+        actions = QHBoxLayout()
+        self.new_button = QPushButton("Novo projeto")
+        self.open_button = QPushButton("Abrir projeto…")
+        self.new_button.clicked.connect(self.new_requested)
+        self.open_button.clicked.connect(self.open_requested)
+        actions.addWidget(self.new_button)
+        actions.addWidget(self.open_button)
+        actions.addStretch()
+        layout.addLayout(actions)
+
+        recent_header = QHBoxLayout()
+        recent_title = QLabel("Projetos recentes")
+        recent_title.setStyleSheet(HEADING_STYLE)
+        recent_header.addWidget(recent_title)
+        recent_header.addStretch()
+        self.clear_button = QPushButton("Limpar lista")
+        self.clear_button.clicked.connect(self.clear_recent_requested)
+        recent_header.addWidget(self.clear_button)
+        layout.addLayout(recent_header)
+
+        self.status_label = QLabel()
+        self.status_label.setStyleSheet(MUTED_STYLE)
+        self.status_label.setWordWrap(True)
+        layout.addWidget(self.status_label)
+
+        self.recent_list = QListWidget()
+        self.recent_list.itemActivated.connect(self._on_item_activated)
+        self.recent_list.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
+        remove_action = QAction("Remover da lista", self.recent_list)
+        remove_action.triggered.connect(self._on_remove_selected)
+        self.recent_list.addAction(remove_action)
+        layout.addWidget(self.recent_list, 1)
+
+        self.set_loading()
+
+    # --- estado exibido ---
+    def set_loading(self) -> None:
+        self.recent_list.clear()
+        self.recent_list.hide()
+        self.clear_button.setEnabled(False)
+        self.status_label.setText("Carregando projetos recentes…")
+        self.status_label.show()
+
+    def set_entries(self, entries: list[RecentProjectEntry]) -> None:
+        self.recent_list.clear()
+        for entry in entries:
+            text = f"{entry.name}\n{entry.path}"
+            if not entry.exists:
+                text += MISSING_SUFFIX
+            item = QListWidgetItem(text)
+            item.setData(Qt.ItemDataRole.UserRole, entry)
+            item.setToolTip(str(entry.path))
+            if not entry.exists:
+                item.setForeground(Qt.GlobalColor.gray)
+            self.recent_list.addItem(item)
+        has_entries = bool(entries)
+        self.recent_list.setVisible(has_entries)
+        self.clear_button.setEnabled(has_entries)
+        self.status_label.setText("" if has_entries else "Nenhum projeto recente.")
+        self.status_label.setVisible(not has_entries)
+
+    def set_error(self, message: str) -> None:
+        self.recent_list.clear()
+        self.recent_list.hide()
+        self.clear_button.setEnabled(False)
+        self.status_label.setText(f"Não foi possível carregar os projetos recentes: {message}")
+        self.status_label.show()
+
+    def entries(self) -> list[RecentProjectEntry]:
+        return [
+            self.recent_list.item(i).data(Qt.ItemDataRole.UserRole)
+            for i in range(self.recent_list.count())
+        ]
+
+    # --- interno ---
+    def _on_item_activated(self, item: QListWidgetItem) -> None:
+        self.recent_activated.emit(item.data(Qt.ItemDataRole.UserRole))
+
+    def _on_remove_selected(self) -> None:
+        item = self.recent_list.currentItem()
+        if item is not None:
+            self.recent_remove_requested.emit(item.data(Qt.ItemDataRole.UserRole))

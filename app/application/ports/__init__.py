@@ -1,7 +1,15 @@
 """Interfaces (portas) que a camada de aplicação usa; implementações vêm da infraestrutura
-e são ligadas em ``app/core/bootstrap.py``."""
+(ou da interface, no caso de ``UserPrompts``) e são ligadas em ``app/core/bootstrap.py``."""
 
 from app.application.ports.preferences_store import RecentProjectsStore, SettingsStore
 from app.application.ports.project_store import LoadedProjectFile, ProjectStore
+from app.application.ports.user_prompts import CloseDecision, UserPrompts
 
-__all__ = ["LoadedProjectFile", "ProjectStore", "RecentProjectsStore", "SettingsStore"]
+__all__ = [
+    "CloseDecision",
+    "LoadedProjectFile",
+    "ProjectStore",
+    "RecentProjectsStore",
+    "SettingsStore",
+    "UserPrompts",
+]

@@ -32,9 +32,13 @@ def get_or_create_qt_application(argv: Sequence[str]) -> QApplication:
 
 
 def create_main_window(context: AppContext) -> MainWindow:
-    # O contexto chegará aos widgets via controladores/serviços nas próximas etapas.
-    del context
-    return MainWindow()
+    # A interface não importa ``app.core``: recebe só os serviços da aplicação.
+    return MainWindow(
+        projects=context.projects,
+        recent_projects=context.recent_projects,
+        settings=context.settings,
+        tasks=context.tasks,
+    )
 
 
 def shutdown_services(context: AppContext) -> None:

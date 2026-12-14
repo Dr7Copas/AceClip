@@ -1,66 +1,186 @@
-from PySide6.QtWidgets import (
-    QFrame,
-    QHBoxLayout,
-    QLabel,
-    QMainWindow,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
-)
+"""Janela principal: alterna entre a tela inicial e a tela do projeto.
 
-WINDOW_STYLESHEET = (
-    "QMainWindow,QWidget{background:#171a20;color:#edf0f5;} "
-    "QPushButton{padding:10px;background:#343c4b;border:0;border-radius:7px;} "
-    "QPushButton:disabled{color:#aab2c0;}"
+Uma única janela com ``QStackedWidget`` (sem janelas de topo extras). Os fluxos
+(novo/abrir/salvar/fechar e a pergunta sobre alterações não salvas) ficam em
+``Workspace``; aqui só se liga menus, telas e diálogos.
+"""
+
+from collections.abc import Callable
+
+from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
+from PySide6.QtWidgets import QDialog, QMainWindow, QStackedWidget, QWidget
+
+from app.application.ports import UserPrompts
+from app.application.task_manager import TaskManager
+from app.application.use_cases import (
+    PreferencesOperationError,
+    ProjectDocument,
+    ProjectUseCases,
+    RecentProjectEntry,
+    RecentProjectsUseCases,
+    SettingsUseCases,
+    Workspace,
 )
+from app.domain.preferences import AppSettings
+from app.ui.dialogs import NewProjectDialog, NewProjectRequest, QtUserPrompts
+from app.ui.screens import EditorScreen, StartScreen
+from app.ui.style import WINDOW_STYLESHEET
+from app.ui.tasks import TaskRunner
+
+APP_TITLE = "AceClip"
+
+AskNewProject = Callable[[AppSettings, QWidget], NewProjectRequest | None]
+
+
+def ask_new_project_with_dialog(defaults: AppSettings, parent: QWidget) -> NewProjectRequest | None:
+    dialog = NewProjectDialog(defaults, parent)
+    if dialog.exec() != QDialog.DialogCode.Accepted:
+        return None
+    return dialog.request()
 
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(
+        self,
+        projects: ProjectUseCases,
+        recent_projects: RecentProjectsUseCases,
+        settings: SettingsUseCases,
+        tasks: TaskManager,
+        *,
+        prompts: UserPrompts | None = None,
+        ask_new_project: AskNewProject = ask_new_project_with_dialog,
+    ) -> None:
         super().__init__()
-        self.setWindowTitle("AceClip")
+        self.setWindowTitle(APP_TITLE)
         self.resize(1280, 800)
         self.setMinimumSize(960, 600)
-        root = QWidget()
-        layout = QVBoxLayout(root)
-        layout.setContentsMargins(36, 28, 36, 28)
-        heading = QHBoxLayout()
-        title = QLabel("AceClip")
-        title.setStyleSheet("font-size: 30px; font-weight: 700;")
-        heading.addWidget(title)
-        heading.addStretch()
-        layout.addLayout(heading)
-        intro = QLabel("O que você deseja criar?")
-        intro.setStyleSheet("font-size: 22px; font-weight: 600;")
-        layout.addWidget(intro)
-        cards = QHBoxLayout()
-        for name, description in [
-            ("Gameplay Clips", "Encontre momentos importantes e crie clipes."),
-            ("Music Edits", "Monte vídeos sincronizados com música."),
-            ("Manual Editor", "Edite em uma timeline multipista."),
-        ]:
-            card = QFrame()
-            card.setStyleSheet("background:#252a35; border:1px solid #3a4250; border-radius:12px;")
-            box = QVBoxLayout(card)
-            label = QLabel(name)
-            label.setStyleSheet("font-size:18px; font-weight:600;")
-            detail = QLabel(description)
-            detail.setWordWrap(True)
-            button = QPushButton("Em desenvolvimento")
-            button.setEnabled(False)
-            box.addWidget(label)
-            box.addWidget(detail)
-            box.addStretch()
-            box.addWidget(button)
-            cards.addWidget(card)
-        layout.addLayout(cards)
-        note = QLabel(
-            "Fundação inicial: os módulos de edição, análise e renderização "
-            "serão implementados por etapas."
-        )
-        note.setWordWrap(True)
-        note.setStyleSheet("color:#aab2c0;")
-        layout.addWidget(note)
-        layout.addStretch()
-        self.setCentralWidget(root)
         self.setStyleSheet(WINDOW_STYLESHEET)
+
+        self._recent = recent_projects
+        self._settings = settings
+        self._prompts = prompts or QtUserPrompts(self)
+        self._ask_new_project = ask_new_project
+        self._runner = TaskRunner(tasks, self)
+        self._recent_request = 0
+        self.workspace = Workspace(projects, self._prompts)
+
+        self.start_screen = StartScreen()
+        self.editor_screen = EditorScreen()
+        self._stack = QStackedWidget()
+        self._stack.addWidget(self.start_screen)
+        self._stack.addWidget(self.editor_screen)
+        self.setCentralWidget(self._stack)
+
+        self._create_actions()
+        self._connect_start_screen()
+        self.workspace.subscribe(self._on_document_changed)
+        self._on_document_changed(None)
+
+    # --- ações e menus ---
+    def _create_actions(self) -> None:
+        def action(text: str, slot: Callable[[], object], shortcut=None) -> QAction:
+            item = QAction(text, self)
+            if shortcut is not None:
+                item.setShortcut(shortcut)
+            item.triggered.connect(lambda _checked=False: slot())
+            return item
+
+        self.new_action = action("&Novo projeto…", self.new_project, QKeySequence.StandardKey.New)
+        self.open_action = action(
+            "&Abrir projeto…", self.workspace.open_project, QKeySequence.StandardKey.Open
+        )
+        self.save_action = action("&Salvar", self.workspace.save, QKeySequence.StandardKey.Save)
+        self.save_as_action = action(
+            "Salvar &como…", self.workspace.save_as, QKeySequence("Ctrl+Shift+S")
+        )
+        self.close_project_action = action("&Fechar projeto", self.workspace.close_project)
+        self.quit_action = action("Sai&r", self.close, QKeySequence("Ctrl+Q"))
+
+        file_menu = self.menuBar().addMenu("&Arquivo")
+        file_menu.addActions([self.new_action, self.open_action])
+        file_menu.addSeparator()
+        file_menu.addActions([self.save_action, self.save_as_action])
+        file_menu.addSeparator()
+        file_menu.addAction(self.close_project_action)
+        file_menu.addSeparator()
+        file_menu.addAction(self.quit_action)
+
+    def _connect_start_screen(self) -> None:
+        self.start_screen.new_requested.connect(self.new_project)
+        self.start_screen.open_requested.connect(lambda: self.workspace.open_project())
+        self.start_screen.recent_activated.connect(self._open_recent)
+        self.start_screen.recent_remove_requested.connect(self._remove_recent)
+        self.start_screen.clear_recent_requested.connect(self._clear_recent)
+
+    # --- fluxos ---
+    def new_project(self) -> bool:
+        request = self._ask_new_project(self._settings.current, self)
+        if request is None:
+            return False
+        return self.workspace.new_project(request.name, request.frame_rate, request.resolution)
+
+    def refresh_recent_projects(self) -> None:
+        """Carrega a lista em background: checar arquivos pode demorar (unidades de rede)."""
+        self._recent_request += 1
+        request = self._recent_request
+
+        def show(entries: list[RecentProjectEntry]) -> None:
+            if request == self._recent_request:  # ignora respostas antigas
+                self.start_screen.set_entries(entries)
+
+        def fail(message: str) -> None:
+            if request == self._recent_request:
+                self.start_screen.set_error(message)
+
+        self.start_screen.set_loading()
+        self._runner.run("Projetos recentes", self._recent.list, show, fail)
+
+    def _open_recent(self, entry: RecentProjectEntry) -> None:
+        if not entry.exists:
+            if self._prompts.confirm(
+                "Projeto não encontrado",
+                f"O arquivo não foi encontrado:\n{entry.path}\n\nRemover da lista de recentes?",
+            ):
+                self._remove_recent(entry)
+            return
+        self.workspace.open_project(entry.path)
+
+    def _remove_recent(self, entry: RecentProjectEntry) -> None:
+        self._change_recent(lambda: self._recent.remove(entry.path))
+
+    def _clear_recent(self) -> None:
+        if self._prompts.confirm("Limpar lista", "Remover todos os projetos recentes da lista?"):
+            self._change_recent(self._recent.clear)
+
+    def _change_recent(self, change: Callable[[], None]) -> None:
+        try:
+            change()
+        except PreferencesOperationError as error:
+            self._prompts.show_error("Projetos recentes", error.message)
+        self.refresh_recent_projects()
+
+    # --- estado ---
+    def _on_document_changed(self, document: ProjectDocument | None) -> None:
+        has_document = document is not None
+        for item in (self.save_action, self.save_as_action, self.close_project_action):
+            item.setEnabled(has_document)
+        if document is None:
+            self.setWindowTitle(APP_TITLE)
+            self.setWindowModified(False)
+            self._stack.setCurrentWidget(self.start_screen)
+            self.refresh_recent_projects()
+            return
+        self.setWindowTitle(f"{document.display_name}[*] — {APP_TITLE}")
+        self.setWindowModified(document.has_unsaved_changes)
+        self.editor_screen.show_document(document)
+        self._stack.setCurrentWidget(self.editor_screen)
+
+    @property
+    def current_screen(self) -> QWidget:
+        return self._stack.currentWidget()
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        if self.workspace.release_current():
+            event.accept()
+        else:
+            event.ignore()

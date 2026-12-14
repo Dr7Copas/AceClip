@@ -2,6 +2,15 @@
 
 ## Não lançado
 
+### Fase 1 — Etapa 1.7 (navegação na interface)
+- `Workspace` (aplicação, sem Qt): fluxos novo/abrir/salvar/salvar como/fechar com pergunta única sobre alterações não salvas; porta `UserPrompts`.
+- Janela única com tela inicial (Novo, Abrir, Projetos recentes carregados em background, arquivos ausentes marcados) e tela do projeto (dados do projeto e aviso de que mídia/timeline são da Fase 2).
+- Menu Arquivo com atalhos, título com indicador de alterações e proteção ao fechar a janela.
+- Diálogo de novo projeto com padrões das configurações.
+- `TaskRunner`: executa funções no `TaskManager` e entrega resultado/erro na thread da interface.
+- Removidos os cartões “Em desenvolvimento” da tela inicial.
+- 29 novos testes; os 2 testes antigos da janela foram reescritos (o que exigia os botões “Em desenvolvimento” foi substituído de propósito).
+
 ### Fase 1 — Etapa 1.6 (configurações e projetos recentes)
 - `AppSettings` e `RecentProjects` em `app/domain/preferences`; `path_key` unifica a comparação de caminhos (sem diferenciar maiúsculas).
 - `JsonPreferencesStore`: `settings.json` e `recent_projects.json` versionados em `config_dir`; arquivos inválidos preservados como `*.corrupt.json`, versões mais novas nunca sobrescritas; nada gravado até haver alteração.

@@ -1,0 +1,26 @@
+"""Porta de interação com o usuário (escolher arquivos, confirmar, avisar).
+
+A interface fornece a implementação (diálogos Qt); testes usam respostas programadas.
+"""
+
+from enum import Enum
+from pathlib import Path
+from typing import Protocol
+
+
+class CloseDecision(Enum):
+    SAVE = "save"
+    DISCARD = "discard"
+    CANCEL = "cancel"
+
+
+class UserPrompts(Protocol):
+    def ask_unsaved_changes(self, project_name: str) -> CloseDecision: ...
+
+    def choose_project_to_open(self, start_dir: Path | None) -> Path | None: ...
+
+    def choose_save_path(self, suggested: Path) -> Path | None: ...
+
+    def confirm(self, title: str, message: str) -> bool: ...
+
+    def show_error(self, title: str, message: str) -> None: ...

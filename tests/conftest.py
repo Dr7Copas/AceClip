@@ -29,3 +29,42 @@ def isolated_logging():
     sys.excepthook = previous_excepthook
     threading.excepthook = previous_threading_excepthook
     uninstall_qt_message_handler()
+
+
+class FakePrompts:
+    def __init__(self):
+        self.unsaved_answers = []
+        self.open_paths = []
+        self.save_paths = []
+        self.confirm_answers = []
+        self.errors = []
+        self.asked_unsaved = []
+        self.suggested_save_paths = []
+        self.confirmations = []
+        self.default_unsaved_answer = None  # usado quando unsaved_answers acaba
+
+    def ask_unsaved_changes(self, project_name):
+        self.asked_unsaved.append(project_name)
+        if not self.unsaved_answers and self.default_unsaved_answer is not None:
+            return self.default_unsaved_answer
+        return self.unsaved_answers.pop(0)
+
+    def choose_project_to_open(self, start_dir):
+        return self.open_paths.pop(0)
+
+    def choose_save_path(self, suggested):
+        self.suggested_save_paths.append(suggested)
+        return self.save_paths.pop(0)
+
+    def confirm(self, title, message):
+        self.confirmations.append(title)
+        return self.confirm_answers.pop(0)
+
+    def show_error(self, title, message):
+        self.errors.append((title, message))
+
+
+@pytest.fixture
+def prompts():
+    """``UserPrompts`` com respostas programadas (listas consumidas em ordem)."""
+    return FakePrompts()

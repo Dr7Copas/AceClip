@@ -1,0 +1,55 @@
+"""Implementação Qt de ``UserPrompts`` (diálogos modais nativos)."""
+
+from pathlib import Path
+
+from PySide6.QtWidgets import QFileDialog, QMessageBox, QWidget
+
+from app.application.ports import CloseDecision
+
+PROJECT_FILE_FILTER = "Projetos AceClip (*.aceclip)"
+
+
+class QtUserPrompts:
+    def __init__(self, parent: QWidget) -> None:
+        self._parent = parent
+
+    def ask_unsaved_changes(self, project_name: str) -> CloseDecision:
+        box = QMessageBox(self._parent)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle("Alterações não salvas")
+        box.setText(f"Salvar as alterações em “{project_name}”?")
+        box.setInformativeText("Se você não salvar, as alterações serão perdidas.")
+        save = box.addButton("Salvar", QMessageBox.ButtonRole.AcceptRole)
+        discard = box.addButton("Não salvar", QMessageBox.ButtonRole.DestructiveRole)
+        cancel = box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(save)
+        box.setEscapeButton(cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is save:
+            return CloseDecision.SAVE
+        if clicked is discard:
+            return CloseDecision.DISCARD
+        return CloseDecision.CANCEL
+
+    def choose_project_to_open(self, start_dir: Path | None) -> Path | None:
+        path, _ = QFileDialog.getOpenFileName(
+            self._parent,
+            "Abrir projeto",
+            str(start_dir or Path.home()),
+            PROJECT_FILE_FILTER,
+        )
+        return Path(path) if path else None
+
+    def choose_save_path(self, suggested: Path) -> Path | None:
+        path, _ = QFileDialog.getSaveFileName(
+            self._parent, "Salvar projeto como", str(suggested), PROJECT_FILE_FILTER
+        )
+        return Path(path) if path else None
+
+    def confirm(self, title: str, message: str) -> bool:
+        answer = QMessageBox.question(self._parent, title, message)
+        return answer == QMessageBox.StandardButton.Yes
+
+    def show_error(self, title: str, message: str) -> None:
+        QMessageBox.warning(self._parent, title, message)

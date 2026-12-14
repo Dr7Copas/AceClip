@@ -10,6 +10,7 @@ from app.application.use_cases.projects import (
     ProjectUseCases,
     SaveResult,
 )
+from app.application.use_cases.workspace import Workspace, WorkspaceListener
 
 __all__ = [
     "PreferencesOperationError",
@@ -20,4 +21,6 @@ __all__ = [
     "RecentProjectsUseCases",
     "SaveResult",
     "SettingsUseCases",
+    "Workspace",
+    "WorkspaceListener",
 ]

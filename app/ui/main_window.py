@@ -142,6 +142,7 @@ class MainWindow(QMainWindow):
         self._connect_media_panel()
         self.workspace.subscribe(self._on_document_changed)
         self._on_document_changed(None)
+        self._check_export()
 
     # --- preview ---
     def _connect_preview(self) -> None:
@@ -165,6 +166,23 @@ class MainWindow(QMainWindow):
         for widget in (self.export_progress, self.export_cancel_button):
             widget.hide()
             self.statusBar().addPermanentWidget(widget)
+
+    def _check_export(self) -> None:
+        """Detecta já na abertura se o FFmpeg consegue exportar, sem travar a janela."""
+        if not self._export.available:
+            return
+
+        def check(context: TaskContext) -> None:
+            self._export.check(context.raise_if_cancelled)
+
+        def failed(message: str) -> None:
+            self._export.disable(message)
+            self._update_export_action()
+            self.statusBar().showMessage(f"Exportação desabilitada: {message}")
+
+        self._export_runner.run_with_context(
+            "Verificar exportação", check, lambda _result: None, failed
+        )
 
     def export_video(self) -> None:
         document = self.workspace.document
@@ -224,6 +242,9 @@ class MainWindow(QMainWindow):
         self._update_export_action()
 
     def _update_export_action(self) -> None:
+        reason = None if self._export.available else self._export.unavailable_reason
+        self.editor_screen.set_export_unavailable(reason)
+        self.export_action.setStatusTip(reason or "")
         document = self.workspace.document
         self.export_action.setEnabled(
             document is not None

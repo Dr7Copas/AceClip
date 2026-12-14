@@ -5,7 +5,7 @@ Primeira versão implementada na Fase 2.9 (MP4, H.264 pelo processador e AAC).
 ## Fluxo
 1. `ExportService.prepare`: motor disponível, extensão `.mp4`, destino que não seja um dos arquivos originais, e `build_render_plan` (aplicação, puro). O plano é uma cópia imutável: editar o projeto durante a exportação não a afeta.
 2. Em background: arquivos ausentes e pasta inexistente são recusados.
-3. `FFmpegRenderer`: testa de verdade o codificador (`libx264` + `aac`) uma vez; monta uma entrada por trecho (busca precisa), escreve o grafo de filtros em arquivo (`-/filter_complex`, requer FFmpeg 7+) e roda o FFmpeg com `-progress pipe:1`.
+3. `FFmpegRenderer`: testa de verdade o codificador (grafo em arquivo, `libx264` + `aac`) uma vez, já na abertura do app; monta uma entrada por trecho (busca precisa), escreve o grafo de filtros em arquivo (`-/filter_complex`, requer FFmpeg 7+) e roda o FFmpeg com `-progress pipe:1`.
 4. Saída num temporário na pasta de destino, trocada pelo arquivo final só se tudo der certo; cancelamento e erro apagam o temporário.
 
 ## Regras da imagem e do som

@@ -148,3 +148,17 @@ def test_seek_time_never_lands_after_the_frame(frames):
     text = _seconds(exact)
 
     assert exact - Fraction(1, 1_000_000) < Fraction(text) <= exact
+
+
+def test_encoder_check_uses_the_same_features_as_export():
+    seen = {}
+
+    def runner(args, timeout, check_cancelled=None):
+        seen["args"] = args
+        seen["graph"] = Path(args[args.index("-/filter_complex") + 1]).read_text(encoding="utf-8")
+        return CommandResult(0, "", "")
+
+    renderer(Streamer(), runner).check_encoder()
+
+    assert "libx264" in seen["args"] and "aac" in seen["args"]
+    assert "[v]" in seen["graph"] and "[a]" in seen["graph"]

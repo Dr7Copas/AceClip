@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 2 — Etapa 2.10 (fechamento)
+- O app testa na abertura se o FFmpeg consegue exportar (versão 7+, libx264 e AAC) e desabilita a exportação com o motivo.
+- 3 novos testes.
+- **Fase 2 concluída** (itens que não entram: ver `ROADMAP.md`).
+
 ### Fase 2 — Etapa 2.9 (primeira exportação)
 - Arquivo → Exportar vídeo: MP4 (H.264 + AAC), progresso, cancelar, sem sobrescrever originais nem deixar arquivo pela metade.
 - 29 novos testes.

@@ -21,6 +21,15 @@ class ExportService:
     def available(self) -> bool:
         return self._engine is not None
 
+    def check(self, check_cancelled: Callable[[], None] | None = None) -> None:
+        """Roda em background na abertura do app."""
+        if self._engine is not None:
+            self._engine.check_encoder(check_cancelled)
+
+    def disable(self, reason: str) -> None:
+        self._engine = None
+        self.unavailable_reason = reason
+
     def prepare(self, project: AceClipProject, output: Path) -> tuple[RenderPlan, Path]:
         """Valida o pedido (rápido, sem tocar nos arquivos de mídia)."""
         if self._engine is None:

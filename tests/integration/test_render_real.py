@@ -142,3 +142,7 @@ def test_cancel_leaves_no_file(binaries, make, tmp_path):
         export(binaries, project, folder / "x.mp4", check=check)
 
     assert list(folder.iterdir()) == []
+
+
+def test_installed_ffmpeg_passes_the_encoder_check(binaries):
+    FFmpegRenderer(binaries.ffmpeg).check_encoder()

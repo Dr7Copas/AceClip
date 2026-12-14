@@ -46,13 +46,20 @@ class FFmpegRenderer:
         self._checked = False
 
     def check_encoder(self, check_cancelled: CancelCheck | None = None) -> None:
-        """Codifica de verdade meio segundo: estar na lista não prova que funciona."""
+        """Codifica de verdade uma fração de segundo, como a exportação faz (grafo lido de
+        arquivo, ``libx264`` e ``aac``): estar na lista de codecs não prova que funciona."""
         if self._checked:
             return
+        with tempfile.TemporaryDirectory(prefix="aceclip-check-") as folder:
+            graph = Path(folder) / "filtros.txt"
+            graph.write_text("color=s=64x64:d=0.2[v];anullsrc=r=48000:d=0.2[a]", encoding="utf-8")
+            self._test_encode(graph, check_cancelled)
+        self._checked = True
+
+    def _test_encode(self, graph: Path, check_cancelled: CancelCheck | None) -> None:
         args = [
             str(self._ffmpeg), "-v", "error", "-nostdin",
-            "-f", "lavfi", "-i", "color=s=64x64:d=0.2",
-            "-f", "lavfi", "-i", "anullsrc=r=48000:d=0.2",
+            "-/filter_complex", str(graph), "-map", "[v]", "-map", "[a]",
             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
             "-f", "null", "-",
         ]  # fmt: skip
@@ -61,11 +68,11 @@ class FFmpegRenderer:
         except CommandError as error:
             raise RenderError(f"Não foi possível testar o codificador: {error}") from error
         if result.returncode != 0:
-            _logger.error("Codificador libx264/aac indisponível: %s", result.stderr.strip())
+            _logger.error("Teste de exportação falhou: %s", result.stderr.strip())
             raise RenderError(
-                "Este FFmpeg não consegue codificar H.264 pelo processador (libx264) com AAC."
+                "Este FFmpeg não serve para exportar: é preciso a versão 7 ou mais nova, "
+                "com H.264 pelo processador (libx264) e AAC."
             )
-        self._checked = True
 
     def render(
         self,

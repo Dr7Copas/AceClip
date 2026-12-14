@@ -8,6 +8,10 @@ from app.domain.export.plan import RenderPlan
 
 
 class RenderEngine(Protocol):
+    def check_encoder(self, check_cancelled: Callable[[], None] | None = None) -> None:
+        """Testa de verdade se é possível exportar; levanta ``RenderError`` se não."""
+        ...
+
     def render(
         self,
         plan: RenderPlan,

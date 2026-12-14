@@ -13,10 +13,8 @@ from app.ui.screens.media_panel import MediaPanel
 from app.ui.style import MUTED_STYLE, TITLE_STYLE
 from app.ui.timeline import TimelinePanel
 
-NOT_IMPLEMENTED_NOTE = (
-    "Exporte em Arquivo → Exportar vídeo (MP4, pelo processador). "
-    "Não há desfazer: para reverter uma edição, feche o projeto sem salvar."
-)
+EXPORT_HINT = "Exporte em Arquivo → Exportar vídeo (MP4, pelo processador)."
+NO_UNDO_NOTE = "Não há desfazer: para reverter uma edição, feche o projeto sem salvar."
 
 
 class EditorScreen(QWidget):
@@ -69,10 +67,16 @@ class EditorScreen(QWidget):
         splitter.setSizes([260, 260])
         layout.addWidget(splitter, 1)
 
-        note = QLabel(NOT_IMPLEMENTED_NOTE)
-        note.setWordWrap(True)
-        note.setStyleSheet(MUTED_STYLE)
-        layout.addWidget(note)
+        self.note_label = QLabel()
+        self.note_label.setWordWrap(True)
+        self.note_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.note_label.setStyleSheet(MUTED_STYLE)
+        layout.addWidget(self.note_label)
+        self.set_export_unavailable(None)
+
+    def set_export_unavailable(self, reason: str | None) -> None:
+        """Só diz como exportar quando dá para exportar; senão, mostra o motivo."""
+        self.note_label.setText(f"{reason or EXPORT_HINT} {NO_UNDO_NOTE}")
 
     def show_document(self, document: ProjectDocument) -> None:
         project = document.project

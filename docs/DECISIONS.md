@@ -46,6 +46,9 @@
 
 - **Exportação só pela CPU na primeira versão** (2026-12-14, Etapa 2.9): `libx264` CRF 20 e AAC 192k, após teste real do codificador; NVENC/AMF/QSV ficam para a Fase 7.
 
+- **Abrir/salvar continuam na thread da interface até a Fase 7** (2026-12-14, fechamento da Fase 2): os arquivos são pequenos e o caso lento (caminho de mídia em rede desconectada) exige tratar cancelamento e estado intermediário do projeto, que entra junto com autosave e recuperação.
+- **FFmpeg 7 ou mais novo** e teste real de codificação na abertura: sem passar, só a exportação é desabilitada, com o motivo.
+
 ## Ambiente e ferramentas
 - **`.gitignore` ancorado na raiz** (2026-12-14): `media/` e `cache/` sem barra inicial escondiam `app/domain/media` e `app/infrastructure/cache` desde o commit inicial. `tests/unit/test_gitignore.py` impede a volta. Gravações de teste ficam em `amostras/`, fora do Git.
 - Desenvolvimento em Python 3.12; mínimo suportado 3.11. O `ruff` usa `target-version = "py311"` e rejeita sintaxe exclusiva do 3.12. APIs da biblioteca padrão novas no 3.12 **não** são detectadas: um teste real em 3.11 (CI) continua pendente.

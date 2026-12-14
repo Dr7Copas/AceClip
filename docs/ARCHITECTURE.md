@@ -22,8 +22,8 @@
 
 Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório de ambiente recebe `FFmpegInstallation`), sempre com as implementações injetadas. Se esse acoplamento crescer, introduzir interfaces (`Protocol`) na aplicação.
 
-## Serviços centrais planejados
-`MediaProbeService`, `PreviewService`, `TimelineEngine`, `EditingEngine`, `RenderManager`, `HardwareDetectionService`, `AIEngine` e `ProjectRepository`.
+## Serviços centrais
+Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e edição (`domain/timeline` + comandos), preview (`PreviewController`), exportação (`ExportService`/`RenderEngine`) e repositório de projetos (`ProjectStore`). Ainda planejados: detecção de hardware e motor de IA.
 
 ## Inicialização (implementado na Fase 0.5)
 `main.py` → `app.core.application.run()`:
@@ -99,7 +99,7 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - `app/ui/dialogs/new_project_dialog.py`: nome, taxa de quadros e resolução, com padrões vindos das configurações.
 - `core/application.py::create_main_window` entrega à janela só serviços da aplicação (a interface não importa `app.core`).
 - Os cartões “Gameplay Clips / Music Edits / Manual Editor — Em desenvolvimento” saíram da tela inicial; voltam quando os módulos existirem (Fases 3–5).
-- Limitações: abrir/salvar ficam na thread da interface por decisão (2.5): abrir faz um `isfile` por mídia e pode travar se o caminho absoluto estiver numa unidade de rede desconectada; tratar no fechamento da Fase 2 (2.10) ou na Fase 7; não abre `.aceclip` passado na linha de comando; atalhos e textos ainda não revisados para acessibilidade; aparência só verificada em modo offscreen.
+- Limitações: abrir/salvar ficam na thread da interface por decisão (2.5): abrir faz um `isfile` por mídia e pode travar se o caminho absoluto estiver numa unidade de rede desconectada; tratar na Fase 7 (ver DECISIONS.md); não abre `.aceclip` passado na linha de comando; atalhos e textos ainda não revisados para acessibilidade; aparência só verificada em modo offscreen.
 
 ## Tela de configurações (implementada na Fase 1.8)
 - `app/ui/dialogs/settings_dialog.py`: taxa de quadros e resolução padrão de novos projetos e limite de projetos recentes (1–50). Só coleta valores; `MainWindow.edit_settings` grava via `SettingsUseCases.update` e mostra `PreferencesOperationError` ao usuário (o valor anterior é mantido).
@@ -151,7 +151,7 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - Limitações: aproximado (o quadro exato é o da exportação); uma faixa de áudio por vez; sem pré-carregar o próximo arquivo; sem controle de volume; a verificação de arquivo ausente usa o resultado da checagem em background.
 
 ## Exportação (implementada na Fase 2.9)
-Ver `RENDER_ENGINE.md`. `domain/export/plan.py` (plano), `application/use_cases/render_plan.py` e `export.py`, porta `RenderEngine`, `infrastructure/ffmpeg/render.py` e `process.py::run_streaming`. Arquivo → Exportar vídeo (Ctrl+E), com barra de progresso e cancelar; fechar durante a exportação pede confirmação. Roda num `TaskManager` próprio.
+Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (`ExportService.check`); se falhar, Exportar fica desabilitado com o motivo. `domain/export/plan.py` (plano), `application/use_cases/render_plan.py` e `export.py`, porta `RenderEngine`, `infrastructure/ffmpeg/render.py` e `process.py::run_streaming`. Arquivo → Exportar vídeo (Ctrl+E), com barra de progresso e cancelar; fechar durante a exportação pede confirmação. Roda num `TaskManager` próprio.
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

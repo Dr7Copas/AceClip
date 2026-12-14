@@ -10,7 +10,7 @@ Editor de vídeo desktop para Windows 10/11 x64. Ainda não é um editor complet
 - Pasta raiz e repositório: `AceClip`
 
 ## Desenvolvimento
-Requisitos: Windows 10/11 x64, Git, Python 3.11+ (3.12 recomendado) e FFmpeg no PATH.
+Requisitos: Windows 10/11 x64, Git, Python 3.11+ (3.12 recomendado) e FFmpeg 7 ou mais novo no PATH.
 
 ```powershell
 winget install --id Python.Python.3.12 -e

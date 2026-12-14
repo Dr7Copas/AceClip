@@ -61,6 +61,11 @@ class FakeEngine:
         self.gate = None
         self.error = None
         self.plans = []
+        self.check_error = None
+
+    def check_encoder(self, check_cancelled=None):
+        if self.check_error:
+            raise RenderError(self.check_error)
 
     def render(self, plan, output, on_progress, check_cancelled):
         self.plans.append(plan)
@@ -551,6 +556,7 @@ def test_import_disabled_without_ffmpeg(qtbot, services, prompts, preview_player
     assert not main.import_action.isEnabled()
     assert not main.editor_screen.media_panel.import_button.isEnabled()
     assert "sem FFmpeg" in main.editor_screen.media_panel.status_label.text()
+    assert "Exportação indisponível" in main.editor_screen.note_label.text()
 
 
 # --- miniaturas ----------------------------------------------------------------------
@@ -817,3 +823,29 @@ def test_closing_during_export_asks_first(qtbot, window, services, new_requests,
     assert event.isAccepted()
     wait_export(qtbot, window)
     assert not (tmp_path / "v.mp4").exists()
+
+
+def test_export_disabled_at_startup_when_encoder_check_fails(
+    qtbot, services, prompts, preview_player
+):
+    services.engine.check_error = "FFmpeg antigo"
+    main = MainWindow(
+        services.projects,
+        services.recent,
+        services.settings,
+        services.tasks,
+        services.media_import,
+        prompts=prompts,
+        preview_player=preview_player,
+        export=ExportService(services.engine),
+    )
+    qtbot.addWidget(main)
+
+    qtbot.waitUntil(lambda: "FFmpeg antigo" in main.statusBar().currentMessage(), timeout=WAIT_MS)
+
+    assert not main.export_action.isEnabled()
+    # o motivo aparece na tela do projeto, não só na barra de status
+    prompts.default_unsaved_answer = CloseDecision.DISCARD
+    main.workspace.new_project("P", FrameRate.FPS_30, Resolution.FULL_HD)
+    assert "FFmpeg antigo" in main.editor_screen.note_label.text()
+    assert "Exporte em" not in main.editor_screen.note_label.text()

@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 
 from app.domain.project import AceClipProject
 from app.ui.formatting import format_position
-from app.ui.style import HEADING_STYLE, MUTED_STYLE
+from app.ui.style import MUTED_STYLE
 from app.ui.timeline.widget import TimelineWidget
 
 EMPTY_HINT = "Selecione uma mídia e use “Adicionar à timeline”."
@@ -23,24 +23,29 @@ class TimelinePanel(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.setObjectName("panel")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(10, 8, 10, 8)
 
         bar = QHBoxLayout()
-        title = QLabel("Timeline")
-        title.setStyleSheet(HEADING_STYLE)
-        bar.addWidget(title)
-        self.position_label = QLabel()
-        self.position_label.setStyleSheet(MUTED_STYLE)
-        bar.addWidget(self.position_label)
-        self.hint_label = QLabel()
-        self.hint_label.setStyleSheet(MUTED_STYLE)
-        bar.addWidget(self.hint_label)
-        bar.addStretch()
         self.split_button = QPushButton("Dividir (S)")
         self.delete_button = QPushButton("Apagar (Del)")
         self.zoom_out_button = QPushButton("−")
         self.zoom_in_button = QPushButton("+")
+        self.position_label = QLabel()
+        self.position_label.setStyleSheet(MUTED_STYLE)
+        self.hint_label = QLabel()
+        self.hint_label.setStyleSheet(MUTED_STYLE)
+        bar.addWidget(self.split_button)
+        bar.addWidget(self.delete_button)
+        bar.addSpacing(12)
+        bar.addWidget(self.position_label)
+        bar.addSpacing(12)
+        bar.addWidget(self.hint_label)
+        bar.addStretch()
+        bar.addWidget(self.zoom_out_button)
+        bar.addWidget(self.zoom_in_button)
         for button in (
             self.split_button,
             self.delete_button,
@@ -48,7 +53,6 @@ class TimelinePanel(QWidget):
             self.zoom_in_button,
         ):
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            bar.addWidget(button)
         layout.addLayout(bar)
 
         self.view = TimelineWidget()

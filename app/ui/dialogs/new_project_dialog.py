@@ -40,6 +40,7 @@ class NewProjectDialog(QDialog):
         )
         self.create_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
         self.create_button.setText("Criar")
+        self.create_button.setObjectName("primary")
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Cancelar")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)

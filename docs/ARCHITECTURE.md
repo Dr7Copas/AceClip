@@ -95,7 +95,7 @@ Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e
 - `app/application/ports/user_prompts.py`: porta `UserPrompts` (perguntar sobre alterações, escolher arquivo para abrir/salvar, confirmar, mostrar erro). Implementação Qt em `app/ui/dialogs/qt_prompts.py`; testes usam respostas programadas (`prompts` em `tests/conftest.py`), sem diálogos modais.
 - `app/ui/main_window.py`: uma única janela com `QStackedWidget` (tela inicial ↔ tela do projeto), sem janelas de topo extras. Menu Arquivo: Novo (Ctrl+N), Abrir (Ctrl+O), Salvar (Ctrl+S), Salvar como (Ctrl+Shift+S), Fechar projeto, Configurações (Ctrl+,), Sair (Ctrl+Q); Salvar/Salvar como/Fechar só habilitados com projeto aberto. Título `Nome[*] — AceClip` com indicador de alteração. `closeEvent` passa pela mesma pergunta (Cancelar mantém a janela aberta).
 - `app/ui/screens/start_screen.py`: Novo projeto, Abrir projeto e Projetos recentes. A lista é carregada em background (`app/ui/tasks/task_runner.py` sobre `TaskManager`), com estado “Carregando…”; respostas antigas são descartadas. Entradas de arquivos ausentes aparecem marcadas; ativá-las oferece removê-las da lista, sem tentar abrir. Menu de contexto “Remover da lista” e botão “Limpar lista” (com confirmação).
-- `app/ui/screens/editor_screen.py`: mostra nome, taxa de quadros, resolução, arquivo e estado (salvo/não salvo) e diz claramente que mídia, preview e timeline são da Fase 2. Não há controles de edição.
+- `app/ui/screens/editor_screen.py`: a tela do projeto (ver “Interface em quatro áreas”, 3.1).
 - `app/ui/dialogs/new_project_dialog.py`: nome, taxa de quadros e resolução, com padrões vindos das configurações.
 - `core/application.py::create_main_window` entrega à janela só serviços da aplicação (a interface não importa `app.core`).
 - Os cartões “Gameplay Clips / Music Edits / Manual Editor — Em desenvolvimento” saíram da tela inicial; voltam quando os módulos existirem (Fases 3–5).
@@ -152,6 +152,12 @@ Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e
 
 ## Exportação (implementada na Fase 2.9)
 Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (`ExportService.check`); se falhar, Exportar fica desabilitado com o motivo. `domain/export/plan.py` (plano), `application/use_cases/render_plan.py` e `export.py`, porta `RenderEngine`, `infrastructure/ffmpeg/render.py` e `process.py::run_streaming`. Arquivo → Exportar vídeo (Ctrl+E), com barra de progresso e cancelar; fechar durante a exportação pede confirmação. Roda num `TaskManager` próprio.
+
+## Interface em quatro áreas (implementada na Fase 3.1)
+- Tela do projeto: mídia (grade de miniaturas) à esquerda, preview com controles (início, tocar, fim, tempo) no centro, propriedades à direita e timeline embaixo; botão Exportar no canto do menu. Áreas redimensionáveis.
+- Propriedades (`ui/screens/inspector.py`): dados do projeto, ou do clipe selecionado (tipo, início, duração e trecho do original). Só leitura.
+- Tema em `ui/style.py`: cinza escuro com laranja dourado; texto escuro sobre o dourado. Fonte do sistema, sem ícones ou fontes de terceiros.
+- Só aparecem controles de funções que existem.
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

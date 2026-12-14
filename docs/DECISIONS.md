@@ -49,6 +49,9 @@
 - **Abrir/salvar continuam na thread da interface até a Fase 7** (2026-12-14, fechamento da Fase 2): os arquivos são pequenos e o caso lento (caminho de mídia em rede desconectada) exige tratar cancelamento e estado intermediário do projeto, que entra junto com autosave e recuperação.
 - **FFmpeg 7 ou mais novo** e teste real de codificação na abertura: sem passar, só a exportação é desabilitada, com o motivo.
 
+- **Identidade visual** (2026-12-14, Etapa 3.1): cinza escuro e laranja dourado; referências de outros editores só como inspiração de organização, sem copiar ícones, nomes ou marcas.
+- **Fase 3, escolhas aprovadas:** velocidade constante (sem rampas); três transições (esmaecer, limpar, deslizar); sem imagem sobre imagem; textos ficam para a Fase 4; preview mostra cor e transições só no quadro pausado, renderizado pelo FFmpeg; formato v3 definido de uma vez (3.4).
+
 ## Ambiente e ferramentas
 - **`.gitignore` ancorado na raiz** (2026-12-14): `media/` e `cache/` sem barra inicial escondiam `app/domain/media` e `app/infrastructure/cache` desde o commit inicial. `tests/unit/test_gitignore.py` impede a volta. Gravações de teste ficam em `amostras/`, fora do Git.
 - Desenvolvimento em Python 3.12; mínimo suportado 3.11. O `ruff` usa `target-version = "py311"` e rejeita sintaxe exclusiva do 3.12. APIs da biblioteca padrão novas no 3.12 **não** são detectadas: um teste real em 3.11 (CI) continua pendente.

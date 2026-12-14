@@ -1,91 +1,82 @@
-"""Tela do projeto aberto.
-
-Mostra dados do projeto, mídia importada, preview e timeline; a exportação fica no menu.
-"""
+"""Tela do projeto: mídia à esquerda, preview no centro, propriedades à direita e a
+timeline embaixo."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QGridLayout, QLabel, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QSplitter, QVBoxLayout, QWidget
 
 from app.application.use_cases import ProjectDocument
-from app.ui.formatting import format_frame_rate, format_resolution
+from app.domain.project import AceClipProject
 from app.ui.preview.panel import PreviewPanel
+from app.ui.screens.inspector import Inspector
 from app.ui.screens.media_panel import MediaPanel
-from app.ui.style import MUTED_STYLE, TITLE_STYLE
 from app.ui.timeline import TimelinePanel
-
-EXPORT_HINT = "Exporte em Arquivo → Exportar vídeo (MP4, pelo processador)."
-NO_UNDO_NOTE = "Não há desfazer: para reverter uma edição, feche o projeto sem salvar."
 
 
 class EditorScreen(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(36, 28, 36, 28)
-        layout.setSpacing(14)
-
-        self.name_label = QLabel()
-        self.name_label.setStyleSheet(TITLE_STYLE)
-        layout.addWidget(self.name_label)
-
-        details = QGridLayout()
-        details.setHorizontalSpacing(12)
-        self.frame_rate_label = QLabel()
-        self.resolution_label = QLabel()
-        self.path_label = QLabel()
-        self.path_label.setWordWrap(True)
-        self.state_label = QLabel()
-        # Nome e caminho são texto do usuário: nunca interpretar como HTML.
-        self.name_label.setTextFormat(Qt.TextFormat.PlainText)
-        self.path_label.setTextFormat(Qt.TextFormat.PlainText)
-        for column, (title, value) in enumerate(
-            [
-                ("Taxa de quadros:", self.frame_rate_label),
-                ("Resolução:", self.resolution_label),
-                ("Estado:", self.state_label),
-            ]
-        ):
-            details.addWidget(QLabel(title), 0, column * 2)
-            details.addWidget(value, 0, column * 2 + 1)
-        details.addWidget(QLabel("Arquivo:"), 1, 0)
-        details.addWidget(self.path_label, 1, 1, 1, 5)
-        details.setColumnStretch(5, 1)
-        layout.addLayout(details)
+        layout.setContentsMargins(6, 6, 6, 0)
 
         self.media_panel = MediaPanel()
         self.preview_panel = PreviewPanel()
+        self.inspector = Inspector()
         self.timeline_panel = TimelinePanel()
+        self.media_panel.setMinimumWidth(250)
+        self.preview_panel.setMinimumWidth(320)
+        self.inspector.setMinimumWidth(220)
+
         top = QSplitter(Qt.Orientation.Horizontal)
-        top.addWidget(self.media_panel)
-        top.addWidget(self.preview_panel)
+        for widget, stretch in (
+            (self.media_panel, 2),
+            (self.preview_panel, 5),
+            (self.inspector, 2),
+        ):
+            top.addWidget(widget)
+            top.setStretchFactor(top.indexOf(widget), stretch)
         top.setChildrenCollapsible(False)
-        top.setSizes([600, 600])
+        top.setSizes([330, 640, 290])
         splitter = QSplitter(Qt.Orientation.Vertical)
         splitter.addWidget(top)
         splitter.addWidget(self.timeline_panel)
         splitter.setChildrenCollapsible(False)
-        splitter.setSizes([260, 260])
+        splitter.setSizes([440, 300])
         layout.addWidget(splitter, 1)
 
-        self.note_label = QLabel()
-        self.note_label.setWordWrap(True)
-        self.note_label.setTextFormat(Qt.TextFormat.PlainText)
-        self.note_label.setStyleSheet(MUTED_STYLE)
-        layout.addWidget(self.note_label)
-        self.set_export_unavailable(None)
+        self._project: AceClipProject | None = None
+        view = self.timeline_panel.view
+        view.selection_changed.connect(lambda _id: self._update_selection())
+        view.playhead_changed.connect(lambda _frame: self._update_time())
+        self.preview_panel.start_requested.connect(lambda: view.set_playhead(0))
+        self.preview_panel.end_requested.connect(lambda: view.set_playhead(view.duration))
+
+        # Os rótulos do projeto moram no painel de propriedades.
+        inspector = self.inspector
+        self.name_label = inspector.name_label
+        self.frame_rate_label = inspector.frame_rate_label
+        self.resolution_label = inspector.resolution_label
+        self.path_label = inspector.path_label
+        self.state_label = inspector.state_label
+        self.note_label = inspector.note_label
 
     def set_export_unavailable(self, reason: str | None) -> None:
-        """Só diz como exportar quando dá para exportar; senão, mostra o motivo."""
-        self.note_label.setText(f"{reason or EXPORT_HINT} {NO_UNDO_NOTE}")
+        self.inspector.set_export_unavailable(reason)
 
     def show_document(self, document: ProjectDocument) -> None:
         project = document.project
-        self.name_label.setText(document.display_name)
-        self.frame_rate_label.setText(format_frame_rate(project.frame_rate))
-        self.resolution_label.setText(format_resolution(project.resolution))
-        self.path_label.setText(str(document.path) if document.path else "Ainda não salvo")
-        self.state_label.setText(
-            "Alterações não salvas" if document.has_unsaved_changes else "Salvo"
-        )
+        self._project = project
+        self.inspector.show_document(document)
         self.media_panel.show_media(project.media)
         self.timeline_panel.show_project(project)
+        self._update_selection()
+        self._update_time()
+
+    def _update_selection(self) -> None:
+        view = self.timeline_panel.view
+        clip = view.clip(view.selected_id) if view.selected_id else None
+        self.inspector.show_clip(self._project, clip)
+
+    def _update_time(self) -> None:
+        if self._project is not None:
+            view = self.timeline_panel.view
+            self.preview_panel.set_time(view.playhead, view.duration, self._project.frame_rate)

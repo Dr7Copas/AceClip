@@ -71,9 +71,15 @@ def describe_media(info: MediaInfo) -> str:
     return " · ".join(parts)
 
 
+def format_clock(seconds: Fraction) -> str:
+    """``m:ss,cc`` (ou ``h:mm:ss,cc``), truncado nos centésimos."""
+    seconds_total, centis = divmod(int(seconds * 100), 100)
+    minutes, secs = divmod(seconds_total, 60)
+    hours, minutes = divmod(minutes, 60)
+    clock = f"{hours}:{minutes:02d}" if hours else str(minutes)
+    return f"{clock}:{secs:02d},{centis:02d}"
+
+
 def format_position(frame: int, frame_rate: FrameRate) -> str:
     """Tempo exato e número do quadro, ex.: ``0:12,40 · quadro 372``."""
-    centis = int(frames_to_seconds(frame, frame_rate) * 100)
-    seconds, centis = divmod(centis, 100)
-    minutes, seconds = divmod(seconds, 60)
-    return f"{minutes}:{seconds:02d},{centis:02d} · quadro {frame}"
+    return f"{format_clock(frames_to_seconds(frame, frame_rate))} · quadro {frame}"

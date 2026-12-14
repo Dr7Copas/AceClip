@@ -448,7 +448,9 @@ def test_import_adds_media_and_marks_project_dirty(qtbot, window, new_requests, 
     window.import_action.trigger()
     wait_idle(qtbot, window)
 
-    assert media_texts(window) == ["jogo.mp4\n1:15 · 1920×1080 · com áudio"]
+    assert media_texts(window) == ["jogo.mp4\n1:15"]
+    item = window.editor_screen.media_panel.media_list.item(0)
+    assert "1920×1080 · com áudio" in item.toolTip()
     assert window.isWindowModified()
     assert window.editor_screen.media_panel.status_label.text() == "1 arquivo(s) importado(s)."
     assert prompts.errors == []
@@ -849,3 +851,50 @@ def test_export_disabled_at_startup_when_encoder_check_fails(
     main.workspace.new_project("P", FrameRate.FPS_30, Resolution.FULL_HD)
     assert "FFmpeg antigo" in main.editor_screen.note_label.text()
     assert "Exporte em" not in main.editor_screen.note_label.text()
+
+
+# --- layout -----------------------------------------------------------------------------
+
+
+def test_export_button_follows_the_action(qtbot, window, new_requests, prompts, tmp_path):
+    assert window.export_button.isHidden()  # tela inicial
+    create_project(window, new_requests)
+    assert not window.export_button.isHidden() and not window.export_button.isEnabled()
+
+    import_files(qtbot, window, prompts, tmp_path / "a.mp4")
+    window.editor_screen.media_panel.media_list.setCurrentRow(0)
+    window.editor_screen.media_panel.add_button.click()
+
+    assert window.export_button.isEnabled()
+    prompts.export_paths.append(None)
+    window.export_button.click()
+    assert len(prompts.suggested_export_paths) == 1
+
+
+def test_inspector_shows_clip_or_project_and_transport_shows_time(
+    qtbot, window, new_requests, prompts, tmp_path
+):
+    create_project(window, new_requests)  # 25 fps
+    import_files(qtbot, window, prompts, tmp_path / "a.mp4")
+    window.editor_screen.media_panel.media_list.setCurrentRow(0)
+    window.editor_screen.media_panel.add_button.click()
+    screen = window.editor_screen
+    inspector, view = screen.inspector, screen.timeline_panel.view
+    assert inspector.stack.currentWidget() is inspector.project_page
+    assert screen.preview_panel.total_label.text() == "/ 1:15,00"
+
+    clip = timeline_clips(window)[0]
+    view.select(clip.clip_id)
+
+    assert inspector.stack.currentWidget() is inspector.clip_page
+    assert inspector.clip_name_label.text() == "a.mp4"
+    assert inspector.clip_kind_label.text() == "Vídeo"
+    assert inspector.clip_duration_label.text() == "1:15,00"
+    screen.preview_panel.end_button.click()
+    assert screen.preview_panel.time_label.text() == "1:15,00"
+    screen.preview_panel.start_button.click()
+    assert view.playhead == 0
+
+    view.delete_selected()
+
+    assert inspector.stack.currentWidget() is inspector.project_page

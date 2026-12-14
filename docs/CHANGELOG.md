@@ -2,6 +2,10 @@
 
 ## Não lançado
 
+### Fase 3 — Etapa 3.1 (nova interface)
+- Visual cinza escuro com laranja dourado e tela em quatro áreas, com painel de propriedades, grade de mídia e controles de reprodução.
+- 2 novos testes.
+
 ### Fase 2 — Etapa 2.10 (fechamento)
 - O app testa na abertura se o FFmpeg consegue exportar (versão 7+, libx264 e AAC) e desabilita a exportação com o motivo.
 - 3 novos testes.

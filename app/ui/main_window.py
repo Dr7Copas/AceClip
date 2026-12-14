@@ -8,6 +8,7 @@ Uma única janela com ``QStackedWidget`` (sem janelas de topo extras). Os fluxos
 from collections.abc import Callable
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QDialog,
@@ -138,6 +139,7 @@ class MainWindow(QMainWindow):
         self._connect_preview()
         self._create_status_bar()
         self._create_actions()
+        self._create_top_bar()
         self._connect_start_screen()
         self._connect_media_panel()
         self.workspace.subscribe(self._on_document_changed)
@@ -245,6 +247,7 @@ class MainWindow(QMainWindow):
         reason = None if self._export.available else self._export.unavailable_reason
         self.editor_screen.set_export_unavailable(reason)
         self.export_action.setStatusTip(reason or "")
+        self.export_button.setToolTip(reason or "Exportar vídeo (Ctrl+E)")
         document = self.workspace.document
         self.export_action.setEnabled(
             document is not None
@@ -252,8 +255,17 @@ class MainWindow(QMainWindow):
             and self._export.available
             and self._export_task is None
         )
+        self.export_button.setEnabled(self.export_action.isEnabled())
+        self.export_button.setVisible(document is not None)
 
     # --- ações e menus ---
+    def _create_top_bar(self) -> None:
+        self.export_button = QPushButton("Exportar")
+        self.export_button.setObjectName("primary")
+        self.export_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.export_button.clicked.connect(self.export_action.trigger)
+        self.menuBar().setCornerWidget(self.export_button, Qt.Corner.TopRightCorner)
+
     def _create_actions(self) -> None:
         def action(text: str, slot: Callable[[], object], shortcut=None) -> QAction:
             item = QAction(text, self)

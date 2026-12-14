@@ -8,7 +8,15 @@ o domínio faria. Seleção e cursor são estado só da interface.
 from dataclasses import dataclass
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QKeyEvent, QMouseEvent, QPainter, QPen, QWheelEvent
+from PySide6.QtGui import (
+    QColor,
+    QKeyEvent,
+    QMouseEvent,
+    QPainter,
+    QPen,
+    QPolygon,
+    QWheelEvent,
+)
 from PySide6.QtWidgets import QApplication, QWidget
 
 from app.application.commands.timeline import (
@@ -21,6 +29,17 @@ from app.application.commands.timeline import (
 )
 from app.domain.project import AceClipProject
 from app.domain.timeline import Clip, Timeline, TimelineError, Track, TrackKind
+from app.ui.style import (
+    ACCENT,
+    AUDIO_CLIP,
+    BACKGROUND,
+    BORDER,
+    MUTED,
+    PANEL,
+    RAISED,
+    TEXT,
+    VIDEO_CLIP,
+)
 from app.ui.timeline.geometry import (
     EDGE_GRIP,
     HEADER_WIDTH,
@@ -29,10 +48,10 @@ from app.ui.timeline.geometry import (
     TimelineGeometry,
 )
 
-_COLORS = {TrackKind.VIDEO: QColor("#3d5a99"), TrackKind.AUDIO: QColor("#2f7a5f")}
-_SELECTED = QColor("#f2c14e")
-_PLAYHEAD = QColor("#ff5c5c")
-_INVALID = QColor(255, 92, 92, 110)
+_COLORS = {TrackKind.VIDEO: QColor(VIDEO_CLIP), TrackKind.AUDIO: QColor(AUDIO_CLIP)}
+_SELECTED = QColor(ACCENT)
+_PLAYHEAD = QColor(ACCENT)
+_INVALID = QColor(224, 96, 63, 120)
 
 
 @dataclass
@@ -305,7 +324,7 @@ class TimelineWidget(QWidget):
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         area = event.rect()
-        painter.fillRect(area, QColor("#1f232b"))
+        painter.fillRect(area, QColor(PANEL))
         if self._project is None:
             return
         self._paint_ruler(painter, area)
@@ -315,6 +334,10 @@ class TimelineWidget(QWidget):
         x = self.geometry_model.x_of(self.playhead)
         painter.setPen(QPen(_PLAYHEAD, 2))
         painter.drawLine(x, 0, x, self.height())
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_PLAYHEAD)
+        painter.drawPolygon(QPolygon([QPoint(x - 7, 0), QPoint(x + 7, 0), QPoint(x, 11)]))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         self._paint_headers(painter)
 
     def _paint_ruler(self, painter: QPainter, area: QRect) -> None:
@@ -322,7 +345,7 @@ class TimelineWidget(QWidget):
         step = self.geometry_model.tick_step(fps)
         first = self.geometry_model.frame_at(area.left()) // step * step
         last = self.geometry_model.frame_at(area.right()) + step
-        painter.setPen(QColor("#7d8696"))
+        painter.setPen(QColor(MUTED))
         for frame in range(first, last, step):
             x = self.geometry_model.x_of(frame)
             painter.drawLine(x, RULER_HEIGHT - 6, x, RULER_HEIGHT)
@@ -338,14 +361,14 @@ class TimelineWidget(QWidget):
         linked = self._linked_to_selection()
         for row, track in enumerate(tracks):
             top = RULER_HEIGHT + row * TRACK_HEIGHT
-            painter.setPen(QColor("#3a4250"))
+            painter.setPen(QColor(BORDER))
             painter.drawLine(0, top + TRACK_HEIGHT - 1, self.width(), top + TRACK_HEIGHT - 1)
             for clip in track.clips:
                 rect = self._rect(row, clip)
                 if not rect.intersects(area):
                     continue
                 painter.fillRect(rect, _COLORS[clip.kind])
-                painter.setPen(QPen(_SELECTED if clip.clip_id in linked else QColor("#10131a"), 2))
+                painter.setPen(QPen(_SELECTED if clip.clip_id in linked else QColor(BACKGROUND), 2))
                 painter.drawRect(rect.adjusted(0, 0, -1, -1))
                 source = media[clip.media_id]
                 text = source.display_name
@@ -354,7 +377,7 @@ class TimelineWidget(QWidget):
                 )
                 if clip.kind is TrackKind.AUDIO and title:
                     text = f"{title} — {text}"
-                painter.setPen(QColor("#edf0f5"))
+                painter.setPen(QColor(TEXT))
                 painter.drawText(rect.adjusted(6, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter, text)
 
     @property
@@ -374,8 +397,8 @@ class TimelineWidget(QWidget):
             header = QRect(
                 self.header_left, RULER_HEIGHT + row * TRACK_HEIGHT, HEADER_WIDTH, TRACK_HEIGHT
             )
-            painter.fillRect(header.adjusted(0, 0, -2, -1), QColor("#2b303b"))
-            painter.setPen(QColor("#edf0f5"))
+            painter.fillRect(header.adjusted(0, 0, -2, -1), QColor(RAISED))
+            painter.setPen(QColor(TEXT))
             painter.drawText(header, Qt.AlignmentFlag.AlignCenter, name)
 
     def _linked_to_selection(self) -> set[str]:

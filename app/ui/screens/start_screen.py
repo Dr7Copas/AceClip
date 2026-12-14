@@ -40,6 +40,7 @@ class StartScreen(QWidget):
 
         actions = QHBoxLayout()
         self.new_button = QPushButton("Novo projeto")
+        self.new_button.setObjectName("primary")
         self.open_button = QPushButton("Abrir projeto…")
         self.new_button.clicked.connect(self.new_requested)
         self.open_button.clicked.connect(self.open_requested)

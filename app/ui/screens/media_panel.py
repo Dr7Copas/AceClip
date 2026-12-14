@@ -16,18 +16,19 @@ from PySide6.QtWidgets import (
 )
 
 from app.domain.media import MediaSource
-from app.ui.formatting import describe_media
-from app.ui.style import HEADING_STYLE, MUTED_STYLE
+from app.ui.formatting import describe_media, format_duration
+from app.ui.style import BACKGROUND, HEADING_STYLE, MUTED, MUTED_STYLE, RAISED
 
-MISSING_MEDIA_SUFFIX = " — arquivo não encontrado"
+MISSING_MEDIA_SUFFIX = "\nnão encontrado"
 THUMBNAIL_SIZE = QSize(128, 72)
+CELL_SIZE = QSize(148, 152)
 
 
 def _placeholder(text: str) -> QIcon:
     pixmap = QPixmap(THUMBNAIL_SIZE)
-    pixmap.fill(QColor("#2b303b"))
+    pixmap.fill(QColor(RAISED))
     painter = QPainter(pixmap)
-    painter.setPen(QColor("#7d8696"))
+    painter.setPen(QColor(MUTED))
     painter.drawText(pixmap.rect(), Qt.AlignmentFlag.AlignCenter, text)
     painter.end()
     return QIcon(pixmap)
@@ -41,26 +42,30 @@ class MediaPanel(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.setObjectName("panel")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(12, 10, 12, 10)
 
-        header = QHBoxLayout()
-        title = QLabel("Mídia do projeto")
+        title = QLabel("Mídia")
         title.setStyleSheet(HEADING_STYLE)
-        header.addWidget(title)
-        header.addStretch()
-        self.cancel_button = QPushButton("Cancelar")
-        self.cancel_button.clicked.connect(self.cancel_requested)
-        self.cancel_button.hide()
-        self.import_button = QPushButton("Importar mídia…")
+        layout.addWidget(title)
+
+        buttons = QHBoxLayout()
+        self.import_button = QPushButton("Importar")
+        self.import_button.setToolTip("Importar mídia (Ctrl+I)")
         self.import_button.clicked.connect(self.import_requested)
         self.add_button = QPushButton("Adicionar à timeline")
         self.add_button.setEnabled(False)
         self.add_button.clicked.connect(self._on_add_selected)
-        header.addWidget(self.add_button)
-        header.addWidget(self.cancel_button)
-        header.addWidget(self.import_button)
-        layout.addLayout(header)
+        self.cancel_button = QPushButton("Cancelar")
+        self.cancel_button.clicked.connect(self.cancel_requested)
+        self.cancel_button.hide()
+        buttons.addWidget(self.import_button)
+        buttons.addWidget(self.cancel_button)
+        buttons.addWidget(self.add_button)
+        buttons.addStretch()
+        layout.addLayout(buttons)
 
         self.status_label = QLabel()
         self.status_label.setStyleSheet(MUTED_STYLE)
@@ -73,7 +78,12 @@ class MediaPanel(QWidget):
         self._missing: set[str] = set()
         self._shown: tuple | None = None  # evita reconstruir a lista a cada edição
         self.media_list = QListWidget()
+        self.media_list.setViewMode(QListWidget.ViewMode.IconMode)
+        self.media_list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.media_list.setMovement(QListWidget.Movement.Static)
         self.media_list.setIconSize(THUMBNAIL_SIZE)
+        self.media_list.setGridSize(CELL_SIZE)
+        self.media_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.media_list.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
         self.media_list.itemActivated.connect(lambda _item: self._on_add_selected())
         self.media_list.currentItemChanged.connect(
@@ -95,9 +105,10 @@ class MediaPanel(QWidget):
         selected = self.selected_media_id()
         self.media_list.clear()
         for source in media:
-            item = QListWidgetItem(f"{source.display_name}\n{describe_media(source.info)}")
+            duration = format_duration(source.info.duration)
+            item = QListWidgetItem(f"{source.display_name}\n{duration}")
             item.setData(Qt.ItemDataRole.UserRole, source.media_id)
-            item.setToolTip(str(source.path))
+            item.setToolTip(f"{source.path}\n{describe_media(source.info)}")
             icon = self._thumbnails.get(source.media_id)
             if icon is None:
                 icon = _placeholder("Áudio" if source.info.video is None else "Sem imagem")
@@ -128,7 +139,7 @@ class MediaPanel(QWidget):
             return
         # Centraliza numa moldura fixa para vídeos verticais não desalinharem a lista.
         frame = QPixmap(THUMBNAIL_SIZE)
-        frame.fill(QColor("#111318"))
+        frame.fill(QColor(BACKGROUND))
         scaled = pixmap.scaled(
             THUMBNAIL_SIZE,
             Qt.AspectRatioMode.KeepAspectRatio,

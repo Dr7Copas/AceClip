@@ -4,18 +4,21 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
-build/
-dist/
+/build/
+/dist/
 *.spec
 .env
 .env.*
 !.env.example
 .cache/
-cache/
+# Ancoradas na raiz: sem a barra inicial, esconderiam pacotes como app/domain/media.
+/cache/
 models/*
 !models/.gitkeep
-media/
-exports/
+/media/
+/exports/
+# Gravações pessoais para testes locais: nunca vão para o Git.
+/amostras/
 *.mp4
 *.mov
 *.mkv

@@ -2,6 +2,12 @@
 
 ## Não lançado
 
+### Fase 2 — Etapa 2.1 (modelo de tempo e mídia)
+- Modelo de tempo sem `float` (`app/domain/timing.py`) e modelo de mídia (`app/domain/media`), sem interface nem leitura de arquivos.
+- **Correção:** o `.gitignore` escondia `app/domain/media` e `app/infrastructure/cache`; as regras foram ancoradas na raiz e um teste protege contra a volta.
+- Pasta `amostras/` (ignorada pelo Git) para gravações de teste locais.
+- 51 novos testes.
+
 ### Fase 1 — Etapa 1.8 (configurações e fechamento)
 - Arquivo → Configurações (Ctrl+,): padrões de novos projetos e limite de projetos recentes.
 - Campos de formato compartilhados entre os diálogos; “Criar” desabilitado com nome em branco.

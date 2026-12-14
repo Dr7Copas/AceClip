@@ -23,7 +23,11 @@
 - **Só preferências com consumidor real**: cada configuração nova exige quem a use e nova versão de `settings.json`. Hoje: taxa de quadros e resolução padrão de novos projetos e limite de projetos recentes.
 - **Erros de gravação de preferências como `OSError`**: a porta declara que `save_*` levanta `OSError`; `PreferencesWriteError` é subclasse. Assim a aplicação não importa a infraestrutura (diferente da exceção documentada em `projects.py`).
 
+- **Modelo de tempo** (2026-12-14, Etapa 2.1): posições e durações na timeline em **quadros inteiros** do projeto; pontos dentro de um arquivo de mídia em **segundos exatos (`Fraction`)**. `float` é recusado. Conversões em `app/domain/timing.py`, com arredondamento explícito. Consequência para a 2.3/2.4: a taxa de quadros do projeto não poderá mudar quando houver clipes.
+- **Mídia por referência** (2026-12-14, Etapa 2.1): `MediaSource` guarda caminho, metadados e uma identificação barata (tamanho + data de modificação, não é hash). Várias faixas de áudio são preservadas, porque gravações podem ter jogo e microfone separados.
+
 ## Ambiente e ferramentas
+- **`.gitignore` ancorado na raiz** (2026-12-14): `media/` e `cache/` sem barra inicial escondiam `app/domain/media` e `app/infrastructure/cache` desde o commit inicial. `tests/unit/test_gitignore.py` impede a volta. Gravações de teste ficam em `amostras/`, fora do Git.
 - Desenvolvimento em Python 3.12; mínimo suportado 3.11. O `ruff` usa `target-version = "py311"` e rejeita sintaxe exclusiva do 3.12. APIs da biblioteca padrão novas no 3.12 **não** são detectadas: um teste real em 3.11 (CI) continua pendente.
 - FFmpeg de desenvolvimento: build GPL do Gyan via winget. **Pendente:** decidir build LGPL ou GPL para distribuição antes da Fase 8 (afeta o que pode ser redistribuído junto com um app proprietário).
 - FFmpeg é localizado na ordem `ACECLIP_FFMPEG_DIR` → pasta empacotada → PATH; o app lê a licença da build pela linha `configuration`.

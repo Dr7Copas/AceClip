@@ -107,5 +107,10 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - Mudar o limite com a tela inicial aberta recarrega os recentes em background. Reduzir o limite só esconde entradas até o próximo registro, que grava a lista já cortada.
 - Nomes e caminhos do usuário são exibidos como texto puro na tela do projeto e na pergunta sobre alterações. Nomes reservados do Windows (`CON`, `COM1`...) recebem `_` na sugestão de arquivo.
 
+## Tempo e mídia (implementado na Fase 2.1)
+- `app/domain/timing.py`: `frames_to_seconds`, `seconds_to_frames` (`FLOOR`, `NEAREST`, `CEIL`) e `exact_seconds` (`Fraction`/inteiro, não negativo).
+- `app/domain/media/`: `MediaSource` (UUID, caminho absoluto, `MediaFingerprint`, `MediaInfo`; igualdade por ID), `MediaInfo` (duração, vídeo opcional e zero ou mais faixas de áudio), `VideoStreamInfo` (tamanho gravado, rotação 0/90/180/270, `display_size`, taxa média e marca de taxa variável) e `AudioStreamInfo`.
+- Só o modelo: ainda não há leitura de arquivos (2.2), timeline (2.3) nem campos de mídia no `.aceclip` (2.4). O projeto ainda não guarda mídia.
+
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

@@ -45,6 +45,7 @@ winget install --id Gyan.FFmpeg -e
 - `tests/ui`: widgets Qt (marcador `ui`), executados em modo `offscreen` via `tests/conftest.py`.
 - `tests/integration`: dependem de ferramentas externas, como FFmpeg (marcador `integration`).
 - Mídias de teste devem ser geradas durante o teste, não versionadas (`.gitignore` bloqueia vídeo/áudio).
+- Gravações reais para conferência manual vão em `amostras/`, que o Git ignora. Nenhum teste automatizado depende delas.
 
 O build FFmpeg do Gyan é GPL e serve apenas para desenvolvimento; a build distribuída ainda precisa de decisão de licença (ver `docs/DECISIONS.md`).
 

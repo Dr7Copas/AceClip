@@ -110,7 +110,9 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 ## Tempo e mídia (implementado na Fase 2.1)
 - `app/domain/timing.py`: `frames_to_seconds`, `seconds_to_frames` (`FLOOR`, `NEAREST`, `CEIL`) e `exact_seconds` (`Fraction`/inteiro, não negativo).
 - `app/domain/media/`: `MediaSource` (UUID, caminho absoluto, `MediaFingerprint`, `MediaInfo`; igualdade por ID), `MediaInfo` (duração, vídeo opcional e zero ou mais faixas de áudio), `VideoStreamInfo` (tamanho gravado, rotação 0/90/180/270, `display_size`, taxa média e marca de taxa variável) e `AudioStreamInfo`.
-- Só o modelo: ainda não há leitura de arquivos (2.2), timeline (2.3) nem campos de mídia no `.aceclip` (2.4). O projeto ainda não guarda mídia.
+- Leitura de metadados (2.2): porta `app/application/ports/media_prober.py::MediaProber`, implementada por `app/infrastructure/ffmpeg/probe.py::FFprobeMediaProber` (`ffprobe -of json`, só o protocolo `file`, timeout de 30 s). Devolve `MediaSource` ou `MediaProbeError` com mensagem para o usuário. Bloqueia: chamar fora da thread da interface.
+- Critérios: taxa variável quando a média difere da nominal em mais de 0,1% ou não é informada (heurística por metadados; variações menores passam como constantes); rotação em graus anti-horários, como no ffprobe; capa de álbum não é vídeo; imagens (inclusive GIF) são recusadas; faixa de áudio incompleta é ignorada com aviso; nome da faixa vem só da tag `title`.
+- Ainda não ligado ao `AppContext`: quem usa é a importação (2.5). Ainda não há timeline (2.3) nem campos de mídia no `.aceclip` (2.4). O projeto ainda não guarda mídia.
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

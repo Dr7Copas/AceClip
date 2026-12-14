@@ -26,6 +26,8 @@
 - **Modelo de tempo** (2026-12-14, Etapa 2.1): posições e durações na timeline em **quadros inteiros** do projeto; pontos dentro de um arquivo de mídia em **segundos exatos (`Fraction`)**. `float` é recusado. Conversões em `app/domain/timing.py`, com arredondamento explícito. Consequência para a 2.3/2.4: a taxa de quadros do projeto não poderá mudar quando houver clipes.
 - **Mídia por referência** (2026-12-14, Etapa 2.1): `MediaSource` guarda caminho, metadados e uma identificação barata (tamanho + data de modificação, não é hash). Várias faixas de áudio são preservadas, porque gravações podem ter jogo e microfone separados.
 
+- **Taxa variável detectada por metadados** (2026-12-14, Etapa 2.2): comparar a taxa nominal com a média, sem ler todos os quadros (gravações longas). Conferido contra gravação real com taxa variável e outra constante. A rotação segue o sinal do ffprobe (anti-horário); o render (2.9) deve respeitar isso.
+
 ## Ambiente e ferramentas
 - **`.gitignore` ancorado na raiz** (2026-12-14): `media/` e `cache/` sem barra inicial escondiam `app/domain/media` e `app/infrastructure/cache` desde o commit inicial. `tests/unit/test_gitignore.py` impede a volta. Gravações de teste ficam em `amostras/`, fora do Git.
 - Desenvolvimento em Python 3.12; mínimo suportado 3.11. O `ruff` usa `target-version = "py311"` e rejeita sintaxe exclusiva do 3.12. APIs da biblioteca padrão novas no 3.12 **não** são detectadas: um teste real em 3.11 (CI) continua pendente.

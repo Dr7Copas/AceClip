@@ -1,3 +1,4 @@
+from app.domain.media.errors import MediaProbeError
 from app.domain.media.source import (
     ROTATIONS,
     AudioStreamInfo,
@@ -13,6 +14,7 @@ __all__ = [
     "AudioStreamInfo",
     "MediaFingerprint",
     "MediaInfo",
+    "MediaProbeError",
     "MediaSource",
     "VideoStreamInfo",
     "new_media_id",

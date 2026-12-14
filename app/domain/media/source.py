@@ -17,7 +17,10 @@ ROTATIONS = (0, 90, 180, 270)
 
 @dataclass(frozen=True)
 class VideoStreamInfo:
-    """``width``/``height`` são os valores gravados, antes da rotação de exibição."""
+    """``width``/``height`` são os valores gravados, antes da rotação de exibição.
+
+    ``rotation`` segue o ffprobe: graus **anti-horários** a aplicar na exibição.
+    """
 
     index: int
     codec_name: str

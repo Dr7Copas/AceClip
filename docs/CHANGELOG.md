@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 2 — Etapa 2.2 (leitura de metadados)
+- Porta `MediaProber` e `FFprobeMediaProber`: duração exata, vídeo (tamanho, rotação, taxa média, taxa variável) e faixas de áudio; recusa arquivo corrompido, imagem e arquivo sem vídeo/áudio.
+- Ainda não usado pela interface (Etapa 2.5).
+- 40 novos testes, com mídias geradas durante o teste.
+
 ### Fase 2 — Etapa 2.1 (modelo de tempo e mídia)
 - Modelo de tempo sem `float` (`app/domain/timing.py`) e modelo de mídia (`app/domain/media`), sem interface nem leitura de arquivos.
 - **Correção:** o `.gitignore` escondia `app/domain/media` e `app/infrastructure/cache`; as regras foram ancoradas na raiz e um teste protege contra a volta.

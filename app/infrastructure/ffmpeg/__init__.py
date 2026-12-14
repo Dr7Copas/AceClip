@@ -9,6 +9,7 @@ from app.infrastructure.ffmpeg.locator import (
     locate_ffmpeg,
     probe_installation,
 )
+from app.infrastructure.ffmpeg.probe import FFprobeMediaProber
 from app.infrastructure.ffmpeg.process import CommandError, CommandResult, run_command
 
 __all__ = [
@@ -20,6 +21,7 @@ __all__ = [
     "FFmpegLicense",
     "FFmpegNotFoundError",
     "FFmpegProbeError",
+    "FFprobeMediaProber",
     "find_ffmpeg",
     "locate_ffmpeg",
     "probe_installation",

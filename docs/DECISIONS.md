@@ -44,6 +44,8 @@
 - **Preview guiado por relógio próprio** (2026-12-14, Etapa 2.8): o cursor nunca é derivado da posição do player. O preview é aproximado e toca uma faixa de áudio; a mistura é só na exportação (2.9).
 - **Licença:** o Qt Multimedia distribui o próprio FFmpeg (`avcodec-63.dll` etc.); entra na decisão de licença antes da distribuição (Fase 8).
 
+- **Exportação só pela CPU na primeira versão** (2026-12-14, Etapa 2.9): `libx264` CRF 20 e AAC 192k, após teste real do codificador; NVENC/AMF/QSV ficam para a Fase 7.
+
 ## Ambiente e ferramentas
 - **`.gitignore` ancorado na raiz** (2026-12-14): `media/` e `cache/` sem barra inicial escondiam `app/domain/media` e `app/infrastructure/cache` desde o commit inicial. `tests/unit/test_gitignore.py` impede a volta. Gravações de teste ficam em `amostras/`, fora do Git.
 - Desenvolvimento em Python 3.12; mínimo suportado 3.11. O `ruff` usa `target-version = "py311"` e rejeita sintaxe exclusiva do 3.12. APIs da biblioteca padrão novas no 3.12 **não** são detectadas: um teste real em 3.11 (CI) continua pendente.

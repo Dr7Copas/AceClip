@@ -1,8 +1,11 @@
 """Execução de processos externos: sem shell, com timeout e cancelamento."""
 
+import queue
 import subprocess
 import sys
+import threading
 import time
+from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -77,3 +80,83 @@ def _stop(process: subprocess.Popen) -> None:
     except subprocess.TimeoutExpired:
         process.kill()
         process.communicate()
+
+
+STDERR_TAIL_LINES = 200
+
+
+def run_streaming(
+    args: Sequence[str],
+    on_line: Callable[[str], None],
+    check_cancelled: CancelCheck | None = None,
+    stall_timeout: float = 120.0,
+) -> CommandResult:
+    """Para processos longos: entrega cada linha da saída enquanto ele roda.
+
+    ``on_line`` roda na thread de quem chamou. stderr é esvaziado em paralelo (só o final é
+    guardado). Sem nenhuma linha por ``stall_timeout`` segundos, o processo é encerrado.
+    ``stdout`` do resultado vem vazio.
+    """
+    try:
+        process = subprocess.Popen(
+            list(args),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            creationflags=_CREATION_FLAGS,
+        )
+    except OSError as error:
+        raise CommandError(f"Não foi possível executar {args[0]}: {error}") from error
+
+    lines: queue.Queue[str | None] = queue.Queue()
+    errors: deque[str] = deque(maxlen=STDERR_TAIL_LINES)
+
+    def read_output() -> None:
+        for line in process.stdout:
+            lines.put(line.rstrip("\n"))
+        lines.put(None)
+
+    def read_errors() -> None:
+        errors.extend(process.stderr)
+
+    readers = [
+        threading.Thread(target=read_output, daemon=True),
+        threading.Thread(target=read_errors, daemon=True),
+    ]
+    for reader in readers:
+        reader.start()
+
+    last_output = time.monotonic()
+    try:
+        while True:
+            if check_cancelled is not None:
+                check_cancelled()
+            try:
+                line = lines.get(timeout=POLL_SECONDS)
+            except queue.Empty:
+                if time.monotonic() - last_output > stall_timeout:
+                    raise CommandError(f"Sem progresso por {stall_timeout}s: {args[0]}") from None
+                continue
+            if line is None:
+                break
+            last_output = time.monotonic()
+            on_line(line)
+        process.wait(timeout=stall_timeout)
+    except subprocess.TimeoutExpired as error:
+        raise CommandError(f"O processo não terminou: {args[0]}") from error
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=TERMINATE_TIMEOUT_SECONDS)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+        for reader in readers:
+            reader.join(timeout=TERMINATE_TIMEOUT_SECONDS)
+        process.stdout.close()
+        process.stderr.close()
+    return CommandResult(process.returncode, "", "".join(errors))

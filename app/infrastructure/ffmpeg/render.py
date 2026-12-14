@@ -1,0 +1,214 @@
+"""Exportação em MP4 (H.264 pelo processador, ``libx264`` + AAC).
+
+Cada trecho vira uma entrada com busca precisa; o grafo de filtros vai num arquivo (evita o
+limite de linha de comando do Windows; requer FFmpeg 7 ou mais novo). A saída é escrita num
+temporário na pasta de destino e só substitui o arquivo final se tudo der certo.
+"""
+
+import contextlib
+import logging
+import os
+import tempfile
+import uuid
+from collections.abc import Callable
+from fractions import Fraction
+from pathlib import Path
+
+from app.domain.export.plan import AudioPiece, RenderError, RenderPlan, VideoSegment
+from app.infrastructure.ffmpeg.process import (
+    CancelCheck,
+    CommandError,
+    CommandRunner,
+    run_command,
+    run_streaming,
+)
+
+AUDIO_RATE = 48_000
+VIDEO_CRF = 20
+VIDEO_PRESET = "medium"
+AUDIO_BITRATE = "192k"
+MAX_COMMAND_CHARS = 30_000
+_SEEK_MARGIN = Fraction(1)  # lê um pouco além do trecho; os filtros cortam no quadro exato
+
+_logger = logging.getLogger(__name__)
+
+
+class FFmpegRenderer:
+    def __init__(
+        self,
+        ffmpeg: Path,
+        runner: CommandRunner = run_command,
+        streamer: Callable = run_streaming,
+    ) -> None:
+        self._ffmpeg = ffmpeg
+        self._runner = runner
+        self._streamer = streamer
+        self._checked = False
+
+    def check_encoder(self, check_cancelled: CancelCheck | None = None) -> None:
+        """Codifica de verdade meio segundo: estar na lista não prova que funciona."""
+        if self._checked:
+            return
+        args = [
+            str(self._ffmpeg), "-v", "error", "-nostdin",
+            "-f", "lavfi", "-i", "color=s=64x64:d=0.2",
+            "-f", "lavfi", "-i", "anullsrc=r=48000:d=0.2",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+            "-f", "null", "-",
+        ]  # fmt: skip
+        try:
+            result = self._runner(args, 30.0, check_cancelled)
+        except CommandError as error:
+            raise RenderError(f"Não foi possível testar o codificador: {error}") from error
+        if result.returncode != 0:
+            _logger.error("Codificador libx264/aac indisponível: %s", result.stderr.strip())
+            raise RenderError(
+                "Este FFmpeg não consegue codificar H.264 pelo processador (libx264) com AAC."
+            )
+        self._checked = True
+
+    def render(
+        self,
+        plan: RenderPlan,
+        output: Path,
+        on_progress: Callable[[int], None],
+        check_cancelled: CancelCheck,
+    ) -> None:
+        self.check_encoder(check_cancelled)
+        temporary = output.with_name(f".{output.stem}.{uuid.uuid4().hex}.tmp.mp4")
+        with tempfile.TemporaryDirectory(prefix="aceclip-render-") as folder:
+            graph = Path(folder) / "filtros.txt"
+            inputs, filters, has_audio = build_graph(plan)
+            graph.write_text(filters, encoding="utf-8")
+            args = build_args(self._ffmpeg, plan, inputs, graph, has_audio, temporary)
+            if sum(len(arg) + 3 for arg in args) > MAX_COMMAND_CHARS:
+                raise RenderError(
+                    "A timeline tem clipes demais para esta versão da exportação; "
+                    "exporte em partes."
+                )
+
+            def on_line(line: str) -> None:
+                key, _, value = line.partition("=")
+                if key == "frame" and value.strip().isdigit():
+                    on_progress(min(int(value), plan.total_frames))
+
+            try:
+                result = self._streamer(args, on_line, check_cancelled)
+                if result.returncode != 0:
+                    _logger.error("Exportação falhou: %s", result.stderr[-4000:])
+                    detail = result.stderr.strip().splitlines()[-1:] or ["sem detalhes"]
+                    raise RenderError(f"O FFmpeg falhou ao exportar: {detail[0]}")
+                os.replace(temporary, output)
+            except CommandError as error:
+                raise RenderError(str(error)) from error
+            except OSError as error:
+                raise RenderError(
+                    f"Não foi possível gravar o arquivo: {error.strerror or error}"
+                ) from error
+            finally:
+                with contextlib.suppress(OSError):
+                    temporary.unlink(missing_ok=True)
+        _logger.info("Exportado para %s (%d quadros)", output, plan.total_frames)
+
+
+def build_graph(plan: RenderPlan) -> tuple[list[list[str]], str, bool]:
+    """Devolve (argumentos de cada entrada, texto do grafo, se há áudio)."""
+    inputs: list[list[str]] = []
+    chains: list[str] = []
+    rate = f"{plan.frame_rate.numerator}/{plan.frame_rate.denominator}"
+
+    def add_input(piece_path: Path, start: Fraction, duration: Fraction) -> int:
+        seek, length = _seconds(start), _seconds(duration + _SEEK_MARGIN)
+        inputs.append(
+            ["-protocol_whitelist", "file", "-ss", seek, "-t", length, "-i", str(piece_path)]
+        )
+        return len(inputs) - 1
+
+    video_labels = []
+    for number, segment in enumerate(plan.video):
+        label = f"v{number}"
+        chains.append(_video_chain(plan, segment, rate, add_input) + f"[{label}]")
+        video_labels.append(f"[{label}]")
+    chains.append(f"{''.join(video_labels)}concat=n={len(video_labels)}:v=1:a=0[video]")
+
+    audio_labels = []
+    for number, piece in enumerate(plan.audio):
+        label = f"a{number}"
+        chains.append(_audio_chain(piece, add_input) + f"[{label}]")
+        audio_labels.append(f"[{label}]")
+    if audio_labels:
+        total = _samples(plan.total_frames / plan.frame_rate.as_fraction())
+        mix = (
+            f"amix=inputs={len(audio_labels)}:normalize=0:dropout_transition=0,"
+            if len(audio_labels) > 1
+            else ""
+        )
+        chains.append(f"{''.join(audio_labels)}{mix}apad,atrim=end_sample={total}[audio]")
+    return inputs, ";\n".join(chains), bool(audio_labels)
+
+
+def _video_chain(plan: RenderPlan, segment: VideoSegment, rate: str, add_input: Callable) -> str:
+    finish = f"setsar=1,format=yuv420p,trim=end_frame={segment.frames},setpts=PTS-STARTPTS"
+    if segment.media is None:
+        seconds = _seconds(segment.frames / plan.frame_rate.as_fraction() + _SEEK_MARGIN)
+        return f"color=c=black:s={plan.width}x{plan.height}:r={rate}:d={seconds},{finish}"
+    duration = segment.frames / plan.frame_rate.as_fraction()
+    index = add_input(segment.media.path, segment.source_start, duration)
+    stream = segment.media.info.video.index
+    return (
+        f"[{index}:{stream}]"
+        # fps converte taxa variável; tpad repete o último quadro se o vídeo acabar antes.
+        f"setpts=PTS-STARTPTS,fps={rate},tpad=stop={segment.frames}:stop_mode=clone,"
+        f"scale={plan.width}:{plan.height}:force_original_aspect_ratio=decrease:"
+        "force_divisible_by=2:out_range=tv,"
+        f"pad={plan.width}:{plan.height}:(ow-iw)/2:(oh-ih)/2,{finish}"
+    )
+
+
+def _audio_chain(piece: AudioPiece, add_input: Callable) -> str:
+    index = add_input(piece.media.path, piece.source_start, piece.duration)
+    delay = _samples(piece.timeline_start)
+    return (
+        f"[{index}:{piece.stream_index}]"
+        f"aresample={AUDIO_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo,"
+        f"atrim=end_sample={_samples(piece.duration)},asetpts=PTS-STARTPTS,"
+        f"adelay=delays={delay}S:all=1"
+    )
+
+
+def build_args(
+    ffmpeg: Path,
+    plan: RenderPlan,
+    inputs: list[list[str]],
+    graph: Path,
+    has_audio: bool,
+    output: Path,
+) -> list[str]:
+    args = [str(ffmpeg), "-v", "error", "-nostdin", "-nostats", "-progress", "pipe:1", "-y"]
+    for one in inputs:
+        args += one
+    args += ["-/filter_complex", str(graph), "-map", "[video]"]
+    if has_audio:
+        args += ["-map", "[audio]", "-c:a", "aac", "-b:a", AUDIO_BITRATE, "-ar", str(AUDIO_RATE)]
+    rate = f"{plan.frame_rate.numerator}/{plan.frame_rate.denominator}"
+    args += [
+        "-c:v", "libx264", "-preset", VIDEO_PRESET, "-crf", str(VIDEO_CRF),
+        "-pix_fmt", "yuv420p", "-r", rate,
+        # grava no H.264 que a faixa é limitada (verificado: sem isso o arquivo não informa)
+        "-bsf:v", "h264_metadata=video_full_range_flag=0",
+        "-frames:v", str(plan.total_frames),
+        # sem +faststart: a reescrita final não emite progresso e, em arquivos grandes,
+        # pareceria um processo travado.
+        "-f", "mp4", str(output),
+    ]  # fmt: skip
+    return args
+
+
+def _seconds(value: Fraction) -> str:
+    """Microssegundos truncados: arredondar para cima faria o FFmpeg pular o quadro pedido."""
+    micros = value.numerator * 1_000_000 // value.denominator
+    return f"{micros // 1_000_000}.{micros % 1_000_000:06d}"
+
+
+def _samples(seconds: Fraction) -> int:
+    return round(seconds * AUDIO_RATE)

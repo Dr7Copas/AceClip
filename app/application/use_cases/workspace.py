@@ -82,7 +82,7 @@ class Workspace:
         if document is None:
             return False
         folder = document.path.parent if document.path else (self._last_dir or Path.home())
-        suggested = folder / f"{_safe_file_name(document.display_name)}.aceclip"
+        suggested = folder / f"{safe_file_name(document.display_name)}.aceclip"
         target = self._prompts.choose_save_path(suggested)
         if target is None:
             return False
@@ -183,7 +183,7 @@ _RESERVED_DEVICE_NAMES = frozenset(
 )
 
 
-def _safe_file_name(name: str) -> str:
+def safe_file_name(name: str) -> str:
     cleaned = "".join("_" if c in _FORBIDDEN_IN_FILE_NAMES or ord(c) < 32 else c for c in name)
     cleaned = cleaned.strip().rstrip(".")
     if cleaned.split(".")[0].rstrip().upper() in _RESERVED_DEVICE_NAMES:

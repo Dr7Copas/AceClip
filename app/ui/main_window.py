@@ -9,12 +9,20 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
-from PySide6.QtWidgets import QDialog, QMainWindow, QStackedWidget, QWidget
+from PySide6.QtWidgets import (
+    QDialog,
+    QMainWindow,
+    QProgressBar,
+    QPushButton,
+    QStackedWidget,
+    QWidget,
+)
 
 from app.application.commands.timeline import AddMediaToTimeline
 from app.application.ports import ThumbnailProvider, UserPrompts
-from app.application.task_manager import TaskContext, TaskHandle, TaskManager
+from app.application.task_manager import TaskContext, TaskHandle, TaskManager, TaskProgress
 from app.application.use_cases import (
+    ExportService,
     ImportBatch,
     MediaImporter,
     PreferencesOperationError,
@@ -24,7 +32,9 @@ from app.application.use_cases import (
     RecentProjectsUseCases,
     SettingsUseCases,
     Workspace,
+    safe_file_name,
 )
+from app.domain.export.plan import RenderError
 from app.domain.media import MediaSource
 from app.domain.preferences import AppSettings
 from app.ui.dialogs import (
@@ -83,6 +93,8 @@ class MainWindow(QMainWindow):
         thumbnails: ThumbnailProvider | None = None,
         thumbnail_tasks: TaskManager | None = None,
         preview_player: PreviewPlayer | None = None,
+        export: ExportService | None = None,
+        export_tasks: TaskManager | None = None,
     ) -> None:
         super().__init__()
         self.setWindowTitle(APP_TITLE)
@@ -103,6 +115,9 @@ class MainWindow(QMainWindow):
         self._checked_media: tuple | None = None
         self._last_media_dir: Path | None = None
         self._thumbnails = thumbnails
+        self._export = export or ExportService(None, "Exportação indisponível.")
+        self._export_runner = TaskRunner(export_tasks or tasks, self)
+        self._export_task: TaskHandle | None = None
         self._thumbnail_runner = TaskRunner(thumbnail_tasks or tasks, self)
         self._thumbnail_tasks: dict[str, TaskHandle] = {}
         self._thumbnails_done: set[str] = set()  # prontas ou sem miniatura: não repetir
@@ -121,6 +136,7 @@ class MainWindow(QMainWindow):
             self._preview_player, self.editor_screen.media_panel.is_missing, self
         )
         self._connect_preview()
+        self._create_status_bar()
         self._create_actions()
         self._connect_start_screen()
         self._connect_media_panel()
@@ -138,6 +154,83 @@ class MainWindow(QMainWindow):
         self.preview.frame_changed.connect(view.set_playhead)
         self.preview.playing_changed.connect(panel.set_playing)
         self.preview.message_changed.connect(panel.show_message)
+
+    # --- exportação ---
+    def _create_status_bar(self) -> None:
+        self.export_progress = QProgressBar()
+        self.export_progress.setRange(0, 100)
+        self.export_progress.setFixedWidth(220)
+        self.export_cancel_button = QPushButton("Cancelar exportação")
+        self.export_cancel_button.clicked.connect(self.cancel_export)
+        for widget in (self.export_progress, self.export_cancel_button):
+            widget.hide()
+            self.statusBar().addPermanentWidget(widget)
+
+    def export_video(self) -> None:
+        document = self.workspace.document
+        if document is None or self._export_task is not None or not self._export.available:
+            return
+        name = f"{safe_file_name(document.display_name)}.mp4"
+        folder = document.path.parent if document.path else Path.home()
+        output = self._prompts.choose_export_path(folder / name)
+        if output is None or self.workspace.document is not document:
+            return
+        try:
+            plan, output = self._export.prepare(document.project, output)
+        except RenderError as error:
+            self._prompts.show_error("Exportar vídeo", str(error))
+            return
+        self.preview.pause()
+
+        def render(context: TaskContext) -> Path:
+            def report(frames: int) -> None:
+                fraction = frames / plan.total_frames
+                context.report_progress(fraction, f"Exportando… {fraction:.0%}")
+
+            return self._export.run(plan, output, report, context.raise_if_cancelled)
+
+        def progress(value: TaskProgress) -> None:
+            self.export_progress.setValue(int((value.fraction or 0) * 100))
+            self.statusBar().showMessage(value.message)
+
+        def finished(path: Path) -> None:
+            self._end_export(f"Vídeo exportado: {path}")
+
+        def failed(message: str) -> None:
+            self._end_export("A exportação falhou.")
+            self._prompts.show_error("Exportar vídeo", message)
+
+        def cancelled() -> None:
+            self._end_export("Exportação cancelada.")
+
+        self.export_progress.setValue(0)
+        self.export_progress.show()
+        self.export_cancel_button.show()
+        self.statusBar().showMessage("Exportando…")
+        self._export_task = self._export_runner.run_with_context(
+            "Exportação", render, finished, failed, on_cancel=cancelled, on_progress=progress
+        )
+        self._update_export_action()
+
+    def cancel_export(self) -> None:
+        if self._export_task is not None:
+            self._export_task.cancel()
+
+    def _end_export(self, message: str) -> None:
+        self._export_task = None
+        self.export_progress.hide()
+        self.export_cancel_button.hide()
+        self.statusBar().showMessage(message)
+        self._update_export_action()
+
+    def _update_export_action(self) -> None:
+        document = self.workspace.document
+        self.export_action.setEnabled(
+            document is not None
+            and document.project.timeline.has_clips
+            and self._export.available
+            and self._export_task is None
+        )
 
     # --- ações e menus ---
     def _create_actions(self) -> None:
@@ -158,6 +251,7 @@ class MainWindow(QMainWindow):
         )
         self.close_project_action = action("&Fechar projeto", self.workspace.close_project)
         self.import_action = action("&Importar mídia…", self.import_media, QKeySequence("Ctrl+I"))
+        self.export_action = action("&Exportar vídeo…", self.export_video, QKeySequence("Ctrl+E"))
         self.settings_action = action("Confi&gurações…", self.edit_settings, QKeySequence("Ctrl+,"))
         self.quit_action = action("Sai&r", self.close, QKeySequence("Ctrl+Q"))
 
@@ -169,6 +263,7 @@ class MainWindow(QMainWindow):
         file_menu.addAction(self.close_project_action)
         file_menu.addSeparator()
         file_menu.addAction(self.import_action)
+        file_menu.addAction(self.export_action)
         file_menu.addSeparator()
         file_menu.addAction(self.settings_action)
         file_menu.addSeparator()
@@ -235,7 +330,7 @@ class MainWindow(QMainWindow):
             finished,
             failed,
             on_cancel=cancelled,
-            on_progress=panel.set_status,
+            on_progress=lambda progress: panel.set_status(progress.message),
         )
         self._update_import_controls()
 
@@ -404,6 +499,7 @@ class MainWindow(QMainWindow):
             panel.set_status("" if self._importer.available else self._importer.unavailable_reason)
             self._shown_document = document
         self._update_import_controls()
+        self._update_export_action()
         if document is None:
             self.setWindowTitle(APP_TITLE)
             self.setWindowModified(False)
@@ -423,7 +519,13 @@ class MainWindow(QMainWindow):
         return self._stack.currentWidget()
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        if self._export_task is not None and not self._prompts.confirm(
+            "Exportação em andamento", "Cancelar a exportação e sair?"
+        ):
+            event.ignore()
+            return
         if self.workspace.release_current():
+            self.cancel_export()
             self.preview.clear()
             event.accept()
         else:

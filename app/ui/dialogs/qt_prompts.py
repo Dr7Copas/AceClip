@@ -53,6 +53,12 @@ class QtUserPrompts:
         )
         return [Path(path) for path in paths]
 
+    def choose_export_path(self, suggested: Path) -> Path | None:
+        path, _ = QFileDialog.getSaveFileName(
+            self._parent, "Exportar vídeo", str(suggested), "Vídeo MP4 (*.mp4)"
+        )
+        return Path(path) if path else None
+
     def choose_save_path(self, suggested: Path) -> Path | None:
         path, _ = QFileDialog.getSaveFileName(
             self._parent, "Salvar projeto como", str(suggested), PROJECT_FILE_FILTER

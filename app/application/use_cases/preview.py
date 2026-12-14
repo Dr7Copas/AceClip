@@ -32,7 +32,7 @@ class PreviewSource:
 def preview_at(project: AceClipProject, frame: int) -> PreviewSource | None:
     timeline = project.timeline
     media = project.media_by_id
-    video = _clip_at(timeline, TrackKind.VIDEO, frame, topmost=True)
+    video = clip_at(timeline, TrackKind.VIDEO, frame, topmost=True)
     if video is not None:
         linked = None
         if video.link_id is not None:
@@ -47,7 +47,7 @@ def preview_at(project: AceClipProject, frame: int) -> PreviewSource | None:
                 None,
             )
         return _source(media[video.media_id], video, linked, has_picture=True)
-    audio = _clip_at(timeline, TrackKind.AUDIO, frame, topmost=False)
+    audio = clip_at(timeline, TrackKind.AUDIO, frame, topmost=False)
     if audio is None:
         return None
     return _source(media[audio.media_id], audio, audio, has_picture=False)
@@ -59,7 +59,7 @@ def next_boundary(timeline: Timeline, frame: int) -> int:
     return min((edge for edge in edges if edge > frame), default=timeline.duration)
 
 
-def _clip_at(timeline: Timeline, kind: TrackKind, frame: int, *, topmost: bool) -> Clip | None:
+def clip_at(timeline: Timeline, kind: TrackKind, frame: int, *, topmost: bool) -> Clip | None:
     tracks = [track for track in timeline.tracks if track.kind is kind]
     for track in reversed(tracks) if topmost else tracks:
         for clip in track.clips:

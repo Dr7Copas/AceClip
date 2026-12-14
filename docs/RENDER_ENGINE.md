@@ -1,3 +1,21 @@
 # Render Engine
 
-Ainda não implementado. Pipeline alvo: validar projeto/fontes; gerar plano de render a partir da timeline; resolver filtros, áudio, legendas e codecs; selecionar encoder validado; executar FFmpeg em processo separado; capturar progresso/logs; permitir cancelamento; validar arquivo final. Usar argumentos de processo separados e validar caminhos/opções.
+Primeira versão implementada na Fase 2.9 (MP4, H.264 pelo processador e AAC).
+
+## Fluxo
+1. `ExportService.prepare`: motor disponível, extensão `.mp4`, destino que não seja um dos arquivos originais, e `build_render_plan` (aplicação, puro). O plano é uma cópia imutável: editar o projeto durante a exportação não a afeta.
+2. Em background: arquivos ausentes e pasta inexistente são recusados.
+3. `FFmpegRenderer`: testa de verdade o codificador (`libx264` + `aac`) uma vez; monta uma entrada por trecho (busca precisa), escreve o grafo de filtros em arquivo (`-/filter_complex`, requer FFmpeg 7+) e roda o FFmpeg com `-progress pipe:1`.
+4. Saída num temporário na pasta de destino, trocada pelo arquivo final só se tudo der certo; cancelamento e erro apagam o temporário.
+
+## Regras da imagem e do som
+- Vídeo: o clipe da trilha de cima em cada quadro (mesma regra do preview); vazios pretos; taxa variável convertida para a do projeto; se o vídeo acabar antes, o último quadro se repete; contagem exata de quadros; escala mantendo a proporção, com bordas pretas; rotação aplicada; `yuv420p` com faixa limitada (conferido com fonte `yuvj420p`).
+- Áudio: todos os clipes de áudio misturados sem normalização (pode clipar se somados muito alto), posicionados com precisão de amostra a 48 kHz estéreo.
+
+## Limitações
+- Só CPU (NVENC/AMF/Quick Sync na Fase 7); sem escolha de qualidade, codec ou resolução diferente da do projeto; uma exportação por vez.
+- O limite de linha de comando do Windows aceita cerca de 90 clipes com vídeo e áudio vinculados e caminhos de ~90 caracteres (cerca de 60 se houver uma segunda faixa de áudio); acima disso a exportação é recusada com mensagem.
+- HDR (ex.: HEVC 10 bits da NVIDIA) não é tratado: é convertido para 8 bits sem mapeamento de tons e pode sair lavado. Não testado.
+- Sem `+faststart` (o índice fica no fim do arquivo): a reescrita final não emite progresso e poderia ser confundida com travamento em exportações grandes.
+- Não valida o arquivo final após gerar; depende do código de saída do FFmpeg.
+- `libx264` é GPL: a decisão de licença da build distribuída (Fase 8) afeta a exportação.

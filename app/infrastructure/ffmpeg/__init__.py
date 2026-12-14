@@ -15,7 +15,9 @@ from app.infrastructure.ffmpeg.process import (
     CommandError,
     CommandResult,
     run_command,
+    run_streaming,
 )
+from app.infrastructure.ffmpeg.render import FFmpegRenderer
 from app.infrastructure.ffmpeg.thumbnails import FFmpegThumbnailer
 
 __all__ = [
@@ -28,10 +30,12 @@ __all__ = [
     "FFmpegLicense",
     "FFmpegNotFoundError",
     "FFmpegProbeError",
+    "FFmpegRenderer",
     "FFmpegThumbnailer",
     "FFprobeMediaProber",
     "find_ffmpeg",
     "locate_ffmpeg",
     "probe_installation",
     "run_command",
+    "run_streaming",
 ]

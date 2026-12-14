@@ -1,3 +1,4 @@
+from app.application.use_cases.export import ExportService
 from app.application.use_cases.media_import import (
     ImportBatch,
     ImportFailure,
@@ -16,9 +17,11 @@ from app.application.use_cases.projects import (
     ProjectUseCases,
     SaveResult,
 )
-from app.application.use_cases.workspace import Workspace, WorkspaceListener
+from app.application.use_cases.render_plan import build_render_plan
+from app.application.use_cases.workspace import Workspace, WorkspaceListener, safe_file_name
 
 __all__ = [
+    "ExportService",
     "ImportBatch",
     "ImportFailure",
     "MediaImporter",
@@ -33,6 +36,8 @@ __all__ = [
     "SettingsUseCases",
     "Workspace",
     "WorkspaceListener",
+    "build_render_plan",
     "next_boundary",
     "preview_at",
+    "safe_file_name",
 ]

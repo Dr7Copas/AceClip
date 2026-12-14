@@ -1,0 +1,150 @@
+from fractions import Fraction
+from pathlib import Path
+
+import pytest
+
+from app.domain.export.plan import AudioPiece, RenderError, RenderPlan, VideoSegment
+from app.domain.media import (
+    AudioStreamInfo,
+    MediaFingerprint,
+    MediaInfo,
+    MediaSource,
+    VideoStreamInfo,
+    new_media_id,
+)
+from app.domain.project import FrameRate
+from app.infrastructure.ffmpeg import CommandResult, FFmpegRenderer
+from app.infrastructure.ffmpeg.render import _seconds, build_args, build_graph
+
+NTSC = FrameRate.NTSC_29_97
+
+
+def media(name="a.mp4"):
+    return MediaSource(
+        new_media_id(),
+        Path(rf"C:\m\{name}"),
+        MediaFingerprint(1, 1),
+        MediaInfo(
+            Fraction(60),
+            VideoStreamInfo(0, "h264", 1920, 1080),
+            (AudioStreamInfo(1, "aac", 48000, 2),),
+        ),
+    )
+
+
+def plan(audio_pieces=1, segments=None):
+    source = media()
+    video = segments or (VideoSegment(30), VideoSegment(60, source, Fraction(2)))
+    audio = tuple(
+        AudioPiece(source, 1, Fraction(2), Fraction(1001, 1000), Fraction(2002, 1000))
+        for _ in range(audio_pieces)
+    )
+    return RenderPlan(NTSC, 1280, 720, 90, video, audio)
+
+
+def test_graph_and_arguments(tmp_path):
+    inputs, graph, has_audio = build_graph(plan(audio_pieces=2))
+
+    assert has_audio and len(inputs) == 3
+    assert inputs[0][inputs[0].index("-ss") + 1] == "2.000000"
+    assert "color=c=black:s=1280x720:r=30000/1001" in graph
+    assert "trim=end_frame=30" in graph and "trim=end_frame=60" in graph
+    assert "fps=30000/1001" in graph and "out_range=tv" in graph
+    assert "adelay=delays=48048S:all=1" in graph  # 1,001 s em amostras
+    assert "amix=inputs=2:normalize=0" in graph
+    assert "atrim=end_sample=144144" in graph  # 90 quadros NTSC a 48 kHz
+    args = build_args(
+        Path("ffmpeg.exe"), plan(), inputs, tmp_path / "g.txt", True, tmp_path / "o.mp4"
+    )
+    assert args[args.index("-frames:v") + 1] == "90"
+    assert args[args.index("-c:v") + 1] == "libx264"
+    assert args[args.index("-progress") + 1] == "pipe:1"
+    assert "-movflags" not in args
+
+
+def test_no_audio_means_no_audio_output(tmp_path):
+    inputs, graph, has_audio = build_graph(plan(audio_pieces=0))
+    args = build_args(
+        Path("ffmpeg.exe"), plan(0), inputs, tmp_path / "g", has_audio, tmp_path / "o"
+    )
+
+    assert not has_audio and "amix" not in graph
+    assert "-c:a" not in args and "[audio]" not in args
+
+
+class Streamer:
+    def __init__(self, returncode=0, error=None, lines=("frame=45", "frame=200")):
+        self.returncode, self.error, self.lines = returncode, error, lines
+
+    def __call__(self, args, on_line, check_cancelled=None):
+        Path(args[-1]).write_bytes(b"video")
+        for line in self.lines:
+            on_line(line)
+        if self.error:
+            raise self.error
+        return CommandResult(self.returncode, "", "linha\nfalhou feio")
+
+
+def ok_runner(args, timeout, check_cancelled=None):
+    return CommandResult(0, "", "")
+
+
+def renderer(streamer, runner=ok_runner):
+    return FFmpegRenderer(Path("ffmpeg.exe"), runner=runner, streamer=streamer)
+
+
+def test_success_replaces_target_and_reports_progress(tmp_path):
+    output = tmp_path / "saida.mp4"
+    output.write_bytes(b"antigo")
+    seen = []
+
+    renderer(Streamer()).render(plan(), output, seen.append, lambda: None)
+
+    assert output.read_bytes() == b"video"
+    assert seen == [45, 90]  # nunca passa do total
+    assert [p.name for p in tmp_path.iterdir()] == ["saida.mp4"]
+
+
+@pytest.mark.parametrize("streamer", [Streamer(returncode=1), Streamer(error=KeyboardInterrupt())])
+def test_failure_or_cancel_keeps_previous_file_and_no_leftovers(tmp_path, streamer):
+    output = tmp_path / "saida.mp4"
+    output.write_bytes(b"antigo")
+
+    with pytest.raises((RenderError, KeyboardInterrupt)):
+        renderer(streamer).render(plan(), output, lambda f: None, lambda: None)
+
+    assert output.read_bytes() == b"antigo"
+    assert [p.name for p in tmp_path.iterdir()] == ["saida.mp4"]
+
+
+def test_encoder_is_tested_once_and_failure_stops_export(tmp_path):
+    calls = []
+
+    def runner(args, timeout, check_cancelled=None):
+        calls.append(args)
+        return CommandResult(1, "", "Unknown encoder 'libx264'")
+
+    with pytest.raises(RenderError, match="libx264"):
+        renderer(Streamer(), runner).render(plan(), tmp_path / "x.mp4", print, lambda: None)
+    assert not (tmp_path / "x.mp4").exists()
+
+    good = renderer(Streamer(), ok_runner)
+    good.check_encoder()
+    good.check_encoder()
+
+
+def test_too_many_clips_is_a_clear_error(tmp_path):
+    many = tuple(VideoSegment(1, media(), Fraction(0)) for _ in range(400))
+    with pytest.raises(RenderError, match="clipes demais"):
+        renderer(Streamer()).render(
+            plan(segments=many), tmp_path / "x.mp4", lambda f: None, lambda: None
+        )
+
+
+@pytest.mark.parametrize("frames", [1, 2, 7, 1001, 108_000])
+def test_seek_time_never_lands_after_the_frame(frames):
+    exact = Fraction(frames * 1001, 30000)
+
+    text = _seconds(exact)
+
+    assert exact - Fraction(1, 1_000_000) < Fraction(text) <= exact

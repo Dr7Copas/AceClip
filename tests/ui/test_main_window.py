@@ -8,11 +8,13 @@ from PySide6.QtGui import QCloseEvent, QImage
 from app.application.ports import CloseDecision
 from app.application.task_manager import TaskManager
 from app.application.use_cases import (
+    ExportService,
     MediaImporter,
     ProjectUseCases,
     RecentProjectsUseCases,
     SettingsUseCases,
 )
+from app.domain.export.plan import RenderError
 from app.domain.media import ThumbnailError
 from app.domain.project import FrameRate, Resolution
 from app.infrastructure.preferences import JsonPreferencesStore
@@ -52,10 +54,32 @@ class FakeThumbnails:
         return path
 
 
+class FakeEngine:
+    """Motor de exportação falso: grava o arquivo; ``gate`` segura e ``error`` falha."""
+
+    def __init__(self):
+        self.gate = None
+        self.error = None
+        self.plans = []
+
+    def render(self, plan, output, on_progress, check_cancelled):
+        self.plans.append(plan)
+        on_progress(plan.total_frames // 2)
+        if self.gate is not None:
+            for _ in range(500):
+                if self.gate.wait(0.01):
+                    break
+                check_cancelled()
+        if self.error:
+            raise RenderError(self.error)
+        output.write_bytes(b"mp4")
+
+
 class Services:
     def __init__(self, tmp_path, prober):
         self.media_import = MediaImporter(prober)
         self.thumbnails = FakeThumbnails(tmp_path)
+        self.engine = FakeEngine()
         store = JsonPreferencesStore(tmp_path / "config")
         self.settings = SettingsUseCases(store)
         self.recent = RecentProjectsUseCases(
@@ -102,6 +126,7 @@ def window(qtbot, services, prompts, new_requests, settings_choices, preview_pla
         ask_settings=lambda current, parent: settings_choices.pop(0) if settings_choices else None,
         thumbnails=services.thumbnails,
         preview_player=preview_player,
+        export=ExportService(services.engine),
     )
     # Só quando o pytest-qt fecha a janela no fim do teste: descartar o que ficou sem salvar.
     # Durante o teste, uma pergunta inesperada continua falhando (lista de respostas vazia).
@@ -706,3 +731,89 @@ def test_preview_follows_timeline_and_is_released(
     assert window._media_check_request != checks  # checagem atrasada do projeto é descartada
     window.preview.refresh()
     assert names()[-1] == "unload"
+
+
+# --- exportação --------------------------------------------------------------------------
+
+
+def project_with_clip(qtbot, window, new_requests, prompts, tmp_path):
+    create_project(window, new_requests)
+    import_files(qtbot, window, prompts, tmp_path / "a.mp4")
+    window.editor_screen.media_panel.media_list.setCurrentRow(0)
+    window.editor_screen.media_panel.add_button.click()
+
+
+def wait_export(qtbot, window):
+    qtbot.waitUntil(lambda: window._export_task is None, timeout=WAIT_MS)
+
+
+def test_export_disabled_without_clips(window, new_requests):
+    create_project(window, new_requests)
+    assert not window.export_action.isEnabled()
+
+
+def test_export_writes_file_and_reports(qtbot, window, services, new_requests, prompts, tmp_path):
+    project_with_clip(qtbot, window, new_requests, prompts, tmp_path)
+    prompts.export_paths.append(tmp_path / "video")
+
+    window.export_action.trigger()
+    wait_export(qtbot, window)
+
+    assert (tmp_path / "video.mp4").read_bytes() == b"mp4"
+    assert prompts.suggested_export_paths[0].name == "Clipe.mp4"
+    assert "Vídeo exportado" in window.statusBar().currentMessage()
+    assert window.export_progress.isHidden()
+    assert window.export_action.isEnabled()
+    assert prompts.errors == []
+
+
+def test_export_can_be_cancelled(qtbot, window, services, new_requests, prompts, tmp_path):
+    project_with_clip(qtbot, window, new_requests, prompts, tmp_path)
+    services.engine.gate = threading.Event()
+    prompts.export_paths.append(tmp_path / "v.mp4")
+
+    window.export_video()
+    assert not window.export_action.isEnabled()
+    qtbot.waitUntil(lambda: window.export_progress.value() >= 49, timeout=WAIT_MS)
+    window.export_cancel_button.click()
+    wait_export(qtbot, window)
+
+    assert not (tmp_path / "v.mp4").exists()
+    assert window.statusBar().currentMessage() == "Exportação cancelada."
+
+
+def test_export_failure_and_protected_original(
+    qtbot, window, services, new_requests, prompts, tmp_path
+):
+    project_with_clip(qtbot, window, new_requests, prompts, tmp_path)
+    services.engine.error = "codificador quebrou"
+    prompts.export_paths.extend([tmp_path / "v.mp4", tmp_path / "A.MP4"])
+
+    window.export_video()
+    wait_export(qtbot, window)
+    window.export_video()
+
+    assert prompts.errors[0] == ("Exportar vídeo", "codificador quebrou")
+    assert "originais" in prompts.errors[1][1]
+    assert len(services.engine.plans) == 1
+    assert (tmp_path / "a.mp4").read_bytes() == b"x"
+
+
+def test_closing_during_export_asks_first(qtbot, window, services, new_requests, prompts, tmp_path):
+    project_with_clip(qtbot, window, new_requests, prompts, tmp_path)
+    services.engine.gate = threading.Event()
+    prompts.export_paths.append(tmp_path / "v.mp4")
+    window.export_video()
+
+    prompts.confirm_answers.append(False)
+    event = QCloseEvent()
+    window.closeEvent(event)
+    assert not event.isAccepted() and window._export_task is not None
+
+    prompts.confirm_answers.append(True)
+    prompts.unsaved_answers.append(CloseDecision.DISCARD)
+    event = QCloseEvent()
+    window.closeEvent(event)
+    assert event.isAccepted()
+    wait_export(qtbot, window)
+    assert not (tmp_path / "v.mp4").exists()

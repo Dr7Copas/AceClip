@@ -1,7 +1,6 @@
 """Tela do projeto aberto.
 
-Mostra o que existe hoje: dados do projeto, mídia importada, preview e timeline. A
-exportação ainda não existe (Fase 2) e a tela diz isso, sem controles falsos.
+Mostra dados do projeto, mídia importada, preview e timeline; a exportação fica no menu.
 """
 
 from PySide6.QtCore import Qt
@@ -15,7 +14,7 @@ from app.ui.style import MUTED_STYLE, TITLE_STYLE
 from app.ui.timeline import TimelinePanel
 
 NOT_IMPLEMENTED_NOTE = (
-    "A exportação ainda não foi implementada (Fase 2 do roadmap). "
+    "Exporte em Arquivo → Exportar vídeo (MP4, pelo processador). "
     "Não há desfazer: para reverter uma edição, feche o projeto sem salvar."
 )
 

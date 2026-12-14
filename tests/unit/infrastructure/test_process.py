@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from app.infrastructure.ffmpeg import CommandError, run_command
+from app.infrastructure.ffmpeg import CommandError, run_command, run_streaming
 
 
 def test_captures_output_and_exit_code():
@@ -51,3 +51,36 @@ def test_large_output_does_not_block():
     result = run_command([sys.executable, "-c", code], 30)
 
     assert (len(result.stdout), len(result.stderr)) == (2_000_000, 2_000_000)
+
+
+def test_streaming_delivers_lines_and_keeps_only_the_end_of_stderr():
+    code = (
+        "import sys\n"
+        "for i in range(3): print(f'frame={i}', flush=True)\n"
+        "for i in range(20000): sys.stderr.write(f'erro {i}\\n')\n"
+        "sys.exit(2)"
+    )
+    lines = []
+
+    result = run_streaming([sys.executable, "-c", code], lines.append)
+
+    assert lines == ["frame=0", "frame=1", "frame=2"]
+    assert result.returncode == 2
+    assert result.stderr.splitlines()[-1] == "erro 19999"
+    assert len(result.stderr.splitlines()) == 200
+
+
+def test_streaming_cancel_and_stall_kill_the_process():
+    code = "import time; print('a', flush=True); time.sleep(30)"
+
+    def check():
+        if seen:
+            raise Stop
+
+    seen = []
+    started = time.monotonic()
+    with pytest.raises(Stop):
+        run_streaming([sys.executable, "-c", code], seen.append, check)
+    with pytest.raises(CommandError, match="Sem progresso"):
+        run_streaming([sys.executable, "-c", code], lambda line: None, stall_timeout=1.0)
+    assert time.monotonic() - started < 15

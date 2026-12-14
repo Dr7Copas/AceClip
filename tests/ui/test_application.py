@@ -71,3 +71,5 @@ def test_run_shuts_down_task_manager(
         tasks.submit("depois", lambda ctx: None)
     with pytest.raises(TaskManagerClosedError):
         captured["context"].thumbnail_tasks.submit("depois", lambda ctx: None)
+    with pytest.raises(TaskManagerClosedError):
+        captured["context"].export_tasks.submit("depois", lambda ctx: None)

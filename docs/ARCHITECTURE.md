@@ -150,5 +150,8 @@ Observação: `application` hoje usa tipos de `infrastructure` (ex.: relatório 
 - Medido em gravações reais 1080p: posicionar leva ~60–120 ms no mesmo arquivo e ~370 ms ao trocar; a troca durante a reprodução pausa ~300 ms.
 - Limitações: aproximado (o quadro exato é o da exportação); uma faixa de áudio por vez; sem pré-carregar o próximo arquivo; sem controle de volume; a verificação de arquivo ausente usa o resultado da checagem em background.
 
+## Exportação (implementada na Fase 2.9)
+Ver `RENDER_ENGINE.md`. `domain/export/plan.py` (plano), `application/use_cases/render_plan.py` e `export.py`, porta `RenderEngine`, `infrastructure/ffmpeg/render.py` e `process.py::run_streaming`. Arquivo → Exportar vídeo (Ctrl+E), com barra de progresso e cancelar; fechar durante a exportação pede confirmação. Roda num `TaskManager` próprio.
+
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

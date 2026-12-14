@@ -2,6 +2,10 @@
 
 ## Não lançado
 
+### Fase 2 — Etapa 2.9 (primeira exportação)
+- Arquivo → Exportar vídeo: MP4 (H.264 + AAC), progresso, cancelar, sem sobrescrever originais nem deixar arquivo pela metade.
+- 29 novos testes.
+
 ### Fase 2 — Etapa 2.8 (preview)
 - Preview de vídeo e áudio seguindo o cursor da timeline, com tocar/pausar (Espaço).
 - Correção: os nomes das trilhas continuam visíveis ao rolar a timeline.

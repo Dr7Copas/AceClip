@@ -11,6 +11,7 @@ from app.application.task_manager import (
     TaskContext,
     TaskHandle,
     TaskManager,
+    TaskProgress,
     TaskSnapshot,
 )
 from app.ui.tasks.qt_bridge import QtTaskBridge
@@ -26,7 +27,7 @@ class _Pending:
     on_success: Callable[[Any], None]
     on_error: Callable[[str], None]
     on_cancel: Callable[[], None] | None
-    on_progress: Callable[[str], None] | None
+    on_progress: Callable[[TaskProgress], None] | None
 
 
 class TaskRunner(QObject):
@@ -59,7 +60,7 @@ class TaskRunner(QObject):
         on_error: Callable[[str], None],
         *,
         on_cancel: Callable[[], None] | None = None,
-        on_progress: Callable[[str], None] | None = None,
+        on_progress: Callable[[TaskProgress], None] | None = None,
     ) -> TaskHandle[Any]:
         """Como ``run``, para funções que relatam progresso e consultam cancelamento."""
         handle = self._manager.submit(name, function)
@@ -78,7 +79,7 @@ class TaskRunner(QObject):
     def _on_progress(self, snapshot: TaskSnapshot) -> None:
         entry = self._pending.get(snapshot.task_id)
         if entry is not None and entry.on_progress is not None:
-            entry.on_progress(snapshot.progress.message)
+            entry.on_progress(snapshot.progress)
 
     @Slot(object)
     def _on_finished(self, snapshot: TaskSnapshot) -> None:

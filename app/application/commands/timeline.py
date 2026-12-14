@@ -25,6 +25,7 @@ from app.domain.timeline import (
     move_clip,
     new_id,
     set_fades,
+    set_speed,
     set_track_flags,
     set_volume,
     split_clip,
@@ -190,4 +191,17 @@ class SetTrackFlags:
             muted=self.muted,
             hidden=self.hidden,
             locked=self.locked,
+        )
+
+
+@dataclass(frozen=True)
+class SetSpeed:
+    label: ClassVar[str] = "mudar velocidade"
+
+    clip_id: str
+    speed: Fraction
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return set_speed(
+            project.timeline, self.clip_id, self.speed, project.media_by_id, project.frame_rate
         )

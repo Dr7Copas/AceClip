@@ -26,6 +26,7 @@ class VideoSegment:
     clip_frames: int = 0
     fade_in: int = 0
     fade_out: int = 0
+    speed: Fraction = Fraction(1)  # ``source_start`` é do arquivo; ``frames`` é da timeline
 
 
 @dataclass(frozen=True)
@@ -34,10 +35,11 @@ class AudioPiece:
     stream_index: int
     source_start: Fraction
     timeline_start: Fraction  # segundos
-    duration: Fraction
+    duration: Fraction  # na timeline; o trecho do arquivo é ``duration * speed``
     volume: int = 100  # %
     fade_in: Fraction = Fraction(0)  # segundos
     fade_out: Fraction = Fraction(0)
+    speed: Fraction = Fraction(1)
 
 
 @dataclass(frozen=True)

@@ -60,6 +60,8 @@
 
 - **Preview não mostra tudo o que exporta** (2026-12-14, Etapa 3.5): o player do Qt não passa de 100% de volume e não escurece a imagem; a exportação é a referência.
 
+- **Mudar a velocidade mantém o trecho** (2026-12-14, Etapa 3.6): o que muda é a duração na timeline; o material usado só diminui se o clipe bater no vizinho.
+
 ## Ambiente e ferramentas
 - **`.gitignore` ancorado na raiz** (2026-12-14): `media/` e `cache/` sem barra inicial escondiam `app/domain/media` e `app/infrastructure/cache` desde o commit inicial. `tests/unit/test_gitignore.py` impede a volta. Gravações de teste ficam em `amostras/`, fora do Git.
 - Desenvolvimento em Python 3.12; mínimo suportado 3.11. O `ruff` usa `target-version = "py311"` e rejeita sintaxe exclusiva do 3.12. APIs da biblioteca padrão novas no 3.12 **não** são detectadas: um teste real em 3.11 (CI) continua pendente.

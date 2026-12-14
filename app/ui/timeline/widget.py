@@ -31,6 +31,7 @@ from app.application.commands.timeline import (
 )
 from app.domain.project import AceClipProject, Marker
 from app.domain.timeline import Clip, Timeline, TimelineError, Track, TrackKind
+from app.ui.formatting import format_speed
 from app.ui.style import (
     ACCENT,
     ACCENT_HOVER,
@@ -567,6 +568,8 @@ class TimelineWidget(QWidget):
                 )
                 if clip.kind is TrackKind.AUDIO and title:
                     text = f"{title} — {text}"
+                if clip.speed != 1:
+                    text = f"{format_speed(clip.speed)} · {text}"
                 painter.setPen(QColor(TEXT))
                 painter.drawText(rect.adjusted(6, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter, text)
             if track.muted or track.hidden or track.locked:

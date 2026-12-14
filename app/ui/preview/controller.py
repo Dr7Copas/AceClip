@@ -177,6 +177,7 @@ class PreviewController(QObject):
         changed = new_file or previous is None or _segment(previous) != _segment(source)
         if changed:
             self._player.set_audio_track(source.audio_track)
+            self._player.set_rate(float(source.speed))
         level = min(1.0, source.gain_at(frame))
         if changed or level != self._level:
             self._level = level
@@ -191,7 +192,9 @@ class PreviewController(QObject):
             or not correct_only
             or (
                 self._player.is_ready()
-                and abs(self._player.position() - target) > DRIFT_LIMIT_MS
+                # o limite é em tempo de tela: a posição do arquivo anda ``speed`` vezes mais
+                and abs(self._player.position() - target)
+                > DRIFT_LIMIT_MS * max(1.0, float(source.speed))
                 and self._now_ms() - self._corrected_ms > CORRECTION_COOLDOWN_MS
             )
         ):
@@ -208,4 +211,10 @@ class PreviewController(QObject):
 
 
 def _segment(source: PreviewSource) -> tuple:
-    return (source.media.path, source.clip_start, source.source_in, source.audio_track)
+    return (
+        source.media.path,
+        source.clip_start,
+        source.source_in,
+        source.audio_track,
+        source.speed,
+    )

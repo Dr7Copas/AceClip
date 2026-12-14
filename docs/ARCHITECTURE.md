@@ -182,5 +182,10 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Comandos `SetVolume`, `SetFades`, `SetTrackFlags` e, para marcadores, `Workspace.add/update/remove_marker`.
 - Preview: aplica volume e fades de áudio até 100%. Volume acima de 100% e o fade da imagem só aparecem na exportação.
 
+## Velocidade (implementada na Fase 3.6)
+- Constante, de 0,25× a 4× (painel do clipe). `set_speed` mantém o início e o trecho usado: duração = trecho ÷ velocidade, limitada pelo próximo clipe e pelo fim da mídia; vale para o grupo vinculado, encurta fades e remove transições ligadas. Um passo de desfazer.
+- Exportação: `setpts` antes do `fps` no vídeo; `atempo` (encadeado abaixo de 0,5) no áudio, mantendo o tom, com a contagem de amostras completada e cortada no tamanho da timeline.
+- Preview: `setPlaybackRate` com compensação de tom quando disponível. O clipe na timeline mostra a velocidade. Medido em gravação 1080p HEVC de taxa variável: de 0,25× a 4× sem reposicionamentos. A roda do mouse sobre um controle do painel sem foco rola o painel em vez de alterar o clipe.
+
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

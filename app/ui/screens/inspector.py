@@ -2,8 +2,9 @@
 
 from fractions import Fraction
 
-from PySide6.QtCore import QLocale, Qt, Signal
+from PySide6.QtCore import QEvent, QLocale, QObject, Qt, Signal
 from PySide6.QtWidgets import (
+    QComboBox,
     QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
@@ -21,13 +22,25 @@ from app.domain.project import AceClipProject
 from app.domain.timeline import VOLUME_RANGE, Clip, TrackKind
 from app.domain.timing import Rounding, frames_to_seconds, seconds_to_frames
 from app.ui.formatting import (
+    SPEED_CHOICES,
     format_clock,
     format_frame_rate,
     format_resolution,
+    format_speed,
 )
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
 EXPORT_HINT = "Exporte com o botão Exportar (MP4, pelo processador)."
+
+
+class _WheelGuard(QObject):
+    """A roda do mouse sobre um controle sem foco rola o painel em vez de mudar o clipe."""
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.Wheel and not watched.hasFocus():
+            event.ignore()  # sobe para a área de rolagem
+            return True
+        return False
 
 
 def _value() -> QLabel:
@@ -58,6 +71,7 @@ def _page(title: QLabel, rows: list[tuple[str, QLabel]]) -> QWidget:
 class Inspector(QWidget):
     volume_changed = Signal(str, int)  # clip_id, %
     fades_changed = Signal(str, int, int)  # clip_id, entrada, saída (quadros)
+    speed_changed = Signal(str, object)  # clip_id, Fraction
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -119,10 +133,17 @@ class Inspector(QWidget):
         self._rate: FrameRate | None = None
         self._fades = (0, 0)
         self._volume = 100
+        self._speed = Fraction(1)
         box = QWidget()
         form = QFormLayout(box)
         form.setContentsMargins(0, 8, 0, 0)
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+
+        speed_title = QLabel("Velocidade")
+        speed_title.setStyleSheet(MUTED_STYLE)
+        self.speed_combo = QComboBox()
+        self.speed_combo.currentIndexChanged.connect(lambda _i: self._commit_speed())
+        form.addRow(speed_title, self.speed_combo)
 
         self.volume_title = QLabel("Volume")
         self.volume_title.setStyleSheet(MUTED_STYLE)
@@ -158,11 +179,38 @@ class Inspector(QWidget):
         form.addRow(self.locked_label)
         layout.insertWidget(layout.count() - 1, box)
 
+        self._wheel_guard = _WheelGuard(self)
+        for control in (
+            self.speed_combo,
+            self.volume_slider,
+            self.fade_in_spin,
+            self.fade_out_spin,
+        ):
+            control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # a roda não dá foco
+            control.installEventFilter(self._wheel_guard)
+
         # Arrastando o controle só o número muda; o comando sai ao soltar (um desfazer só).
         self.volume_slider.valueChanged.connect(self._on_volume_moved)
         self.volume_slider.sliderReleased.connect(self._commit_volume)
         self.fade_in_spin.valueChanged.connect(lambda _v: self._commit_fades())
         self.fade_out_spin.valueChanged.connect(lambda _v: self._commit_fades())
+
+    def _commit_speed(self) -> None:
+        speed = self.speed_combo.currentData()
+        if self._clip_id is not None and speed is not None and speed != self._speed:
+            self._speed = speed
+            self.speed_changed.emit(self._clip_id, speed)
+
+    def _fill_speeds(self, current: Fraction) -> None:
+        """As opções comuns, mais a atual se vier diferente de um arquivo."""
+        choices = sorted({*SPEED_CHOICES, current})
+        self.speed_combo.blockSignals(True)
+        self.speed_combo.clear()
+        for speed in choices:
+            self.speed_combo.addItem(format_speed(speed), speed)
+        self.speed_combo.setCurrentIndex(choices.index(current))
+        self.speed_combo.blockSignals(False)
+        self._speed = current
 
     def _on_volume_moved(self, value: int) -> None:
         self.volume_value.setText(f"{value}%")
@@ -208,6 +256,11 @@ class Inspector(QWidget):
             else:
                 self.volume_value.setText("vários" if self._volume < 0 else f"{self._volume}%")
             self.volume_slider.setEnabled(not locked and not animated)
+        group_locked = any(
+            project.timeline.find(c.clip_id)[0].locked for c in project.timeline.group(clip.clip_id)
+        )
+        self._fill_speeds(clip.speed)
+        self.speed_combo.setEnabled(not group_locked)
         self._fades = (clip.fade_in, clip.fade_out)
         limit = float(frames_to_seconds(clip.duration, rate))
         for spin, frames in zip((self.fade_in_spin, self.fade_out_spin), self._fades, strict=True):

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtWidgets import QWidget
 
-from app.application.commands.timeline import AddMediaToTimeline, execute
+from app.application.commands.timeline import AddMediaToTimeline, SetSpeed, execute
 from app.domain.media import (
     AudioStreamInfo,
     MediaFingerprint,
@@ -48,6 +48,9 @@ class FakePlayer:
 
     def set_volume(self, level):
         self.calls.append(("volume", level))
+
+    def set_rate(self, rate):
+        self.calls.append(("rate", rate))
 
     def play(self):
         self.calls.append(("play",))
@@ -259,3 +262,23 @@ def test_player_error_shows_message_and_is_logged(controller, player, messages, 
 
     assert messages[-1] == FAILED
     assert "codec não suportado" in caplog.text
+
+
+def test_speed_sets_the_player_rate_and_drift_limit(controller, player, now):
+    source = media("a.mp4")
+    project = make_project((source, 0, 240))  # 120 quadros (4 s) depois de acelerar
+    execute(project, SetSpeed(next(project.timeline.clips()).clip_id, Fraction(2)))
+    controller.set_project(project)
+
+    controller.play()
+    assert ("rate", 2.0) in player.calls
+    player.calls.clear()
+
+    now.ms = 1000  # arquivo esperado em 2000 ms; 400 ms de atraso = 200 ms de tela
+    player.current = 1600
+    controller.tick()
+    assert player.named("seek") == []
+    now.ms = 2000
+    player.current = 2000  # esperado 4000
+    controller.tick()
+    assert player.named("seek") == [("seek", 4000)]

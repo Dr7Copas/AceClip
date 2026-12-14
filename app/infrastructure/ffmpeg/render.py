@@ -163,13 +163,15 @@ def _video_chain(plan: RenderPlan, segment: VideoSegment, rate: str, add_input: 
     if segment.media is None:
         seconds = _seconds(segment.frames / plan.frame_rate.as_fraction() + _SEEK_MARGIN)
         return f"color=c=black:s={plan.width}x{plan.height}:r={rate}:d={seconds},{finish}"
-    duration = segment.frames / plan.frame_rate.as_fraction()
+    duration = segment.frames / plan.frame_rate.as_fraction() * segment.speed
     index = add_input(segment.media.path, segment.source_start, duration)
     stream = segment.media.info.video.index
     return (
         f"[{index}:{stream}]"
         # fps converte taxa variável; tpad repete o último quadro se o vídeo acabar antes.
-        f"setpts=PTS-STARTPTS,fps={rate},tpad=stop={segment.frames}:stop_mode=clone,"
+        # velocidade antes do fps: os tempos encolhem/esticam e o fps repõe os quadros.
+        f"setpts=(PTS-STARTPTS){_slower(segment.speed)},fps={rate},"
+        f"tpad=stop={segment.frames}:stop_mode=clone,"
         f"scale={plan.width}:{plan.height}:force_original_aspect_ratio=decrease:"
         "force_divisible_by=2:out_range=tv,"
         f"pad={plan.width}:{plan.height}:(ow-iw)/2:(oh-ih)/2,"
@@ -198,8 +200,27 @@ def _video_fades(plan: RenderPlan, segment: VideoSegment) -> str:
     return ",".join(chain) + ","
 
 
+def _slower(speed: Fraction) -> str:
+    """Fator de tempo para ``setpts`` (2x de velocidade = metade do tempo)."""
+    return "" if speed == 1 else f"*{speed.denominator}/{speed.numerator}"
+
+
+def _tempo(speed: Fraction) -> str:
+    """``atempo`` muda o ritmo sem mudar o tom; só aceita de 0,5 para cima, então
+    velocidades menores são encadeadas."""
+    if speed == 1:
+        return ""
+    steps = []
+    while speed < Fraction(1, 2):
+        steps.append(Fraction(1, 2))
+        speed *= 2
+    steps.append(speed)
+    return "".join(f"atempo={float(step):.6f}," for step in steps)
+
+
 def _audio_chain(piece: AudioPiece, add_input: Callable) -> str:
-    index = add_input(piece.media.path, piece.source_start, piece.duration)
+    source_length = piece.duration * piece.speed
+    index = add_input(piece.media.path, piece.source_start, source_length)
     delay = _samples(piece.timeline_start)
     effects = ""
     if piece.volume != 100:
@@ -212,7 +233,10 @@ def _audio_chain(piece: AudioPiece, add_input: Callable) -> str:
     return (
         f"[{index}:{piece.stream_index}]"
         f"aresample={AUDIO_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo,"
-        f"atrim=end_sample={_samples(piece.duration)},asetpts=PTS-STARTPTS,"
+        f"atrim=end_sample={_samples(source_length)},asetpts=PTS-STARTPTS,"
+        # atempo não entrega a contagem exata: completar e cortar no tamanho da timeline.
+        f"{_tempo(piece.speed)}"
+        f"{f'apad,atrim=end_sample={_samples(piece.duration)},' if piece.speed != 1 else ''}"
         f"{effects}adelay=delays={delay}S:all=1"
     )
 

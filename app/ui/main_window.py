@@ -19,7 +19,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.application.commands.timeline import AddMediaToTimeline, SetFades, SetVolume
+from app.application.commands.timeline import (
+    AddMediaToTimeline,
+    SetFades,
+    SetSpeed,
+    SetVolume,
+)
 from app.application.ports import ThumbnailProvider, UserPrompts
 from app.application.task_manager import TaskContext, TaskHandle, TaskManager, TaskProgress
 from app.application.use_cases import (
@@ -271,6 +276,9 @@ class MainWindow(QMainWindow):
     # --- propriedades e marcadores ---
     def _connect_properties(self) -> None:
         inspector = self.editor_screen.inspector
+        inspector.speed_changed.connect(
+            lambda clip_id, speed: self.workspace.run_timeline(SetSpeed(clip_id, speed))
+        )
         inspector.volume_changed.connect(
             lambda clip_id, percent: self.workspace.run_timeline(SetVolume(clip_id, percent))
         )

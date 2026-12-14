@@ -6,12 +6,13 @@ Operações num clipe vinculado valem para o grupo inteiro.
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
+from fractions import Fraction
 from itertools import pairwise
 from math import floor
 
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
-from app.domain.timeline.adjustments import AnimatedValue
+from app.domain.timeline.adjustments import AnimatedValue, validate_speed
 from app.domain.timeline.model import (
     Clip,
     Timeline,
@@ -229,6 +230,56 @@ def set_fades(timeline: Timeline, clip_id: str, fade_in: int, fade_out: int) -> 
         first = max(0, min(fade_in, clip.duration))
         last = max(0, min(fade_out, clip.duration - first))
         changes[clip.clip_id] = replace(clip, fade_in=first, fade_out=last)
+    return _rebuild(timeline, changes)
+
+
+def set_speed(
+    timeline: Timeline,
+    clip_id: str,
+    speed: Fraction,
+    media: Mapping[str, MediaSource],
+    frame_rate: FrameRate,
+) -> Timeline:
+    """Muda a velocidade do grupo mantendo o início e o trecho usado do arquivo.
+
+    A duração vira trecho ÷ velocidade, limitada pelo próximo clipe e pelo fim da mídia.
+    Transições ligadas ao grupo saem (a sobra necessária muda)."""
+    speed = validate_speed(speed)
+    _require_unlocked(timeline, clip_id)
+    group = timeline.group(clip_id)
+    _, clip = timeline.find(clip_id)
+    if clip.speed == speed:
+        return timeline
+    wanted = clip.duration * clip.speed / speed
+    limits = [floor(wanted + Fraction(1, 2))]
+    for member in group:
+        source = media.get(member.media_id)
+        if source is None:
+            raise TimelineError("A timeline usa uma mídia que não está no projeto")
+        limits.append(max_duration_frames(source, member.source_in, frame_rate, speed))
+        limits.extend(
+            c.start - member.start
+            for c in _track_of(timeline, member).clips
+            if c.start >= member.end
+        )
+    duration = min(limits)
+    if duration < 1:
+        raise TimelineError("O clipe ficaria menor que um quadro")
+    moved = {c.clip_id for c in group}
+    changes = {
+        c.clip_id: replace(
+            c,
+            speed=speed,
+            duration=duration,
+            transition_out=None,
+            **_fitted_fades(c, duration),
+        )
+        for c in group
+    }
+    for track in timeline.tracks:
+        for left, right in pairwise(track.clips):
+            if right.clip_id in moved and left.clip_id not in moved:
+                changes[left.clip_id] = replace(left, transition_out=None)
     return _rebuild(timeline, changes)
 
 

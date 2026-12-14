@@ -18,7 +18,6 @@ def unsupported_features(project: AceClipProject) -> list[str]:
     daqui o que passar a aplicar. (Trilhas ocultas e silenciadas já são respeitadas.)"""
     clips = list(project.timeline.clips())
     checks = {
-        "velocidade": any(c.speed != 1 for c in clips),
         "volume animado": any(c.volume.keyframes for c in clips),
         "ajustes de cor": any(
             color != NEUTRAL_COLOR

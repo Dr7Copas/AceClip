@@ -30,6 +30,16 @@ RESOLUTION_CHOICES: tuple[tuple[str, Resolution], ...] = (
 )
 
 
+SPEED_CHOICES: tuple[Fraction, ...] = tuple(
+    Fraction(text) for text in ("1/4", "1/2", "3/4", "1", "5/4", "3/2", "2", "3", "4")
+)
+
+
+def format_speed(speed: Fraction) -> str:
+    """Ex.: ``1,5x``, ``0,25x``."""
+    return f"{float(speed):.2f}".rstrip("0").rstrip(".").replace(".", ",") + "x"
+
+
 def format_frame_rate(frame_rate: FrameRate) -> str:
     """Ex.: ``30 fps``, ``29,97 fps`` (vírgula decimal, pt-BR)."""
     value = frame_rate.as_float()

@@ -46,6 +46,7 @@ def build_render_plan(project: AceClipProject) -> RenderPlan:
             clip_frames=clip.duration,
             fade_in=clip.fade_in,
             fade_out=clip.fade_out,
+            speed=clip.speed,
         )
         for clip, start, end in runs
     )
@@ -55,10 +56,11 @@ def build_render_plan(project: AceClipProject) -> RenderPlan:
             clip.stream_index,
             clip.source_in,
             frames_to_seconds(clip.start, rate),
-            frames_to_seconds(clip.duration, rate),  # só vale a 1x (velocidade: 3.6)
+            frames_to_seconds(clip.duration, rate),
             volume=clip.volume.base,
             fade_in=frames_to_seconds(clip.fade_in, rate),
             fade_out=frames_to_seconds(clip.fade_out, rate),
+            speed=clip.speed,
         )
         for track in timeline.tracks
         if track.kind is TrackKind.AUDIO and not track.muted

@@ -1,4 +1,5 @@
 import threading
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -1136,3 +1137,62 @@ def test_property_fields_keep_their_height_in_the_smallest_window(
 
     for spin in (inspector.fade_in_spin, inspector.fade_out_spin):
         assert spin.height() >= spin.sizeHint().height()
+
+
+def test_speed_combo_changes_the_pair_and_can_be_undone(
+    qtbot, window, new_requests, prompts, tmp_path
+):
+    inspector, _ = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    combo = inspector.speed_combo
+    assert combo.currentText() == "1x"
+
+    combo.setCurrentIndex(combo.findText("1,5x"))
+
+    assert [(c.speed, c.duration) for c in timeline_clips(window)] == [(Fraction(3, 2), 1250)] * 2
+    assert window.undo_action.text() == "&Desfazer: mudar velocidade"
+    assert combo.currentText() == "1,5x"
+    window.undo_action.trigger()
+    assert [c.duration for c in timeline_clips(window)] == [1875, 1875]
+    assert combo.currentText() == "1x"
+
+
+def wheel(widget, delta=-120):
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtWidgets import QApplication
+
+    centre = QPointF(widget.rect().center())
+    event = QWheelEvent(
+        centre,
+        QPointF(widget.mapToGlobal(centre.toPoint())),
+        QPoint(0, 0),
+        QPoint(0, delta),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase,
+        False,
+    )
+    QApplication.sendEvent(widget, event)
+
+
+def test_mouse_wheel_over_property_controls_does_not_edit(
+    qtbot, window, new_requests, prompts, tmp_path
+):
+    inspector, _ = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    window.show()
+    qtbot.waitExposed(window)
+    before = window.workspace.document.project.timeline
+    label = window.undo_action.text()
+
+    controls = (
+        inspector.speed_combo,
+        inspector.volume_slider,
+        inspector.fade_in_spin,
+        inspector.fade_out_spin,
+    )
+    for control in controls:
+        for delta in (-120, 120):
+            wheel(control, delta)
+
+    assert window.workspace.document.project.timeline == before
+    assert window.undo_action.text() == label

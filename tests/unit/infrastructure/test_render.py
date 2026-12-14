@@ -14,7 +14,7 @@ from app.domain.media import (
 )
 from app.domain.project import FrameRate
 from app.infrastructure.ffmpeg import CommandResult, FFmpegRenderer
-from app.infrastructure.ffmpeg.render import _seconds, build_args, build_graph
+from app.infrastructure.ffmpeg.render import _seconds, _tempo, build_args, build_graph
 
 NTSC = FrameRate.NTSC_29_97
 
@@ -186,3 +186,29 @@ def test_volume_fades_and_limiter_in_the_graph():
 def test_untouched_audio_has_no_effects_or_limiter():
     built = build_graph(plan(audio_pieces=1))[1]
     assert "alimiter" not in built and "volume=" not in built and "fade" not in built
+
+
+def test_speed_reads_more_source_and_keeps_exact_output():
+    source = media()
+    audio = (AudioPiece(source, 1, Fraction(2), Fraction(0), Fraction(2), speed=Fraction(2)),)
+    video = (VideoSegment(60, source, Fraction(2), speed=Fraction(2)),)
+    inputs, built, _ = build_graph(RenderPlan(FrameRate.FPS_30, 640, 360, 60, video, audio))
+
+    assert inputs[0][inputs[0].index("-t") + 1] == "5.000000"  # 2 s na tela = 4 s + margem
+    assert inputs[1][inputs[1].index("-t") + 1] == "5.000000"
+    assert "setpts=(PTS-STARTPTS)*1/2,fps=30/1" in built
+    assert "atrim=end_sample=192000," in built  # 4 s do arquivo
+    assert "atempo=2.000000,apad,atrim=end_sample=96000" in built  # exatamente 2 s
+
+
+@pytest.mark.parametrize(
+    ("speed", "chain"),
+    [
+        (Fraction(1), ""),
+        (Fraction(1, 2), "atempo=0.500000,"),
+        (Fraction(1, 4), "atempo=0.500000,atempo=0.500000,"),
+        (Fraction(4), "atempo=4.000000,"),
+    ],
+)
+def test_tempo_is_chained_below_half(speed, chain):
+    assert _tempo(speed) == chain

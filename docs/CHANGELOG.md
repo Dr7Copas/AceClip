@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 3 — Etapa 3.6 (velocidade)
+- Velocidade constante de 0,25× a 4× no painel, no preview (mantendo o tom) e na exportação.
+- Correção: a roda do mouse sobre os controles do clipe alterava o valor sem querer.
+- 15 novos testes.
+
 ### Fase 3 — Etapa 3.5 (volume, fades, trilhas e marcadores)
 - Volume e fades no painel do clipe, aplicados no preview (até 100%) e na exportação, com limitador na mistura.
 - Silenciar, ocultar e travar trilhas; marcadores com nome e cor.

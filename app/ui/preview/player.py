@@ -32,6 +32,8 @@ class PreviewPlayer(Protocol):
 
     def set_volume(self, level: float) -> None: ...
 
+    def set_rate(self, rate: float) -> None: ...
+
     def play(self) -> None: ...
 
     def pause(self) -> None: ...
@@ -78,6 +80,15 @@ class QtPreviewPlayer(QObject):
 
     def set_volume(self, level: float) -> None:
         self._audio.setVolume(max(0.0, min(level, 1.0)))  # o player não passa de 100%
+
+    def set_rate(self, rate: float) -> None:
+        # Mantém o tom da voz, como a exportação (atempo), quando o backend permite.
+        if (
+            self._player.pitchCompensationAvailability()
+            != QMediaPlayer.PitchCompensationAvailability.Unavailable
+        ):
+            self._player.setPitchCompensation(True)
+        self._player.setPlaybackRate(rate)
 
     def play(self) -> None:
         self._player.play()

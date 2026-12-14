@@ -3,12 +3,14 @@
 import json
 import subprocess
 from fractions import Fraction
+from itertools import pairwise
 
 import pytest
 
 from app.application.commands.timeline import (
     AddMediaToTimeline,
     SetFades,
+    SetSpeed,
     SetVolume,
     execute,
 )
@@ -192,3 +194,32 @@ def test_volume_and_fades_change_the_exported_sound_and_picture(binaries, make, 
         for at in (0, 2, 3.95)
     ]  # fmt: skip
     assert brightness[0] < 30 and brightness[1] > 200 and brightness[2] < 60
+
+
+@pytest.mark.parametrize("speed", [Fraction(1, 4), Fraction(2)])
+def test_export_with_speed_has_exact_length_and_keeps_the_pitch(binaries, make, tmp_path, speed):
+    source = make(
+        "tom.mp4", *lavfi("testsrc2=size=320x240:rate=30"), *lavfi("sine=frequency=440"),
+        "-t", "4", "-c:v", "libx264", "-c:a", "aac",
+    )  # fmt: skip
+    project = project_with(
+        binaries, [(source, 60)], rate=FrameRate.FPS_30, resolution=Resolution.HD_720
+    )
+    execute(project, SetSpeed(next(project.timeline.clips()).clip_id, speed))
+    expected = project.timeline.duration
+    assert expected == int(60 / speed)
+
+    output = export(binaries, project, tmp_path / "rapido.mp4")
+
+    streams, file_format = probe(binaries, output)
+    assert int(streams["video"]["nb_read_frames"]) == expected
+    assert abs(float(file_format["duration"]) - expected / 30) < 0.1
+    # o tom continua em 440 Hz (atempo muda o ritmo, não a altura): conta cruzamentos por zero
+    raw = subprocess.run(
+        [str(binaries.ffmpeg), "-v", "error", "-ss", "0.25", "-t", "0.5", "-i", str(output),
+         "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
+        check=True, capture_output=True,
+    ).stdout  # fmt: skip
+    samples = memoryview(raw).cast("h")
+    crossings = sum((a < 0) != (b < 0) for a, b in pairwise(samples))
+    assert crossings == pytest.approx(440, rel=0.05)  # 440 Hz em meio segundo

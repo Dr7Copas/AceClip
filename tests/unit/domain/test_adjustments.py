@@ -11,6 +11,7 @@ from app.application.commands.timeline import (
     AddMediaToTimeline,
     DeleteClip,
     MoveClip,
+    SetSpeed,
     SplitClip,
     TrimClipEnd,
     TrimClipStart,
@@ -376,7 +377,6 @@ class Engine:
 @pytest.mark.parametrize(
     ("track", "values", "name"),
     [
-        (0, {"speed": Fraction(2)}, "velocidade"),
         (1, {"volume": AnimatedValue(50, (Keyframe(0, 50),))}, "volume animado"),
         (0, {"saturation": AnimatedValue(5)}, "ajustes de cor"),
     ],
@@ -385,10 +385,7 @@ def test_export_refuses_what_it_would_ignore(track, values, name):
     source = media()
     target = project(source)
     add(target, source, duration=30)
-    if "speed" in values:
-        set_speed(target, 2, 30)
-    else:
-        change_clips(target, track, (0, values))
+    change_clips(target, track, (0, values))
 
     with pytest.raises(RenderError, match=name):
         ExportService(Engine()).prepare(target, Path(r"C:\s\x.mp4"))
@@ -547,3 +544,78 @@ def test_two_transitions_must_not_overlap_inside_the_middle_clip():
         Track(new_id(), TrackKind.VIDEO, chain(5, 4, 4))
     # d=4 entra 2 quadros; d=5 ocupa os 2 últimos: cabe exatamente
     Track(new_id(), TrackKind.VIDEO, chain(4, 4, 5))
+
+
+# --- comando de velocidade ------------------------------------------------------------
+
+
+def speed_of(target, value, index=0):
+    execute(target, SetSpeed(video(target).clips[index].clip_id, Fraction(value)))
+    return video(target).clips[index]
+
+
+def test_speed_keeps_the_source_range_and_changes_the_duration():
+    source = media(20)
+    target = project(source)
+    add(target, source, duration=120, source_in=Fraction(2))
+
+    fast = speed_of(target, 2)
+    assert (fast.duration, fast.source_in) == (60, 2)
+    assert [c.speed for c in target.timeline.clips()] == [2, 2]  # áudio vinculado junto
+    slow = speed_of(target, "1/2")
+    assert slow.duration == 240
+    assert speed_of(target, 1).duration == 120
+
+
+def test_slowing_down_is_limited_by_the_next_clip_and_the_media():
+    source = media(10)
+    target = project(source)
+    add(target, source, duration=60)
+    add(target, source, start=90, duration=60, source_in=Fraction(8))
+
+    assert speed_of(target, "1/2").duration == 90  # encosta no próximo
+    assert speed_of(target, "1/4", index=1).duration == 240  # fim do arquivo: 2 s a 0,25x
+
+
+def test_speed_drops_transitions_and_shortens_fades():
+    target, _ = two_touching()
+    with_transition(target)
+    change_clips(target, 0, (1, {"fade_in": 10, "fade_out": 10}))
+
+    faster = speed_of(target, 4, index=1)
+
+    assert faster.duration == 8 and faster.fade_in + faster.fade_out <= 8
+    assert all(c.transition_out is None for c in target.timeline.clips())
+
+
+def test_speed_respects_lock_and_no_change_is_free():
+    target, _ = locked_project()
+    with pytest.raises(TimelineError, match="travada"):
+        speed_of(target, 2)
+    source = media()
+    free = project(source)
+    add(free, source, duration=30)
+    before = free.timeline
+    speed_of(free, 1)
+    assert free.timeline is before
+
+
+def test_too_fast_for_a_tiny_clip():
+    source = media()
+    target = project(source)
+    add(target, source, duration=1)
+    with pytest.raises(TimelineError, match="menor que um quadro"):
+        speed_of(target, 4)
+
+
+def test_plan_carries_speed_and_source_positions():
+    source = media()
+    target = project(source)
+    add(target, source, duration=60, source_in=Fraction(1))
+    speed_of(target, 2)
+
+    plan = build_render_plan(target)
+
+    (segment,), (piece,) = plan.video, plan.audio
+    assert (segment.frames, segment.speed, segment.source_start) == (30, 2, 1)
+    assert (piece.duration, piece.speed) == (1, 2)

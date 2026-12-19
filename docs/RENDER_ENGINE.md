@@ -14,6 +14,7 @@ Primeira versão implementada na Fase 2.9 (MP4, H.264 pelo processador e AAC).
 - Velocidade: o trecho lido é duração × velocidade; vídeo por `setpts`, áudio por `atempo` sem mudar o tom.
 - Cor (`eq`, filtro GPL): brilho = valor/300, contraste = 1 + valor/200, saturação = 1 + valor/100 (−100 = cinza, +100 = dobro). Aplicada depois da escala e antes das bordas pretas e do fade. Uma build LGPL do FFmpeg não tem `eq`: o teste na abertura desabilita a exportação.
 - Transições: `xfade` (`fade`, `wipe<direção>`, `slide<direção>`; conferido que `wipeleft` move para a esquerda) sobre duas entradas da sobra de cada clipe; áudio sem mistura no corte.
+- Keyframes: expressões por quadro (`eval=frame`) com a mesma regra do domínio; conferido com até 50 keyframes aninhados.
 - Fades de vídeo do/para o preto, medidos no tempo do clipe inteiro (mesmo se uma trilha de cima cobrir parte dele).
 
 ## Limitações

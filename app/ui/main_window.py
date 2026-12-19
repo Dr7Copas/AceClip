@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from app.application.commands.timeline import (
     AddMediaToTimeline,
+    SetAnimation,
     SetColor,
     SetFades,
     SetSpeed,
@@ -300,6 +301,12 @@ class MainWindow(QMainWindow):
                 inspector.refresh()  # recusada: o controle volta ao que o projeto tem
 
         inspector.transition_changed.connect(change_transition)
+
+        def change_animation(clip_id: str, name: str, value: object) -> None:
+            if not self.workspace.run_timeline(SetAnimation(clip_id, name, value)):
+                inspector.refresh()
+
+        inspector.animation_changed.connect(change_animation)
         inspector.color_changed.connect(
             lambda clip_id, *values: self.workspace.run_timeline(SetColor(clip_id, *values))
         )

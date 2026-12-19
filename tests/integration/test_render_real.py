@@ -9,6 +9,7 @@ import pytest
 
 from app.application.commands.timeline import (
     AddMediaToTimeline,
+    SetAnimation,
     SetColor,
     SetFades,
     SetSpeed,
@@ -18,7 +19,14 @@ from app.application.commands.timeline import (
 )
 from app.application.use_cases import ExportService, build_still_plan
 from app.domain.project import AceClipProject, FrameRate, Resolution
-from app.domain.timeline import Direction, Transition, TransitionKind
+from app.domain.timeline import (
+    AnimatedValue,
+    Direction,
+    Interpolation,
+    Keyframe,
+    Transition,
+    TransitionKind,
+)
 from app.infrastructure.ffmpeg import (
     FFmpegNotFoundError,
     FFmpegRenderer,
@@ -352,3 +360,29 @@ def test_fades_inside_a_transition_window_export_cleanly(binaries, make, tmp_pat
     streams, _ = probe(binaries, output)
     assert int(streams["video"]["nb_read_frames"]) == 60
     assert gray_at(binaries, output, 30, 640, 360) < 25  # o corte passa pelo preto
+
+
+def test_brightness_and_volume_keyframes_in_a_real_export(binaries, make, tmp_path):
+    source = make(
+        "base.mp4", *lavfi("color=c=0x606060:size=640x360:rate=30"), *lavfi("sine=frequency=440"),
+        "-t", "4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+    )  # fmt: skip
+    project = project_with(
+        binaries, [(source, 90)], rate=FrameRate.FPS_30, resolution=Resolution.HD_720
+    )
+    video_clip, audio_clip = (t.clips[0] for t in project.timeline.tracks)
+    brightness = AnimatedValue(0, (Keyframe(Fraction(0), -60), Keyframe(Fraction(2), 60),
+                                   Keyframe(Fraction(5, 2), 0, Interpolation.HOLD)))  # fmt: skip
+    volume = AnimatedValue(100, (Keyframe(Fraction(0), 100), Keyframe(Fraction(1), 100),
+                                 Keyframe(Fraction(2), 25)))  # fmt: skip
+    execute(project, SetAnimation(video_clip.clip_id, "brightness", brightness))
+    execute(project, SetAnimation(audio_clip.clip_id, "volume", volume))
+
+    output = export(binaries, project, tmp_path / "k.mp4")
+
+    levels = [gray_at(binaries, output, frame, 300, 160) for frame in (0, 30, 60, 80)]
+    assert levels[0] < levels[1] < levels[2]  # rampa linear de -60 para +60
+    assert levels[1] == pytest.approx(0x60 * 219 / 255 + 16, abs=12)  # no meio: sem mudança
+    assert levels[3] == pytest.approx(levels[1], abs=12)  # depois de 2,5 s: valor 0 (hold)
+    drop = mean_volume(binaries, output, 0.2, 0.6) - mean_volume(binaries, output, 2.2, 0.6)
+    assert drop == pytest.approx(12.0, abs=1.5)  # 25% = -12 dB

@@ -2,6 +2,10 @@
 
 ## Não lançado
 
+### Fase 3 — Etapa 3.9 (keyframes)
+- Keyframes de volume e cor no painel (botão ◆), na timeline, no preview e na exportação; a exportação passa a aplicar todos os ajustes do formato.
+- 11 novos testes; 2 testes da recusa de exportação removidos.
+
 ### Fase 3 — Etapa 3.8 (transições)
 - Esmaecer, limpar e deslizar entre clipes encostados, no painel do clipe, na timeline, na exportação e no quadro pausado.
 - 13 novos testes.

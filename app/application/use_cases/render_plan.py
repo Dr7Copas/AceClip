@@ -37,6 +37,7 @@ def build_render_plan(project: AceClipProject) -> RenderPlan:
             frames_to_seconds(clip.start, rate),
             frames_to_seconds(clip.duration, rate),
             volume=clip.volume.base,
+            volume_keys=clip.volume.keyframes,
             fade_in=frames_to_seconds(clip.fade_in, rate),
             fade_out=frames_to_seconds(clip.fade_out, rate),
             speed=clip.speed,
@@ -134,6 +135,9 @@ def _segment(
         brightness=clip.brightness.base,
         contrast=clip.contrast.base,
         saturation=clip.saturation.base,
+        brightness_keys=clip.brightness.keyframes,
+        contrast_keys=clip.contrast.keyframes,
+        saturation_keys=clip.saturation.keyframes,
     )
 
 
@@ -156,7 +160,7 @@ def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     if clip is None:
         return None
     offset = frame - clip.start
-    colored = any(v.base for v in (clip.brightness, clip.contrast, clip.saturation))
+    colored = any(v.base or v.keyframes for v in (clip.brightness, clip.contrast, clip.saturation))
     fading = offset < clip.fade_in or clip.duration - offset <= clip.fade_out
     if not (colored or fading):
         return None

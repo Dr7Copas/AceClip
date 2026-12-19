@@ -8,6 +8,7 @@ from fractions import Fraction
 
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
+from app.domain.timeline.adjustments import Keyframe
 
 
 class RenderError(Exception):
@@ -30,6 +31,10 @@ class VideoSegment:
     brightness: int = 0  # -100 a 100
     contrast: int = 0
     saturation: int = 0
+    # keyframes (tempo no arquivo de origem); vazios = valor fixo acima
+    brightness_keys: tuple[Keyframe, ...] = ()
+    contrast_keys: tuple[Keyframe, ...] = ()
+    saturation_keys: tuple[Keyframe, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -52,6 +57,7 @@ class AudioPiece:
     timeline_start: Fraction  # segundos
     duration: Fraction  # na timeline; o trecho do arquivo é ``duration * speed``
     volume: int = 100  # %
+    volume_keys: tuple[Keyframe, ...] = ()
     fade_in: Fraction = Fraction(0)  # segundos
     fade_out: Fraction = Fraction(0)
     speed: Fraction = Fraction(1)

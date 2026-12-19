@@ -8,6 +8,7 @@ arquivo de origem** (segundos exatos): aparar, dividir e mover não os deslocam.
 from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
+from itertools import pairwise
 
 from app.domain.errors import DomainValidationError
 from app.domain.timing import exact_seconds
@@ -67,6 +68,45 @@ class AnimatedValue:
         if times != sorted(times) or len(times) != len(set(times)):
             raise DomainValidationError("Keyframes precisam estar em ordem e sem repetir tempo")
         object.__setattr__(self, "keyframes", keyframes)
+
+    @property
+    def animated(self) -> bool:
+        return bool(self.keyframes)
+
+    def value_at(self, time: Fraction) -> Fraction:
+        """Valor no instante ``time`` do arquivo de origem (regra única para preview,
+        exportação e painel)."""
+        keys = self.keyframes
+        if not keys:
+            return Fraction(self.base)
+        if time <= keys[0].time:
+            return Fraction(keys[0].value)
+        for left, right in pairwise(keys):
+            if time < right.time:
+                if left.interpolation is Interpolation.HOLD:
+                    return Fraction(left.value)
+                share = (time - left.time) / (right.time - left.time)
+                return left.value + (right.value - left.value) * share
+        return Fraction(keys[-1].value)
+
+    def keyframe_at(self, time: Fraction) -> Keyframe | None:
+        return next((k for k in self.keyframes if k.time == time), None)
+
+    def with_keyframe(self, time: Fraction, value: int) -> "AnimatedValue":
+        """Cria ou troca o keyframe em ``time`` (mantém a interpolação de um existente)."""
+        current = self.keyframe_at(time)
+        interpolation = current.interpolation if current else Interpolation.LINEAR
+        others = [k for k in self.keyframes if k.time != time]
+        keys = sorted([*others, Keyframe(time, value, interpolation)], key=lambda k: k.time)
+        return AnimatedValue(self.base, tuple(keys))
+
+    def without_keyframe(self, time: Fraction) -> "AnimatedValue":
+        """Remove o keyframe em ``time``; sem nenhum, o valor fixo vira o do último."""
+        removed = self.keyframe_at(time)
+        if removed is None:
+            return self
+        keys = tuple(k for k in self.keyframes if k.time != time)
+        return AnimatedValue(self.base if keys else removed.value, keys)
 
     def require_range(self, name: str, limits: tuple[int, int]) -> None:
         low, high = limits

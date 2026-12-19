@@ -22,7 +22,9 @@ from app.domain.frame_rate import FrameRate
 from app.domain.project import AceClipProject
 from app.domain.timeline import (
     COLOR_RANGE,
+    NEUTRAL_COLOR,
     VOLUME_RANGE,
+    AnimatedValue,
     Clip,
     Direction,
     TrackKind,
@@ -97,6 +99,7 @@ class Inspector(QWidget):
     fades_changed = Signal(str, int, int)  # clip_id, entrada, saída (quadros)
     speed_changed = Signal(str, object)  # clip_id, Fraction
     transition_changed = Signal(str, object)  # clip_id, Transition | None
+    animation_changed = Signal(str, str, object)  # clip_id, propriedade, AnimatedValue
     color_changed = Signal(str, int, int, int)  # clip_id, brilho, contraste, saturação
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -165,6 +168,10 @@ class Inspector(QWidget):
         self._color = (0, 0, 0)
         self._transition: Transition | None = None
         self._shown: tuple[AceClipProject, Clip] | None = None
+        self._playhead = 0
+        self._key_time: Fraction | None = None  # instante da origem no cursor (None: fora)
+        self._animated: dict[str, AnimatedValue] = {}
+        self.key_buttons: dict[str, QPushButton] = {}
         box = QWidget()
         form = QFormLayout(box)
         form.setContentsMargins(0, 8, 0, 0)
@@ -186,6 +193,7 @@ class Inspector(QWidget):
         row = QHBoxLayout()
         row.addWidget(self.volume_slider, 1)
         row.addWidget(self.volume_value)
+        row.addWidget(self._key_button("volume"))
         self.volume_row = QWidget()
         self.volume_row.setLayout(row)
         row.setContentsMargins(0, 0, 0, 0)
@@ -211,7 +219,11 @@ class Inspector(QWidget):
         color.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         self.color_sliders: list[QSlider] = []
         self.color_values: list[QLabel] = []
-        for title in ("Brilho", "Contraste", "Saturação"):
+        for name, title in (
+            ("brightness", "Brilho"),
+            ("contrast", "Contraste"),
+            ("saturation", "Saturação"),
+        ):
             slider = QSlider(Qt.Orientation.Horizontal)
             slider.setRange(*COLOR_RANGE)
             value = QLabel()
@@ -220,6 +232,7 @@ class Inspector(QWidget):
             line.setContentsMargins(0, 0, 0, 0)
             line.addWidget(slider, 1)
             line.addWidget(value)
+            line.addWidget(self._key_button(name))
             holder = QWidget()
             holder.setLayout(line)
             name = QLabel(title)
@@ -296,6 +309,111 @@ class Inspector(QWidget):
         self.fade_in_spin.valueChanged.connect(lambda _v: self._commit_fades())
         self.fade_out_spin.valueChanged.connect(lambda _v: self._commit_fades())
 
+    # --- keyframes ---
+    def _key_button(self, name: str) -> QPushButton:
+        button = QPushButton("◆")
+        button.setCheckable(True)
+        button.setFixedSize(32, 26)
+        button.setStyleSheet("padding: 0px;")  # o padding do tema cortava o símbolo
+        button.setToolTip("Keyframe no cursor: marque para animar este ajuste")
+        button.clicked.connect(lambda checked, n=name: self._toggle_key(n, checked))
+        self.key_buttons[name] = button
+        return button
+
+    def set_playhead(self, frame: int) -> None:
+        """Cursor da timeline: os keyframes e valores animados acompanham."""
+        self._playhead = frame
+        if self._shown is not None and self.stack.currentWidget() is self.clip_page:
+            project, clip = self._shown
+            clip_id, self._clip_id = self._clip_id, None
+            self._show_keys(project, clip)
+            self._clip_id = clip_id
+
+    def _toggle_key(self, name: str, checked: bool) -> None:
+        current = self._animated.get(name)
+        if self._clip_id is None or current is None or self._key_time is None:
+            return
+        time = self._key_time
+        if checked:
+            value = current.with_keyframe(time, round(current.value_at(time)))
+        else:
+            value = current.without_keyframe(time)
+        self.animation_changed.emit(self._clip_id, name, value)
+
+    def _keyed_value(self, name: str, value: int) -> AnimatedValue | None:
+        """Novo valor para um ajuste animado editado no cursor (None se não animado)."""
+        current = self._animated.get(name)
+        if current is None or not current.animated or self._key_time is None:
+            return None
+        return current.with_keyframe(self._key_time, value)
+
+    def _show_keys(self, project: AceClipProject, clip: Clip) -> None:
+        """Estado dos botões ◆ e dos controles animados no cursor atual."""
+        group = project.timeline.group(clip.clip_id)
+        targets = (clip,) if clip.kind is TrackKind.AUDIO else group
+        audio_clips = [c for c in targets if c.kind is TrackKind.AUDIO]
+        audio = audio_clips[0] if audio_clips else None
+        video = next((c for c in group if c.kind is TrackKind.VIDEO), None)
+        # Com o vídeo selecionado, jogo e microfone com volumes diferentes não podem
+        # receber a mesma curva: cada faixa se anima selecionando o seu clipe de áudio.
+        shared_volume = len({c.volume for c in audio_clips}) <= 1
+        reference = clip
+        inside = reference.start <= self._playhead < reference.end
+        self._key_time = (
+            reference.source_in
+            + reference.source_seconds(self._playhead - reference.start, project.frame_rate)
+            if inside
+            else None
+        )
+        self._animated = {}
+        if audio is not None:
+            self._animated["volume"] = audio.volume
+        if video is not None and clip.kind is TrackKind.VIDEO:
+            self._animated.update(
+                brightness=video.brightness,
+                contrast=video.contrast,
+                saturation=video.saturation,
+            )
+
+        def locked(name: str) -> bool:
+            # trava da trilha do próprio ajuste (áudio para volume, vídeo para cor)
+            owners = audio_clips if name == "volume" else [video]
+            return any(project.timeline.find(c.clip_id)[0].locked for c in owners if c)
+
+        for name, button in self.key_buttons.items():
+            value = self._animated.get(name)
+            button.setVisible(value is not None)
+            if value is None:
+                continue
+            on_key = self._key_time is not None and value.keyframe_at(self._key_time) is not None
+            button.setChecked(on_key)
+            usable = name != "volume" or shared_volume
+            button.setEnabled(inside and not locked(name) and usable)
+            button.setToolTip(
+                "Keyframe no cursor: marque para animar este ajuste"
+                if usable
+                else "As faixas têm volumes diferentes: selecione o clipe de áudio "
+                "para animar cada faixa"
+            )
+        sliders = {"volume": self.volume_slider}
+        sliders.update(
+            zip(("brightness", "contrast", "saturation"), self.color_sliders, strict=True)
+        )
+        for name, value in self._animated.items():
+            if not value.animated:
+                continue
+            slider = sliders[name]
+            usable = name != "volume" or shared_volume
+            slider.setEnabled(inside and not locked(name) and usable)
+            if self._key_time is not None:
+                slider.setValue(round(value.value_at(self._key_time)))
+        if "volume" in self._animated and self._animated["volume"].animated:
+            self._volume = self.volume_slider.value()
+            self.volume_value.setText(f"{self._volume}%")
+        if video is not None and clip.kind is TrackKind.VIDEO:
+            self._color = tuple(slider.value() for slider in self.color_sliders)
+            self._on_color_moved()
+
     def _chosen_transition(self) -> Transition | None:
         data = self.transition_kind.currentData()
         if data is None:
@@ -370,12 +488,26 @@ class Inspector(QWidget):
 
     def _commit_color(self) -> None:
         values = tuple(slider.value() for slider in self.color_sliders)
-        if self._clip_id is not None and values != self._color:
+        if self._clip_id is None or values == self._color:
+            return
+        names = ("brightness", "contrast", "saturation")
+        if not any(self._animated.get(name, NEUTRAL_COLOR).animated for name in names):
             self._color = values
             self.color_changed.emit(self._clip_id, *values)
+            return
+        # Com animação, cada ajuste mexido vira keyframe (animado) ou valor fixo (não).
+        for name, old, new in zip(names, self._color, values, strict=True):
+            if old != new:
+                keyed = self._keyed_value(name, new)
+                self.animation_changed.emit(self._clip_id, name, keyed or AnimatedValue(new))
+        self._color = values
 
     def _reset_color(self) -> None:
-        if self._clip_id is not None and self._color != (0, 0, 0):
+        animated = any(
+            self._animated.get(name, NEUTRAL_COLOR).animated
+            for name in ("brightness", "contrast", "saturation")
+        )
+        if self._clip_id is not None and (self._color != (0, 0, 0) or animated):
             self._color = (0, 0, 0)
             self.color_changed.emit(self._clip_id, 0, 0, 0)
 
@@ -385,14 +517,13 @@ class Inspector(QWidget):
         if video is None:
             return
         properties = (video.brightness, video.contrast, video.saturation)
-        animated = any(p.keyframes for p in properties)
         locked = project.timeline.find(video.clip_id)[0].locked
         self._color = tuple(p.base for p in properties)
         for slider, value in zip(self.color_sliders, self._color, strict=True):
             slider.setValue(value)
         self._on_color_moved()
         for widget in (*self.color_sliders, self.reset_color_button):
-            widget.setEnabled(not locked and not animated)
+            widget.setEnabled(not locked)
 
     def _commit_speed(self) -> None:
         speed = self.speed_combo.currentData()
@@ -420,7 +551,11 @@ class Inspector(QWidget):
         value = self.volume_slider.value()
         if self._clip_id is not None and value != self._volume:
             self._volume = value
-            self.volume_changed.emit(self._clip_id, value)
+            keyed = self._keyed_value("volume", value)
+            if keyed is not None:
+                self.animation_changed.emit(self._clip_id, "volume", keyed)
+            else:
+                self.volume_changed.emit(self._clip_id, value)
 
     def _commit_fades(self) -> None:
         if self._clip_id is None or self._rate is None:
@@ -445,16 +580,12 @@ class Inspector(QWidget):
         self.volume_title.setVisible(bool(audio))
         self.volume_row.setVisible(bool(audio))
         if audio:
-            animated = any(c.volume.keyframes for c in audio)
             values = {c.volume.base for c in audio}
             # -1: valores diferentes; qualquer movimento do controle iguala todos.
             self._volume = values.pop() if len(values) == 1 else -1
             self.volume_slider.setValue(audio[0].volume.base)
-            if animated:
-                self.volume_value.setText("animado")
-            else:
-                self.volume_value.setText("vários" if self._volume < 0 else f"{self._volume}%")
-            self.volume_slider.setEnabled(not locked and not animated)
+            self.volume_value.setText("vários" if self._volume < 0 else f"{self._volume}%")
+            self.volume_slider.setEnabled(not locked)
         group_locked = any(
             project.timeline.find(c.clip_id)[0].locked for c in project.timeline.group(clip.clip_id)
         )
@@ -470,6 +601,7 @@ class Inspector(QWidget):
         self._show_color(project, clip)
         self._rate = rate
         self._show_transition(project, clip)
+        self._show_keys(project, clip)
         self._rate, self._clip_id = rate, clip.clip_id
 
     def set_export_unavailable(self, reason: str | None) -> None:

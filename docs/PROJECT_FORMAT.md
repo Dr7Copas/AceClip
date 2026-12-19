@@ -26,7 +26,7 @@ Exemplo completo: `tests/fixtures/projects/v3_reference.aceclip` (um teste garan
 - **Valor animável:** `{"base": int, "keyframes": [{"time": fração, "value": int, "interpolation": "linear"|"hold"}]}`. `time` é o instante **no arquivo de origem** (aparar, dividir e mover não deslocam os keyframes); lista vazia = valor fixo `base`. Com keyframes, `base` é ignorado (fica guardado para quando forem removidos); antes do primeiro vale o primeiro e depois do último vale o último; `interpolation` descreve o trecho que **sai** do keyframe.
 - **Velocidade:** o trecho usado é `source_in + duração × velocidade`; os dois clipes vinculados têm a mesma velocidade.
 - **Transição:** ocupa os quadros `[corte - ⌊d/2⌋, corte + ⌈d/2⌉)`; num clipe com transição nas duas pontas, as janelas não podem se cruzar. Os clipes continuam sem se sobrepor. O da esquerda usa ⌈d/2⌉ quadros além do seu fim e o da direita ⌊d/2⌋ antes do seu início (multiplicados pela velocidade); o arquivo precisa ter essa sobra e o corte precisa ser de clipes encostados, senão o projeto é recusado.
-- **Exportação (Fase 3 em andamento):** um projeto que use volume ou cor animados por keyframes é recusado com mensagem, em vez de exportar ignorando; trilhas ocultas e silenciadas já são respeitadas.
+- **Exportação:** desde a 3.9 todos os campos da v3 são aplicados.
 
 Migração v2→v3: acrescenta valores neutros (nada muda no vídeo); um arquivo v2 que já tenha esses campos é recusado. Antes de regravar um v2, o original é copiado para `<nome>.v2-backup.aceclip`.
 

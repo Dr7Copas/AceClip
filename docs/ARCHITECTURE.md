@@ -174,7 +174,7 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 ## Modelo v3 (implementado na Fase 3.4, sem interface)
 - `domain/timeline/adjustments.py` (velocidade, valores animáveis, keyframes, transições), campos novos em `Clip`/`Track`, `domain/project/marker.py`; `codec` v3 e migração v2→v3 (`PROJECT_FORMAT.md`).
 - Trilha travada recusa adicionar, mover, aparar, dividir e apagar (vale para o grupo vinculado). Edições que desfazem um corte removem a transição dele.
-- `ExportService` recusa o que a exportação ainda não aplica; cada etapa seguinte libera o seu.
+- Até a 3.8 a exportação recusava o que ainda não aplicava; desde a 3.9 aplica tudo.
 
 ## Propriedades, trilhas e marcadores (implementado na Fase 3.5)
 - Painel do clipe: volume (0–200%, só se houver áudio) e fade de entrada/saída. Com um clipe de áudio selecionado, muda só ele; com o de vídeo, a imagem e todo o som vinculado (“vários” quando os volumes diferem). Arrastar o controle só mostra o número; o comando sai ao soltar, como uma ação de desfazer. Trilha travada desabilita.
@@ -200,6 +200,13 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Só há transição se os dois clipes do corte forem os visíveis ali; coberto por uma trilha de cima, o corte fica seco. O áudio corta seco.
 - Fades no fim do primeiro clipe e no começo do segundo continuam valendo dentro da janela: a transição passa pelo preto. Edições depois (aparar, mover, dividir perto do corte, mudar a velocidade) podem remover a transição sem aviso; desfazer a traz de volta.
 - Preview pausado dentro da janela mostra o quadro exato (cerca de 0,6 s em 1080p); tocando, mostra o corte seco.
+
+## Keyframes (implementados na Fase 3.9)
+- Volume, brilho, contraste e saturação. Botão ◆ ao lado de cada controle: marca ou remove um keyframe no cursor (instante do arquivo de origem). Com o ajuste animado, mexer no controle grava o keyframe no cursor e o controle mostra o valor interpolado ao mover o cursor; fora do clipe, fica desabilitado. Um passo de desfazer por mudança.
+- Regra única em `AnimatedValue.value_at` (domínio), usada pelo painel, pelo volume do preview e, traduzida em expressão `if(lt(...))`, pela exportação (`eq` e `volume` com `eval=frame`, tempo da origem = início do trecho + t × velocidade).
+- Na timeline, losangos brancos marcam os keyframes dentro do trecho visível do clipe.
+- Comando `SetAnimation`; “Redefinir cor” substitui a animação de cor por valores fixos.
+- Limitações: interpolação só linear ou “hold” (a escolha do hold ainda não tem controle; vem de arquivo); sem arrastar keyframes; no preview tocando, a cor animada não aparece (pausado, sim).
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

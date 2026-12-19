@@ -12,19 +12,6 @@ from app.domain.project import AceClipProject
 EXPORT_EXTENSION = ".mp4"
 
 
-def unsupported_features(project: AceClipProject) -> list[str]:
-    """O que o projeto usa e a exportação ainda ignoraria. Cada etapa da Fase 3 remove
-    daqui o que passar a aplicar. (Trilhas ocultas e silenciadas já são respeitadas.)"""
-    clips = list(project.timeline.clips())
-    checks = {
-        "volume animado": any(c.volume.keyframes for c in clips),
-        "cor animada": any(
-            color.keyframes for c in clips for color in (c.brightness, c.contrast, c.saturation)
-        ),
-    }
-    return [name for name, used in checks.items() if used]
-
-
 class ExportService:
     def __init__(self, engine: RenderEngine | None, unavailable_reason: str = "") -> None:
         self._engine = engine
@@ -62,11 +49,6 @@ class ExportService:
         # Edição não destrutiva: nunca gravar por cima de um original.
         if path_key(output) in {path_key(source.path) for source in project.media}:
             raise RenderError("Escolha outro nome: o destino é um dos arquivos originais.")
-        pending = unsupported_features(project)
-        if pending:
-            raise RenderError(
-                "A exportação desta versão ainda não aplica: " + ", ".join(pending) + "."
-            )
         return build_render_plan(project), output
 
     def run(

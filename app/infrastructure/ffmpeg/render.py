@@ -13,6 +13,7 @@ import tempfile
 import uuid
 from collections.abc import Callable
 from fractions import Fraction
+from itertools import pairwise
 from pathlib import Path
 
 from app.domain.export.plan import (
@@ -22,6 +23,7 @@ from app.domain.export.plan import (
     TransitionSegment,
     VideoSegment,
 )
+from app.domain.timeline.adjustments import AnimatedValue, Interpolation
 from app.infrastructure.ffmpeg.process import (
     CancelCheck,
     CommandError,
@@ -226,7 +228,10 @@ def build_graph(plan: RenderPlan) -> tuple[list[list[str]], str, bool]:
             if len(audio_labels) > 1
             else ""
         )
-        if len(audio_labels) > 1 or any(piece.volume > 100 for piece in plan.audio):
+        if len(audio_labels) > 1 or any(
+            piece.volume > 100 or any(k.value > 100 for k in piece.volume_keys)
+            for piece in plan.audio
+        ):
             # level=false: não mudar o volume geral; latency=true: não atrasar o som.
             mix += f"alimiter=limit={LIMIT}:level=false:latency=true,"
         chains.append(f"{''.join(audio_labels)}{mix}apad,atrim=end_sample={total}[audio]")
@@ -258,14 +263,46 @@ def _video_chain(plan: RenderPlan, segment: VideoSegment, rate: str, add_input: 
 
 
 def _color(segment: VideoSegment) -> str:
-    """-100..100 → ``eq``: brilho ±1/3, contraste 0,5–1,5, saturação 0 (cinza) a 2."""
-    if not (segment.brightness or segment.contrast or segment.saturation):
+    """-100..100 → ``eq``: brilho ±1/3, contraste 0,5–1,5, saturação 0 (cinza) a 2.
+
+    Com keyframes, uma expressão por quadro no instante da origem (``t`` é o tempo da tela
+    dentro do trecho)."""
+    values = [
+        AnimatedValue(segment.brightness, segment.brightness_keys),
+        AnimatedValue(segment.contrast, segment.contrast_keys),
+        AnimatedValue(segment.saturation, segment.saturation_keys),
+    ]
+    if not any(v.base or v.keyframes for v in values):
         return ""
+    source = _source_time(segment.source_start, segment.speed)
+    brightness, contrast, saturation = (_expression(v, source) for v in values)
+    animated = any(v.keyframes for v in values)
     return (
-        f"eq=brightness={segment.brightness / 300:.6f}"
-        f":contrast={1 + segment.contrast / 200:.6f}"
-        f":saturation={1 + segment.saturation / 100:.6f},"
+        "eq=" + ("eval=frame:" if animated else "") + f"brightness='({brightness})/300'"
+        f":contrast='1+({contrast})/200'"
+        f":saturation='1+({saturation})/100',"
     )
+
+
+def _source_time(start: Fraction, speed: Fraction) -> str:
+    return f"({_seconds(start)}+t*{float(speed):.6f})"
+
+
+def _expression(value: AnimatedValue, time: str) -> str:
+    """Expressão do FFmpeg com a mesma regra de ``AnimatedValue.value_at``."""
+    keys = value.keyframes
+    if not keys:
+        return str(value.base)
+    expression = str(keys[-1].value)
+    for left, right in reversed(list(pairwise(keys))):
+        if left.interpolation is Interpolation.HOLD:
+            piece = str(left.value)
+        else:
+            start, length = _seconds(left.time), _seconds(right.time - left.time)
+            change = right.value - left.value
+            piece = f"({left.value}+({change})*({time}-{start})/{length})"
+        expression = f"if(lt({time},{_seconds(right.time)}),{piece},{expression})"
+    return f"if(lt({time},{_seconds(keys[0].time)}),{keys[0].value},{expression})"
 
 
 def _video_fades(plan: RenderPlan, segment: VideoSegment) -> str:
@@ -317,7 +354,13 @@ def _audio_chain(piece: AudioPiece, add_input: Callable) -> str:
     index = add_input(piece.media.path, piece.source_start, source_length)
     delay = _samples(piece.timeline_start)
     effects = ""
-    if piece.volume != 100:
+    if piece.volume_keys:
+        level = _expression(
+            AnimatedValue(piece.volume, piece.volume_keys),
+            _source_time(piece.source_start, piece.speed),
+        )
+        effects += f"volume=volume='({level})/100':eval=frame,"
+    elif piece.volume != 100:
         effects += f"volume={piece.volume / 100:.2f},"
     if piece.fade_in:
         effects += f"afade=t=in:st=0:d={_seconds(piece.fade_in)},"

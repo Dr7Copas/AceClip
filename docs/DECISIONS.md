@@ -67,6 +67,8 @@
 
 - **Transição só entre os clipes visíveis e sem áudio cruzado** (2026-12-19, Etapa 3.8): se uma trilha de cima cobre o corte, ele fica seco; o som corta seco, porque a transição é só de imagem no formato.
 
+- **Keyframes avaliados por uma regra só** (2026-12-19, Etapa 3.9): `value_at` no domínio; a exportação gera a expressão equivalente em vez de amostrar valores.
+
 ## Ambiente e ferramentas
 - **`.gitignore` ancorado na raiz** (2026-12-14): `media/` e `cache/` sem barra inicial escondiam `app/domain/media` e `app/infrastructure/cache` desde o commit inicial. `tests/unit/test_gitignore.py` impede a volta. Gravações de teste ficam em `amostras/`, fora do Git.
 - Desenvolvimento em Python 3.12; mínimo suportado 3.11. O `ruff` usa `target-version = "py311"` e rejeita sintaxe exclusiva do 3.12. APIs da biblioteca padrão novas no 3.12 **não** são detectadas: um teste real em 3.11 (CI) continua pendente.

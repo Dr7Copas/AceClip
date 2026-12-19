@@ -11,7 +11,7 @@ from fractions import Fraction
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
 from app.domain.project import AceClipProject
-from app.domain.timeline import Clip, Timeline, TrackKind
+from app.domain.timeline import AnimatedValue, Clip, Keyframe, Timeline, TrackKind
 from app.domain.timing import frames_to_seconds
 
 
@@ -26,6 +26,7 @@ class PreviewSource:
     has_picture: bool
     audio_track: int | None  # posição entre as faixas de áudio do arquivo; None = sem som
     volume: int = 100  # em %, do clipe de áudio
+    volume_keys: tuple[Keyframe, ...] = ()
     fade_in: int = 0  # quadros
     fade_out: int = 0
     duration: int = 0
@@ -34,10 +35,14 @@ class PreviewSource:
         elapsed = frames_to_seconds(max(0, frame - self.clip_start), frame_rate)
         return self.source_in + elapsed * self.speed
 
-    def gain_at(self, frame: int) -> float:
+    def gain_at(self, frame: int, frame_rate: FrameRate | None = None) -> float:
         """Volume com os fades no quadro (1.0 = original; a exportação é a referência)."""
         offset = max(0, min(frame - self.clip_start, self.duration))
-        gain = self.volume / 100
+        level = Fraction(self.volume)
+        if self.volume_keys and frame_rate is not None:
+            animated = AnimatedValue(self.volume, self.volume_keys)
+            level = animated.value_at(self.seconds_at(frame, frame_rate))
+        gain = float(level) / 100
         if self.fade_in:
             gain *= min(1.0, offset / self.fade_in)
         if self.fade_out:
@@ -105,6 +110,7 @@ def _source(
         has_picture,
         track,
         volume=audio.volume.base if audio else 100,
+        volume_keys=audio.volume.keyframes if audio else (),
         fade_in=sound.fade_in,
         fade_out=sound.fade_out,
         duration=clip.duration,

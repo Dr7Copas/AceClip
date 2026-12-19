@@ -1287,3 +1287,65 @@ def test_transition_controls_set_refuse_and_undo(qtbot, window, new_requests, pr
     window.undo_action.trigger()
     assert timeline_clips(window)[0].transition_out.kind == "wipe"
     assert not view.grab().isNull()
+
+
+def test_keyframe_button_slider_and_diamonds(qtbot, window, new_requests, prompts, tmp_path):
+    inspector, view = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)  # 25 fps
+    key = inspector.key_buttons["brightness"]
+    brightness = inspector.color_sliders[0]
+    assert not key.isHidden() and not key.isChecked()
+
+    view.set_playhead(25)
+    key.click()  # 1º keyframe em 1 s, com o valor atual (0)
+    view.set_playhead(75)
+    key.click()  # 2º em 3 s
+    brightness.setValue(80)  # editar com animação: muda o keyframe no cursor
+
+    values = timeline_clips(window)[0].brightness
+    assert [(k.time, k.value) for k in values.keyframes] == [(1, 0), (3, 80)]
+    assert window.undo_action.text() == "&Desfazer: ajustar keyframe"
+    view.set_playhead(50)  # no meio: o controle mostra o valor interpolado
+    assert brightness.value() == 40 and not key.isChecked()
+    view.set_playhead(75)
+    assert key.isChecked()
+    key.click()  # remove o keyframe em 3 s
+    assert len(timeline_clips(window)[0].brightness.keyframes) == 1
+    window.undo_action.trigger()
+    assert len(timeline_clips(window)[0].brightness.keyframes) == 2
+    assert not view.grab().isNull()  # desenha os losangos
+
+    view.set_playhead(5000)  # fora do clipe: sem keyframe nem edição
+    assert not key.isEnabled() and not brightness.isEnabled()
+
+
+def test_volume_keyframe_from_the_audio_clip(qtbot, window, new_requests, prompts, tmp_path):
+    inspector, view = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    view.select(audio_clip(window).clip_id)
+    view.set_playhead(10)
+
+    inspector.key_buttons["volume"].click()
+    inspector.volume_slider.setValue(60)
+
+    keys = audio_clip(window).volume.keyframes
+    assert [k.value for k in keys] == [60]
+    assert timeline_clips(window)[0].brightness.keyframes == ()  # vídeo intacto
+    assert inspector.key_buttons["brightness"].isHidden()
+
+
+def test_volume_key_from_the_video_never_overwrites_a_different_mic(
+    qtbot, window, new_requests, prompts, prober, tmp_path
+):
+    inspector, view, video, _game, mic = two_stream_clip(
+        qtbot, window, new_requests, prompts, prober, tmp_path
+    )
+    view.select(mic)
+    inspector.volume_slider.setValue(150)
+    view.select(video)
+    view.set_playhead(10)
+
+    key = inspector.key_buttons["volume"]
+    assert not key.isEnabled()
+    assert "clipe de áudio" in key.toolTip()
+    key.click()
+
+    assert volumes(window) == [100, 150]

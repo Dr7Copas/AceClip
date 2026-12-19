@@ -47,6 +47,7 @@ class EditorScreen(QWidget):
         view = self.timeline_panel.view
         view.selection_changed.connect(lambda _id: self._update_selection())
         view.playhead_changed.connect(lambda _frame: self._update_time())
+        view.playhead_changed.connect(self.inspector.set_playhead)
         self.preview_panel.start_requested.connect(lambda: view.set_playhead(0))
         self.preview_panel.end_requested.connect(lambda: view.set_playhead(view.duration))
 
@@ -74,6 +75,7 @@ class EditorScreen(QWidget):
     def _update_selection(self) -> None:
         view = self.timeline_panel.view
         clip = view.clip(view.selected_id) if view.selected_id else None
+        self.inspector._playhead = view.playhead
         self.inspector.show_clip(self._project, clip)
 
     def _update_time(self) -> None:

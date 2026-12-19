@@ -182,7 +182,7 @@ class PreviewController(QObject):
         if changed:
             self._player.set_audio_track(source.audio_track)
             self._player.set_rate(float(source.speed))
-        level = min(1.0, source.gain_at(frame))
+        level = min(1.0, source.gain_at(frame, self._project.frame_rate))
         if changed or level != self._level:
             self._level = level
             self._player.set_volume(level)

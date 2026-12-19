@@ -11,6 +11,7 @@ from app.application.commands.timeline import (
     AddMediaToTimeline,
     DeleteClip,
     MoveClip,
+    SetAnimation,
     SetColor,
     SetSpeed,
     SetTransition,
@@ -20,13 +21,12 @@ from app.application.commands.timeline import (
     execute,
 )
 from app.application.use_cases import (
-    ExportService,
     build_render_plan,
     build_still_plan,
     preview_at,
 )
 from app.domain.errors import DomainValidationError
-from app.domain.export.plan import RenderError, TransitionSegment
+from app.domain.export.plan import TransitionSegment
 from app.domain.media import (
     AudioStreamInfo,
     MediaFingerprint,
@@ -40,6 +40,7 @@ from app.domain.timeline import (
     AnimatedValue,
     Clip,
     Direction,
+    Interpolation,
     Keyframe,
     Timeline,
     TimelineError,
@@ -381,23 +382,6 @@ class Engine:
         raise AssertionError("não deveria renderizar")
 
 
-@pytest.mark.parametrize(
-    ("track", "values", "name"),
-    [
-        (1, {"volume": AnimatedValue(50, (Keyframe(0, 50),))}, "volume animado"),
-        (0, {"saturation": AnimatedValue(5, (Keyframe(0, 5),))}, "cor animada"),
-    ],
-)
-def test_export_refuses_what_it_would_ignore(track, values, name):
-    source = media()
-    target = project(source)
-    add(target, source, duration=30)
-    change_clips(target, track, (0, values))
-
-    with pytest.raises(RenderError, match=name):
-        ExportService(Engine()).prepare(target, Path(r"C:\s\x.mp4"))
-
-
 def test_transitions_now_export_as_a_window_between_the_clips():
     target, _ = two_touching()
     with_transition(target, Transition(TransitionKind.WIPE, 10, Direction.UP))
@@ -657,13 +641,13 @@ def test_set_color_changes_only_video_even_from_the_audio_clip():
         execute(target, SetColor(audio.clip_id, 101, 0, 0))
 
 
-def test_set_color_refuses_locked_and_animated():
+def test_set_color_refuses_locked_and_replaces_animation():
     source = media()
     target = project(source)
     add(target, source, duration=30)
     change_clips(target, 0, (0, {"brightness": AnimatedValue(0, (Keyframe(0, 5),))}))
-    with pytest.raises(TimelineError, match="keyframes"):
-        execute(target, SetColor(video(target).clips[0].clip_id, 1, 1, 1))
+    execute(target, SetColor(video(target).clips[0].clip_id, 1, 1, 1))  # redefinir: fixa
+    assert video(target).clips[0].brightness == AnimatedValue(1)
     locked = project(source)
     add(locked, source, duration=30)
     tracks = list(locked.timeline.tracks)
@@ -774,3 +758,82 @@ def test_still_inside_a_transition_picks_the_frame_of_the_window():
     assert isinstance(window, TransitionSegment)
     assert (still.total_frames, still.still_index) == (10, 3)
     assert build_still_plan(target, 10) is None
+
+
+# --- keyframes ------------------------------------------------------------------------------
+
+
+def ramp(*points, hold=()):
+    return AnimatedValue(
+        0,
+        tuple(
+            Keyframe(Fraction(t), v, Interpolation.HOLD if t in hold else Interpolation.LINEAR)
+            for t, v in points
+        ),
+    )
+
+
+def test_value_at_follows_the_documented_rules():
+    value = ramp((1, 10), (3, 50), (4, -20), hold=(3,))
+    assert value.value_at(Fraction(0)) == 10  # antes do primeiro
+    assert value.value_at(Fraction(2)) == 30  # linear no meio
+    assert value.value_at(Fraction(7, 2)) == 50  # hold segura até o próximo
+    assert value.value_at(Fraction(4)) == -20
+    assert value.value_at(Fraction(9)) == -20  # depois do último
+    assert AnimatedValue(7).value_at(Fraction(5)) == 7
+
+
+def test_add_replace_and_remove_keyframes():
+    value = AnimatedValue(40).with_keyframe(Fraction(2), 10).with_keyframe(Fraction(1), 0)
+    assert [(k.time, k.value) for k in value.keyframes] == [(1, 0), (2, 10)]
+    held = AnimatedValue(0, (Keyframe(Fraction(1), 5, Interpolation.HOLD),))
+    assert held.with_keyframe(Fraction(1), 9).keyframes[0].interpolation is Interpolation.HOLD
+    single = value.without_keyframe(Fraction(1))
+    assert single.keyframes == (Keyframe(Fraction(2), 10),)
+    assert single.without_keyframe(Fraction(2)) == AnimatedValue(10)  # sem saltos
+    assert value.without_keyframe(Fraction(9)) is value
+
+
+def test_set_animation_targets_audio_or_video_and_respects_rules():
+    source = media()
+    target = project(source)
+    add(target, source, duration=30)
+    video_id = video(target).clips[0].clip_id
+    animated = ramp((0, 0), (1, 100))
+
+    execute(target, SetAnimation(video_id, "brightness", animated))
+    execute(target, SetAnimation(video_id, "volume", ramp((0, 0), (1, 150))))
+
+    video_clip, audio_clip = (t.clips[0] for t in target.timeline.tracks)
+    assert video_clip.brightness == animated
+    assert audio_clip.volume.keyframes[-1].value == 150
+    with pytest.raises(DomainValidationError):
+        execute(target, SetAnimation(video_id, "brightness", ramp((0, 101))))
+    with pytest.raises(TimelineError, match="não se anima"):
+        execute(target, SetAnimation(video_id, "speed", animated))
+
+
+def test_trimming_hides_a_keyframe_and_trimming_back_restores_it():
+    source = media()
+    target = project(source)
+    add(target, source, duration=90)
+    clip_id = video(target).clips[0].clip_id
+    animated = ramp((Fraction(1, 2), 0), (2, 100))
+    execute(target, SetAnimation(clip_id, "brightness", animated))
+
+    execute(target, TrimClipStart(clip_id, 30))  # o primeiro keyframe sai da vista
+    execute(target, TrimClipStart(clip_id, 0))
+
+    assert video(target).clips[0].brightness == animated
+
+
+def test_plan_carries_keyframes_and_still_plan_sees_animation():
+    source = media()
+    target = project(source)
+    add(target, source, duration=30)
+    clip_id = video(target).clips[0].clip_id
+    execute(target, SetAnimation(clip_id, "saturation", ramp((0, 0), (1, 0))))
+
+    (segment,) = build_render_plan(target).video
+    assert segment.saturation_keys == video(target).clips[0].saturation.keyframes
+    assert build_still_plan(target, 10) is not None

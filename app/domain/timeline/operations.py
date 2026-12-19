@@ -233,6 +233,31 @@ def set_fades(timeline: Timeline, clip_id: str, fade_in: int, fade_out: int) -> 
     return _rebuild(timeline, changes)
 
 
+ANIMATABLE = {
+    "volume": TrackKind.AUDIO,
+    "brightness": TrackKind.VIDEO,
+    "contrast": TrackKind.VIDEO,
+    "saturation": TrackKind.VIDEO,
+}
+
+
+def set_animated(timeline: Timeline, clip_id: str, name: str, value: AnimatedValue) -> Timeline:
+    """Troca um valor animável (com ou sem keyframes). Volume segue a regra do volume
+    (áudio selecionado: só ele; vídeo: todo o som); cor vale para o vídeo do grupo."""
+    kind = ANIMATABLE.get(name)
+    if kind is None:
+        raise TimelineError(f"Propriedade que não se anima: {name}")
+    if kind is TrackKind.AUDIO:
+        targets = [c for c in _edit_targets(timeline, clip_id) if c.kind is kind]
+    else:
+        targets = [c for c in timeline.group(clip_id) if c.kind is kind]
+        if any(_track_of(timeline, c).locked for c in targets):
+            raise TimelineError(LOCKED)
+    if not targets:
+        raise TimelineError("Esse clipe não tem esse ajuste")
+    return _rebuild(timeline, {c.clip_id: replace(c, **{name: value}) for c in targets})
+
+
 def set_transition(timeline: Timeline, clip_id: str, transition: Transition | None) -> Timeline:
     """Transição no corte depois do clipe de vídeo (selecionar o áudio vale para o vídeo
     vinculado). Se não couber, recusa."""
@@ -257,14 +282,12 @@ def set_color(
     timeline: Timeline, clip_id: str, brightness: int, contrast: int, saturation: int
 ) -> Timeline:
     """Cor fixa dos clipes de vídeo do grupo (selecionar o áudio ajusta o vídeo dele).
-    Cor com keyframes não é sobrescrita."""
+    Substitui também uma cor animada (ex.: "Redefinir cor")."""
     videos = [c for c in timeline.group(clip_id) if c.kind is TrackKind.VIDEO]
     if not videos:
         raise TimelineError("Esse clipe não tem imagem")
     if any(_track_of(timeline, c).locked for c in videos):
         raise TimelineError(LOCKED)
-    if any(v.keyframes for c in videos for v in (c.brightness, c.contrast, c.saturation)):
-        raise TimelineError("A cor desse clipe é animada por keyframes")
     return _rebuild(
         timeline,
         {

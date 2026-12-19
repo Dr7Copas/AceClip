@@ -401,6 +401,30 @@ class TimelineWidget(QWidget):
         self._paint_markers(painter)
         self._paint_headers(painter)
 
+    def _paint_keyframes(self, painter: QPainter, clip: Clip, rect: QRect) -> None:
+        """Losangos pequenos onde o clipe tem keyframes (só os dentro do trecho visível)."""
+        values = (
+            (clip.volume,)
+            if clip.kind is TrackKind.AUDIO
+            else (clip.brightness, clip.contrast, clip.saturation)
+        )
+        times = {k.time for value in values for k in value.keyframes}
+        if not times:
+            return
+        rate = self._project.frame_rate.as_fraction()
+        painter.setPen(QPen(QColor(BACKGROUND), 1))
+        painter.setBrush(QColor(TEXT))
+        y = rect.bottom() - 8
+        for time in times:
+            frame = clip.start + (time - clip.source_in) / clip.speed * rate
+            if not clip.start <= frame <= clip.end:
+                continue
+            x = self.geometry_model.x_of(int(frame))
+            painter.drawPolygon(
+                QPolygon([QPoint(x, y - 5), QPoint(x + 5, y), QPoint(x, y + 5), QPoint(x - 5, y)])
+            )
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
     def _paint_transition(self, painter: QPainter, clip: Clip, rect: QRect) -> None:
         """Losango no corte e uma barra do tamanho da janela da transição."""
         transition = clip.transition_out
@@ -595,6 +619,7 @@ class TimelineWidget(QWidget):
                 painter.setPen(QColor(TEXT))
                 painter.drawText(rect.adjusted(6, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter, text)
             for clip in track.clips:
+                self._paint_keyframes(painter, clip, self._rect(row, clip))
                 if clip.transition_out is not None:
                     self._paint_transition(painter, clip, self._rect(row, clip))
             if track.muted or track.hidden or track.locked:

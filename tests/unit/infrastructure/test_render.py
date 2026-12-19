@@ -19,6 +19,7 @@ from app.domain.media import (
     new_media_id,
 )
 from app.domain.project import FrameRate
+from app.domain.timeline import Interpolation, Keyframe
 from app.infrastructure.ffmpeg import CommandResult, FFmpegRenderer
 from app.infrastructure.ffmpeg.render import _seconds, _tempo, build_args, build_graph
 
@@ -228,7 +229,7 @@ def test_color_is_applied_before_padding_and_fades():
     )
     built = build_graph(RenderPlan(NTSC, 640, 360, 30, video, ()))[1]
 
-    eq = "eq=brightness=0.333333:contrast=0.500000:saturation=0.000000,"
+    eq = "eq=brightness='(100)/300':contrast='1+(-100)/200':saturation='1+(-100)/100',"
     assert built.index(eq) < built.index("pad=640:360") < built.index("fade=t=in")
     assert "eq=" not in build_graph(plan())[1]
 
@@ -293,3 +294,24 @@ def test_still_selects_the_requested_frame(tmp_path):
     renderer(Streamer(), runner).render_still(plan_, tmp_path / "q")
 
     assert r"select=eq(n\,3)" in seen["graph"]
+
+
+def test_keyframes_become_per_frame_expressions_in_source_time():
+    keys = (Keyframe(Fraction(1), 0), Keyframe(Fraction(3), 60, Interpolation.HOLD),
+            Keyframe(Fraction(4), 30))  # fmt: skip
+    video = (VideoSegment(30, media(), Fraction(2), speed=Fraction(2), brightness_keys=keys),)
+    audio = (AudioPiece(media(), 1, Fraction(2), Fraction(0), Fraction(1), volume_keys=keys),)
+    built = build_graph(RenderPlan(FrameRate.FPS_30, 640, 360, 30, video, audio))[1]
+
+    source = "(2.000000+t*2.000000)"
+    assert "eq=eval=frame:brightness='(if(lt(" + source + ",1.000000),0," in built
+    assert f"(0+(60)*({source}-1.000000)/2.000000)" in built  # linear de 1 s a 3 s
+    assert f"if(lt({source},4.000000),60,30)" in built  # hold entre 3 s e 4 s
+    assert "volume=volume='(if(lt((2.000000+t*1.000000)" in built and ":eval=frame," in built
+
+
+def test_animated_volume_above_100_turns_on_the_limiter():
+    keys = (Keyframe(Fraction(0), 50), Keyframe(Fraction(1), 180))
+    audio = (AudioPiece(media(), 1, Fraction(0), Fraction(0), Fraction(1), volume_keys=keys),)
+    built = build_graph(RenderPlan(NTSC, 640, 360, 30, (VideoSegment(30),), audio))[1]
+    assert "alimiter" in built

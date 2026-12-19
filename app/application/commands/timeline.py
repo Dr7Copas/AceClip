@@ -14,6 +14,7 @@ from app.domain.media import MediaSource
 from app.domain.project import AceClipProject
 from app.domain.project.project import utc_now
 from app.domain.timeline import (
+    AnimatedValue,
     Clip,
     Timeline,
     TimelineError,
@@ -25,6 +26,7 @@ from app.domain.timeline import (
     max_duration_frames,
     move_clip,
     new_id,
+    set_animated,
     set_color,
     set_fades,
     set_speed,
@@ -234,3 +236,15 @@ class SetTransition:
 
     def apply(self, project: AceClipProject) -> Timeline:
         return set_transition(project.timeline, self.clip_id, self.transition)
+
+
+@dataclass(frozen=True)
+class SetAnimation:
+    label: ClassVar[str] = "ajustar keyframe"
+
+    clip_id: str
+    name: str  # "volume", "brightness", "contrast" ou "saturation"
+    value: AnimatedValue
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return set_animated(project.timeline, self.clip_id, self.name, self.value)

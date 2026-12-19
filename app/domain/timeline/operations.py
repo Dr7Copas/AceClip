@@ -12,7 +12,7 @@ from math import floor
 
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
-from app.domain.timeline.adjustments import AnimatedValue, validate_speed
+from app.domain.timeline.adjustments import AnimatedValue, Transition, validate_speed
 from app.domain.timeline.model import (
     Clip,
     Timeline,
@@ -231,6 +231,26 @@ def set_fades(timeline: Timeline, clip_id: str, fade_in: int, fade_out: int) -> 
         last = max(0, min(fade_out, clip.duration - first))
         changes[clip.clip_id] = replace(clip, fade_in=first, fade_out=last)
     return _rebuild(timeline, changes)
+
+
+def set_transition(timeline: Timeline, clip_id: str, transition: Transition | None) -> Timeline:
+    """Transição no corte depois do clipe de vídeo (selecionar o áudio vale para o vídeo
+    vinculado). Se não couber, recusa."""
+    video = next((c for c in timeline.group(clip_id) if c.kind is TrackKind.VIDEO), None)
+    if video is None:
+        raise TimelineError("Esse clipe não tem imagem")
+    track = _track_of(timeline, video)
+    if track.locked:
+        raise TimelineError(LOCKED)
+    if transition is not None and not any(c.start == video.end for c in track.clips):
+        raise TimelineError("Encoste outro clipe depois deste para usar uma transição")
+    changed = tuple(
+        replace(c, transition_out=transition) if c.clip_id == video.clip_id else c
+        for c in track.clips
+    )
+    if drop_invalid_transitions(changed) != changed:
+        raise TimelineError("A transição é longa demais para os clipes desse corte")
+    return _rebuild(timeline, {video.clip_id: replace(video, transition_out=transition)})
 
 
 def set_color(

@@ -7,7 +7,13 @@ discordarem. Todos os clipes de áudio são misturados.
 from itertools import pairwise
 
 from app.application.use_cases.preview import clip_at
-from app.domain.export.plan import AudioPiece, RenderError, RenderPlan, VideoSegment
+from app.domain.export.plan import (
+    AudioPiece,
+    RenderError,
+    RenderPlan,
+    TransitionSegment,
+    VideoSegment,
+)
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
 from app.domain.project import AceClipProject
@@ -22,27 +28,7 @@ def build_render_plan(project: AceClipProject) -> RenderPlan:
         raise RenderError("A timeline está vazia: adicione um clipe antes de exportar.")
     media = project.media_by_id
     rate = project.frame_rate
-
-    edges = {0, total}
-    for track in timeline.tracks:
-        if track.kind is TrackKind.VIDEO and not track.hidden:
-            edges.update(edge for clip in track.clips for edge in (clip.start, clip.end))
-    ordered = sorted(edges)
-
-    runs: list[list] = []  # [clipe | None, início, fim]
-    for start, end in pairwise(ordered):
-        clip = clip_at(timeline, TrackKind.VIDEO, start, topmost=True)
-        if runs and runs[-1][0] is clip:
-            runs[-1][2] = end  # o mesmo clipe continua (ex.: borda de um clipe coberto)
-        else:
-            runs.append([clip, start, end])
-
-    video = tuple(
-        VideoSegment(end - start)
-        if clip is None
-        else _segment(media[clip.media_id], clip, start, end - start, rate)
-        for clip, start, end in runs
-    )
+    video = tuple(segment for _start, segment in video_segments(project))
     audio = tuple(
         AudioPiece(
             media[clip.media_id],
@@ -64,15 +50,83 @@ def build_render_plan(project: AceClipProject) -> RenderPlan:
     )
 
 
+def video_segments(
+    project: AceClipProject,
+) -> list[tuple[int, VideoSegment | TransitionSegment]]:
+    """Trechos da imagem, em ordem, com o quadro em que cada um começa na timeline.
+
+    Uma transição só acontece se os dois clipes do corte forem os que aparecem ali; se uma
+    trilha de cima cobrir parte da janela, o corte fica seco."""
+    timeline = project.timeline
+    total = timeline.duration
+    media = project.media_by_id
+    rate = project.frame_rate
+
+    edges = {0, total}
+    for track in timeline.tracks:
+        if track.kind is TrackKind.VIDEO and not track.hidden:
+            edges.update(edge for clip in track.clips for edge in (clip.start, clip.end))
+
+    runs: list[list] = []  # [clipe | None, início, fim]
+    for start, end in pairwise(sorted(edges)):
+        clip = clip_at(timeline, TrackKind.VIDEO, start, topmost=True)
+        if runs and runs[-1][0] is clip:
+            runs[-1][2] = end  # o mesmo clipe continua (ex.: borda de um clipe coberto)
+        else:
+            runs.append([clip, start, end])
+
+    windows: dict[int, tuple[int, TransitionSegment]] = {}
+    for index, (current, following) in enumerate(pairwise(runs)):
+        clip, after = current[0], following[0]
+        transition = clip.transition_out if clip is not None else None
+        if transition is None or after is None:
+            continue
+        cut = clip.end
+        touching = current[2] == cut and following[1] == after.start == cut
+        same_track = timeline.find(clip.clip_id)[0] == timeline.find(after.clip_id)[0]
+        before, beyond = transition.before_right, transition.after_left
+        if not (touching and same_track):
+            continue
+        if current[2] - current[1] < before or following[2] - following[1] < beyond:
+            continue
+        current[2] -= before
+        following[1] += beyond
+        first = cut - before
+        windows[index] = (
+            first,
+            TransitionSegment(
+                transition.duration,
+                _segment(media[clip.media_id], clip, first, transition.duration, rate),
+                _segment(media[after.media_id], after, first, transition.duration, rate),
+                transition.kind.value,
+                transition.direction.value,
+            ),
+        )
+
+    segments: list[tuple[int, VideoSegment | TransitionSegment]] = []
+    for index, (clip, start, end) in enumerate(runs):
+        if end > start:
+            segments.append(
+                (start, VideoSegment(end - start))
+                if clip is None
+                else (start, _segment(media[clip.media_id], clip, start, end - start, rate))
+            )
+        if index in windows:
+            segments.append(windows[index])
+    return segments
+
+
 def _segment(
     source: MediaSource, clip: Clip, start: int, frames: int, rate: FrameRate
 ) -> VideoSegment:
-    """``frames`` quadros do clipe a partir do quadro ``start`` da timeline."""
+    """``frames`` quadros do clipe a partir do quadro ``start`` da timeline. ``start`` pode
+    cair antes do clipe (sobra usada por uma transição)."""
+    offset = start - clip.start
     return VideoSegment(
         frames,
         source,
-        clip.source_in + clip.source_seconds(start - clip.start, rate),
-        offset=start - clip.start,
+        clip.source_in + offset * rate.frame_duration * clip.speed,
+        offset=offset,
         clip_frames=clip.duration,
         fade_in=clip.fade_in,
         fade_out=clip.fade_out,
@@ -86,7 +140,18 @@ def _segment(
 def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     """Plano de um quadro só, para o preview pausado mostrar o que a exportação fará.
 
-    None quando o quadro não precisa disso: sem cor nem fade, o player já mostra certo."""
+    None quando o quadro não precisa disso: sem transição, cor ou fade, o player já mostra
+    certo."""
+
+    def plan(segment, frames: int, index: int) -> RenderPlan:
+        size = project.resolution
+        return RenderPlan(
+            project.frame_rate, size.width, size.height, frames, (segment,), (), index
+        )
+
+    for start, segment in video_segments(project) if project.timeline.has_clips else ():
+        if isinstance(segment, TransitionSegment) and start <= frame < start + segment.frames:
+            return plan(segment, segment.frames, frame - start)
     clip = clip_at(project.timeline, TrackKind.VIDEO, frame, topmost=True)
     if clip is None:
         return None
@@ -96,12 +161,4 @@ def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     if not (colored or fading):
         return None
     source = project.media_by_id[clip.media_id]
-    segment = _segment(source, clip, frame, 1, project.frame_rate)
-    return RenderPlan(
-        project.frame_rate,
-        project.resolution.width,
-        project.resolution.height,
-        1,
-        (segment,),
-        (),
-    )
+    return plan(_segment(source, clip, frame, 1, project.frame_rate), 1, 0)

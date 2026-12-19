@@ -2,6 +2,10 @@
 
 ## Não lançado
 
+### Fase 3 — Etapa 3.8 (transições)
+- Esmaecer, limpar e deslizar entre clipes encostados, no painel do clipe, na timeline, na exportação e no quadro pausado.
+- 13 novos testes.
+
 ### Fase 3 — Etapa 3.7 (cor)
 - Brilho, contraste e saturação por clipe, exportados; com o vídeo pausado o preview mostra o quadro como vai sair (cor e fades).
 - 8 novos testes.

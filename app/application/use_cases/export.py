@@ -21,7 +21,6 @@ def unsupported_features(project: AceClipProject) -> list[str]:
         "cor animada": any(
             color.keyframes for c in clips for color in (c.brightness, c.contrast, c.saturation)
         ),
-        "transições": any(c.transition_out for c in clips),
     }
     return [name for name, used in checks.items() if used]
 

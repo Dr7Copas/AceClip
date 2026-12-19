@@ -12,11 +12,13 @@ from app.application.commands.timeline import (
     SetColor,
     SetFades,
     SetSpeed,
+    SetTransition,
     SetVolume,
     execute,
 )
 from app.application.use_cases import ExportService, build_still_plan
 from app.domain.project import AceClipProject, FrameRate, Resolution
+from app.domain.timeline import Direction, Transition, TransitionKind
 from app.infrastructure.ffmpeg import (
     FFmpegNotFoundError,
     FFmpegRenderer,
@@ -264,3 +266,89 @@ def test_color_changes_the_export_and_the_paused_frame_matches(binaries, make, t
     ).stdout  # fmt: skip
     red, green, blue = shown[0], shown[1], shown[2]
     assert max(red, green, blue) - min(red, green, blue) <= 4  # cinza, como na exportação
+
+
+def gray_at(binaries, path, frame, x, y):
+    """Brilho de um ponto num quadro exato do vídeo exportado (30 fps)."""
+    raw = subprocess.run(
+        [str(binaries.ffmpeg), "-v", "error", "-i", str(path), "-vf",
+         f"select=eq(n\\,{frame}),crop=4:4:{x}:{y},format=gray", "-frames:v", "1",
+         "-f", "rawvideo", "-"],
+        check=True, capture_output=True,
+    ).stdout  # fmt: skip
+    return sum(raw) / len(raw)
+
+
+@pytest.mark.parametrize(
+    ("kind", "direction", "check"),
+    [
+        (TransitionKind.FADE, Direction.LEFT, "middle_gray"),
+        (TransitionKind.WIPE, Direction.LEFT, "new_on_the_right"),
+        (TransitionKind.SLIDE, Direction.UP, "new_at_the_bottom"),
+    ],
+)
+def test_transition_between_black_and_white(binaries, make, tmp_path, kind, direction, check):
+    black = make(
+        "preto.mp4", *lavfi("color=c=black:size=1280x720:rate=30"), "-t", "4",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p",
+    )  # fmt: skip
+    white = make(
+        "branco.mp4", *lavfi("color=c=white:size=1280x720:rate=30"), "-t", "4",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p",
+    )  # fmt: skip
+    project = AceClipProject.create("P", frame_rate=FrameRate.FPS_30, resolution=Resolution.HD_720)
+    prober = FFprobeMediaProber(binaries.ffprobe)
+    for path, start in ((black, 0), (white, 30)):
+        source = prober.probe(path)
+        project.add_media(source)
+        execute(project, AddMediaToTimeline(source.media_id, start=start, duration=30, source_in=1))
+    first = next(project.timeline.clips())
+    execute(project, SetTransition(first.clip_id, Transition(kind, 20, direction)))
+
+    output = export(binaries, project, tmp_path / "t.mp4")
+
+    streams, _ = probe(binaries, output)
+    assert int(streams["video"]["nb_read_frames"]) == 60  # duração não muda
+    assert gray_at(binaries, output, 5, 640, 360) < 30  # antes da janela: preto
+    assert gray_at(binaries, output, 55, 640, 360) > 220  # depois: branco
+    middle = 30  # metade da janela [20, 40)
+    if check == "middle_gray":
+        assert 80 < gray_at(binaries, output, middle, 640, 360) < 180
+    elif check == "new_on_the_right":
+        assert gray_at(binaries, output, middle, 1200, 360) > 200
+        assert gray_at(binaries, output, middle, 60, 360) < 40
+    else:
+        assert gray_at(binaries, output, middle, 640, 680) > 200
+        assert gray_at(binaries, output, middle, 640, 40) < 40
+
+
+def test_fades_inside_a_transition_window_export_cleanly(binaries, make, tmp_path):
+    clips = [
+        make(
+            f"{name}.mp4",
+            *lavfi(f"color=c={name}:size=640x360:rate=30"),
+            "-t",
+            "4",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+        )
+        for name in ("red", "blue")
+    ]
+    project = AceClipProject.create("P", frame_rate=FrameRate.FPS_30, resolution=Resolution.HD_720)
+    prober = FFprobeMediaProber(binaries.ffprobe)
+    for path, start in zip(clips, (0, 30), strict=True):
+        source = prober.probe(path)
+        project.add_media(source)
+        execute(project, AddMediaToTimeline(source.media_id, start=start, duration=30, source_in=1))
+    left, right = project.timeline.tracks[0].clips
+    execute(project, SetFades(left.clip_id, 0, 10))
+    execute(project, SetFades(right.clip_id, 10, 0))
+    execute(project, SetTransition(left.clip_id, Transition(TransitionKind.FADE, 20)))
+
+    output = export(binaries, project, tmp_path / "f.mp4")
+
+    streams, _ = probe(binaries, output)
+    assert int(streams["video"]["nb_read_frames"]) == 60
+    assert gray_at(binaries, output, 30, 640, 360) < 25  # o corte passa pelo preto

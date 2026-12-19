@@ -20,7 +20,15 @@ from PySide6.QtWidgets import (
 from app.application.use_cases import ProjectDocument
 from app.domain.frame_rate import FrameRate
 from app.domain.project import AceClipProject
-from app.domain.timeline import COLOR_RANGE, VOLUME_RANGE, Clip, TrackKind
+from app.domain.timeline import (
+    COLOR_RANGE,
+    VOLUME_RANGE,
+    Clip,
+    Direction,
+    TrackKind,
+    Transition,
+    TransitionKind,
+)
 from app.domain.timing import Rounding, frames_to_seconds, seconds_to_frames
 from app.ui.formatting import (
     SPEED_CHOICES,
@@ -31,6 +39,19 @@ from app.ui.formatting import (
 )
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
+TRANSITION_CHOICES = (
+    ("Nenhuma", None),
+    ("Esmaecer", TransitionKind.FADE),
+    ("Limpar", TransitionKind.WIPE),
+    ("Deslizar", TransitionKind.SLIDE),
+)
+DIRECTION_CHOICES = (
+    ("Para a esquerda", Direction.LEFT),
+    ("Para a direita", Direction.RIGHT),
+    ("Para cima", Direction.UP),
+    ("Para baixo", Direction.DOWN),
+)
+DEFAULT_TRANSITION_SECONDS = 0.5
 VALUE_WIDTH = 46  # cabe "200%", "vários" e "-100"
 SCROLLBAR_GAP = 12  # para a barra de rolagem não cobrir os valores
 EXPORT_HINT = "Exporte com o botão Exportar (MP4, pelo processador)."
@@ -75,6 +96,7 @@ class Inspector(QWidget):
     volume_changed = Signal(str, int)  # clip_id, %
     fades_changed = Signal(str, int, int)  # clip_id, entrada, saída (quadros)
     speed_changed = Signal(str, object)  # clip_id, Fraction
+    transition_changed = Signal(str, object)  # clip_id, Transition | None
     color_changed = Signal(str, int, int, int)  # clip_id, brilho, contraste, saturação
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -141,6 +163,8 @@ class Inspector(QWidget):
         self._volume = 100
         self._speed = Fraction(1)
         self._color = (0, 0, 0)
+        self._transition: Transition | None = None
+        self._shown: tuple[AceClipProject, Clip] | None = None
         box = QWidget()
         form = QFormLayout(box)
         form.setContentsMargins(0, 8, 0, 0)
@@ -210,6 +234,42 @@ class Inspector(QWidget):
         color.addRow(self.reset_color_button)
         form.addRow(self.color_box)
 
+        self.transition_box = QWidget()
+        transition = QFormLayout(self.transition_box)
+        transition.setContentsMargins(0, 0, 0, 0)
+        transition.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+        self.transition_kind = QComboBox()
+        for text, kind in TRANSITION_CHOICES:
+            self.transition_kind.addItem(text, kind)
+        self.transition_direction = QComboBox()
+        for text, direction in DIRECTION_CHOICES:
+            self.transition_direction.addItem(text, direction)
+        self.transition_length = QDoubleSpinBox()
+        self.transition_length.setRange(0.1, 10.0)
+        self.transition_length.setSingleStep(0.1)
+        self.transition_length.setSuffix(" s")
+        self.transition_length.setKeyboardTracking(False)
+        self.transition_length.setLocale(
+            QLocale(QLocale.Language.Portuguese, QLocale.Country.Brazil)
+        )
+        self.transition_length.setValue(DEFAULT_TRANSITION_SECONDS)
+        for title, control in (
+            ("Transição para o próximo", self.transition_kind),
+            ("Direção", self.transition_direction),
+            ("Duração", self.transition_length),
+        ):
+            name = QLabel(title)
+            name.setStyleSheet(MUTED_STYLE)
+            transition.addRow(name, control)
+        self.transition_hint = QLabel()
+        self.transition_hint.setStyleSheet(MUTED_STYLE)
+        self.transition_hint.setWordWrap(True)
+        transition.addRow(self.transition_hint)
+        self.transition_kind.currentIndexChanged.connect(lambda _i: self._commit_transition())
+        self.transition_direction.currentIndexChanged.connect(lambda _i: self._commit_transition())
+        self.transition_length.valueChanged.connect(lambda _v: self._commit_transition())
+        form.addRow(self.transition_box)
+
         self.locked_label = QLabel("Trilha travada: destrave para editar.")
         self.locked_label.setStyleSheet(MUTED_STYLE)
         self.locked_label.setWordWrap(True)
@@ -223,6 +283,9 @@ class Inspector(QWidget):
             self.fade_in_spin,
             self.fade_out_spin,
             *self.color_sliders,
+            self.transition_kind,
+            self.transition_direction,
+            self.transition_length,
         ):
             control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # a roda não dá foco
             control.installEventFilter(self._wheel_guard)
@@ -232,6 +295,72 @@ class Inspector(QWidget):
         self.volume_slider.sliderReleased.connect(self._commit_volume)
         self.fade_in_spin.valueChanged.connect(lambda _v: self._commit_fades())
         self.fade_out_spin.valueChanged.connect(lambda _v: self._commit_fades())
+
+    def _chosen_transition(self) -> Transition | None:
+        data = self.transition_kind.currentData()
+        if data is None:
+            return None
+        kind = TransitionKind(data)  # o combo do Qt devolve o valor como texto simples
+        frames = seconds_to_frames(
+            Fraction(round(self.transition_length.value() * 100), 100),
+            self._rate,
+            Rounding.NEAREST,
+        )
+        # no esmaecer a direção não existe: não conta como mudança
+        direction = (
+            Direction.LEFT
+            if kind is TransitionKind.FADE
+            else Direction(self.transition_direction.currentData())
+        )
+        return Transition(kind, max(1, frames), direction)
+
+    def _commit_transition(self) -> None:
+        if self._clip_id is None or self._rate is None:
+            return
+        chosen = self._chosen_transition()
+        self.transition_direction.setEnabled(
+            chosen is not None and chosen.kind is not TransitionKind.FADE
+        )
+        if chosen != self._transition:
+            self._transition = chosen
+            self.transition_changed.emit(self._clip_id, chosen)
+
+    def _show_transition(self, project: AceClipProject, clip: Clip) -> None:
+        video = next(
+            (c for c in project.timeline.group(clip.clip_id) if c.kind is TrackKind.VIDEO), None
+        )
+        self.transition_box.setVisible(video is not None)
+        if video is None:
+            return
+        track = project.timeline.find(video.clip_id)[0]
+        has_next = any(c.start == video.end for c in track.clips)
+        current = video.transition_out
+        self._transition = current
+        kinds = [kind for _text, kind in TRANSITION_CHOICES]
+        self.transition_kind.setCurrentIndex(kinds.index(current.kind if current else None))
+        directions = [value for _text, value in DIRECTION_CHOICES]
+        if current is not None:
+            self.transition_direction.setCurrentIndex(directions.index(current.direction))
+            seconds = frames_to_seconds(current.duration, project.frame_rate)
+            self.transition_length.setValue(float(seconds))
+        else:  # não herdar direção e duração do clipe mostrado antes
+            self.transition_direction.setCurrentIndex(0)
+            self.transition_length.setValue(DEFAULT_TRANSITION_SECONDS)
+        enabled = has_next and not track.locked
+        self.transition_kind.setEnabled(enabled)
+        self.transition_length.setEnabled(enabled)
+        self.transition_direction.setEnabled(
+            enabled and current is not None and current.kind is not TransitionKind.FADE
+        )
+        self.transition_hint.setText(
+            "" if has_next else "Encoste outro clipe depois deste para usar uma transição."
+        )
+        self.transition_hint.setVisible(not has_next)
+
+    def refresh(self) -> None:
+        """Volta os controles ao que o projeto tem (ex.: depois de um comando recusado)."""
+        if self._shown is not None:
+            self.show_clip(*self._shown)
 
     def _on_color_moved(self) -> None:
         for slider, value in zip(self.color_sliders, self.color_values, strict=True):
@@ -339,6 +468,8 @@ class Inspector(QWidget):
             spin.setEnabled(not locked)
         self.locked_label.setVisible(locked)
         self._show_color(project, clip)
+        self._rate = rate
+        self._show_transition(project, clip)
         self._rate, self._clip_id = rate, clip.clip_id
 
     def set_export_unavailable(self, reason: str | None) -> None:
@@ -357,6 +488,7 @@ class Inspector(QWidget):
 
     def show_clip(self, project: AceClipProject | None, clip: Clip | None) -> None:
         """Sem clipe selecionado, volta aos dados do projeto."""
+        self._shown = None if project is None or clip is None else (project, clip)
         if project is None or clip is None:
             self._clip_id = None
             self.stack.setCurrentWidget(self.project_page)

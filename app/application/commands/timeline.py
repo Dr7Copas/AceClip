@@ -19,6 +19,7 @@ from app.domain.timeline import (
     TimelineError,
     Track,
     TrackKind,
+    Transition,
     add_clips,
     delete_clip,
     max_duration_frames,
@@ -28,6 +29,7 @@ from app.domain.timeline import (
     set_fades,
     set_speed,
     set_track_flags,
+    set_transition,
     set_volume,
     split_clip,
     trim_end,
@@ -221,3 +223,14 @@ class SetColor:
         return set_color(
             project.timeline, self.clip_id, self.brightness, self.contrast, self.saturation
         )
+
+
+@dataclass(frozen=True)
+class SetTransition:
+    label: ClassVar[str] = "ajustar transição"
+
+    clip_id: str
+    transition: Transition | None
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return set_transition(project.timeline, self.clip_id, self.transition)

@@ -13,11 +13,12 @@ Primeira versão implementada na Fase 2.9 (MP4, H.264 pelo processador e AAC).
 - Áudio: clipes das trilhas não silenciadas, posicionados com precisão de amostra a 48 kHz estéreo, com volume e fades; mistura sem normalizar e com limitador (`alimiter`, pico 0,97, sem mudar o volume geral) quando há mais de uma fonte ou volume acima de 100%.
 - Velocidade: o trecho lido é duração × velocidade; vídeo por `setpts`, áudio por `atempo` sem mudar o tom.
 - Cor (`eq`, filtro GPL): brilho = valor/300, contraste = 1 + valor/200, saturação = 1 + valor/100 (−100 = cinza, +100 = dobro). Aplicada depois da escala e antes das bordas pretas e do fade. Uma build LGPL do FFmpeg não tem `eq`: o teste na abertura desabilita a exportação.
+- Transições: `xfade` (`fade`, `wipe<direção>`, `slide<direção>`; conferido que `wipeleft` move para a esquerda) sobre duas entradas da sobra de cada clipe; áudio sem mistura no corte.
 - Fades de vídeo do/para o preto, medidos no tempo do clipe inteiro (mesmo se uma trilha de cima cobrir parte dele).
 
 ## Limitações
 - Só CPU (NVENC/AMF/Quick Sync na Fase 7); sem escolha de qualidade, codec ou resolução diferente da do projeto; uma exportação por vez.
-- O limite de linha de comando do Windows aceita cerca de 90 clipes com vídeo e áudio vinculados e caminhos de ~90 caracteres (cerca de 60 se houver uma segunda faixa de áudio); acima disso a exportação é recusada com mensagem.
+- O limite de linha de comando do Windows aceita cerca de 90 clipes com vídeo e áudio vinculados e caminhos de ~90 caracteres (cerca de 60 se houver uma segunda faixa de áudio); acima disso a exportação é recusada com mensagem. Cada transição usa duas entradas a mais, o que reduz esse limite.
 - HDR (ex.: HEVC 10 bits da NVIDIA) não é tratado: é convertido para 8 bits sem mapeamento de tons e pode sair lavado. Não testado.
 - Sem `+faststart` (o índice fica no fim do arquivo): a reescrita final não emite progresso e poderia ser confundida com travamento em exportações grandes.
 - Não valida o arquivo final após gerar; depende do código de saída do FFmpeg.

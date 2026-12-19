@@ -13,6 +13,7 @@ from app.application.commands.timeline import (
     MoveClip,
     SetColor,
     SetSpeed,
+    SetTransition,
     SplitClip,
     TrimClipEnd,
     TrimClipStart,
@@ -25,7 +26,7 @@ from app.application.use_cases import (
     preview_at,
 )
 from app.domain.errors import DomainValidationError
-from app.domain.export.plan import RenderError
+from app.domain.export.plan import RenderError, TransitionSegment
 from app.domain.media import (
     AudioStreamInfo,
     MediaFingerprint,
@@ -250,7 +251,7 @@ def test_transition_needs_touching_clips_and_handles():
     target = project(source)
     add(target, source, start=0, duration=30, source_in=Fraction(1))
     add(target, source, start=30, duration=30, source_in=Fraction(0))  # sem sobra antes
-    with pytest.raises(TimelineError, match="início do segundo"):
+    with pytest.raises(TimelineError, match="começo do segundo"):
         with_transition(target)
 
     source = media(2)  # o primeiro clipe vai até o fim do arquivo
@@ -397,11 +398,19 @@ def test_export_refuses_what_it_would_ignore(track, values, name):
         ExportService(Engine()).prepare(target, Path(r"C:\s\x.mp4"))
 
 
-def test_export_refuses_transitions():
+def test_transitions_now_export_as_a_window_between_the_clips():
     target, _ = two_touching()
-    with_transition(target)
-    with pytest.raises(RenderError, match="transições"):
-        ExportService(Engine()).prepare(target, Path(r"C:\s\x.mp4"))
+    with_transition(target, Transition(TransitionKind.WIPE, 10, Direction.UP))
+
+    plan = build_render_plan(target)
+
+    first, window, last = plan.video
+    assert (first.frames, window.frames, last.frames) == (25, 10, 25)
+    assert sum(s.frames for s in plan.video) == plan.total_frames
+    assert (window.kind, window.direction) == ("wipe", "up")
+    assert (window.left.offset, window.right.offset) == (25, -5)
+    assert window.left.source_start == 1 + Fraction(25, 30)
+    assert window.right.source_start == 6 - Fraction(5, 30)
 
 
 # --- marcadores ---------------------------------------------------------------------------
@@ -681,3 +690,87 @@ def test_still_plan_only_when_the_player_cannot_show_the_frame():
     (segment,) = plan.video
     assert (plan.total_frames, segment.frames, segment.saturation) == (1, 1, -100)
     assert (segment.source_start, segment.offset) == (3, 30)
+
+
+# --- comando de transição e plano --------------------------------------------------------
+
+
+def transition_on(target, transition, index=0):
+    execute(target, SetTransition(video(target).clips[index].clip_id, transition))
+    return video(target).clips[index].transition_out
+
+
+def test_set_transition_from_the_audio_clip_and_remove():
+    target, _ = two_touching()
+    audio = next(c for c in target.timeline.clips() if c.kind is TrackKind.AUDIO)
+
+    execute(target, SetTransition(audio.clip_id, FADE))
+    assert video(target).clips[0].transition_out == FADE
+    assert transition_on(target, None) is None
+
+
+@pytest.mark.parametrize(
+    ("transition", "message"),
+    [
+        (Transition(TransitionKind.FADE, 70), "longa demais"),
+    ],
+)
+def test_set_transition_refuses_what_does_not_fit(transition, message):
+    target, _ = two_touching()
+    with pytest.raises(TimelineError, match=message):
+        transition_on(target, transition)
+
+
+def test_set_transition_needs_a_following_clip_and_explains_missing_handles():
+    source = media()
+    target = project(source)
+    add(target, source, duration=30)
+    with pytest.raises(TimelineError, match="Encoste outro clipe"):
+        transition_on(target, FADE)
+
+    add(target, source, start=30, duration=30, source_in=Fraction(0))
+    with pytest.raises(TimelineError, match=r"apare o começo do segundo em 5 quadro"):
+        transition_on(target, FADE)
+
+
+def test_two_whole_recordings_report_both_sides_at_once():
+    first, second = media(1, "a.mp4"), media(1, "b.mp4")
+    target = project(first, second)
+    add(target, first)  # o arquivo inteiro: sem sobra no fim
+    add(target, second)  # sem sobra no começo
+
+    with pytest.raises(TimelineError) as error:
+        transition_on(target, FADE)
+
+    message = str(error.value)
+    assert "fim do primeiro em 5 quadro" in message
+    assert "começo do segundo em 5 quadro" in message
+    assert "encoste-os de novo" in message
+
+
+def test_covered_cut_has_no_transition_in_the_plan():
+    target, source = two_touching()
+    with_transition(target)
+    extra = Track(new_id(), TrackKind.VIDEO)
+    target.set_timeline(Timeline((*target.timeline.tracks, extra)))
+    top = Clip(new_id(), source.media_id, TrackKind.VIDEO, 0, 27, 6, Fraction(10))
+    tracks = list(target.timeline.tracks)
+    tracks[-1] = replace(extra, clips=(top,))
+    target.set_timeline(Timeline(tuple(tracks)))
+
+    plan = build_render_plan(target)
+
+    assert not any(isinstance(s, TransitionSegment) for s in plan.video)
+    assert sum(s.frames for s in plan.video) == plan.total_frames
+
+
+def test_still_inside_a_transition_picks_the_frame_of_the_window():
+    target, _ = two_touching()
+    with_transition(target)
+
+    still = build_still_plan(target, 28)
+
+    (window,) = still.video
+    assert isinstance(window, TransitionSegment)
+    assert (still.total_frames, still.still_index) == (10, 3)
+    assert build_still_plan(target, 10) is None

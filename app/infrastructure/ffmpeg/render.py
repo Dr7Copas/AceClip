@@ -15,7 +15,13 @@ from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path
 
-from app.domain.export.plan import AudioPiece, RenderError, RenderPlan, VideoSegment
+from app.domain.export.plan import (
+    AudioPiece,
+    RenderError,
+    RenderPlan,
+    TransitionSegment,
+    VideoSegment,
+)
 from app.infrastructure.ffmpeg.process import (
     CancelCheck,
     CommandError,
@@ -86,7 +92,10 @@ class FFmpegRenderer:
     ) -> Path:
         """Um quadro, pelo mesmo grafo da exportação (o que se vê é o que sai)."""
         inputs, filters, _ = build_graph(plan)
-        filters += ";\n[video]scale=w=960:h=540:force_original_aspect_ratio=decrease[still]"
+        filters += (
+            f";\n[video]select=eq(n\\,{plan.still_index}),"
+            "scale=w=960:h=540:force_original_aspect_ratio=decrease[still]"
+        )
         try:
             # Estado atual dos arquivos (não o da importação): regravado gera outra imagem.
             stats = [s.path.stat() for s in plan.media_sources()]
@@ -191,7 +200,17 @@ def build_graph(plan: RenderPlan) -> tuple[list[list[str]], str, bool]:
     video_labels = []
     for number, segment in enumerate(plan.video):
         label = f"v{number}"
-        chains.append(_video_chain(plan, segment, rate, add_input) + f"[{label}]")
+        if isinstance(segment, TransitionSegment):
+            for side, piece in (("a", segment.left), ("b", segment.right)):
+                chains.append(_video_chain(plan, piece, rate, add_input) + f"[{label}{side}]")
+            seconds = _seconds(segment.frames / plan.frame_rate.as_fraction())
+            chains.append(
+                f"[{label}a][{label}b]xfade=transition={_xfade_name(segment)}:"
+                f"duration={seconds}:offset=0,trim=end_frame={segment.frames},"
+                f"setpts=PTS-STARTPTS[{label}]"
+            )
+        else:
+            chains.append(_video_chain(plan, segment, rate, add_input) + f"[{label}]")
         video_labels.append(f"[{label}]")
     chains.append(f"{''.join(video_labels)}concat=n={len(video_labels)}:v=1:a=0[video]")
 
@@ -260,7 +279,7 @@ def _video_fades(plan: RenderPlan, segment: VideoSegment) -> str:
         return _seconds(frames / rate)
 
     chain = [
-        f"setpts=(N+{segment.offset})*{plan.frame_rate.denominator}/{plan.frame_rate.numerator}/TB"
+        f"setpts=(N{segment.offset:+d})*{plan.frame_rate.denominator}/{plan.frame_rate.numerator}/TB"
     ]
     if segment.fade_in:
         chain.append(f"fade=t=in:st=0:d={seconds(segment.fade_in)}")
@@ -268,6 +287,11 @@ def _video_fades(plan: RenderPlan, segment: VideoSegment) -> str:
         start = segment.clip_frames - segment.fade_out
         chain.append(f"fade=t=out:st={seconds(start)}:d={seconds(segment.fade_out)}")
     return ",".join(chain) + ","
+
+
+def _xfade_name(segment: TransitionSegment) -> str:
+    # nomes conferidos: "wipeleft" move para a esquerda (o novo entra pela direita)
+    return "fade" if segment.kind == "fade" else f"{segment.kind}{segment.direction}"
 
 
 def _slower(speed: Fraction) -> str:

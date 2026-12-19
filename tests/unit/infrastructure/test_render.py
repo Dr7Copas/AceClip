@@ -3,7 +3,13 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.export.plan import AudioPiece, RenderError, RenderPlan, VideoSegment
+from app.domain.export.plan import (
+    AudioPiece,
+    RenderError,
+    RenderPlan,
+    TransitionSegment,
+    VideoSegment,
+)
 from app.domain.media import (
     AudioStreamInfo,
     MediaFingerprint,
@@ -255,3 +261,35 @@ def test_still_is_cached_and_failures_leave_nothing(tmp_path):
     with pytest.raises(RenderError):
         renderer(Streamer(), failing).render_still(still, tmp_path / "f")
     assert list((tmp_path / "f").iterdir()) == []
+
+
+def test_transition_window_uses_xfade_and_negative_offset_for_fades():
+    source = media()
+    left = VideoSegment(10, source, Fraction(5), offset=20, clip_frames=25, fade_out=3)
+    right = VideoSegment(10, source, Fraction(1), offset=-5, clip_frames=30, fade_in=8)
+    window = TransitionSegment(10, left, right, "slide", "down")
+    built = build_graph(RenderPlan(FrameRate.FPS_30, 640, 360, 10, (window,), ()))[1]
+
+    assert "[v0a][v0b]xfade=transition=slidedown:duration=0.333333:offset=0" in built
+    assert "trim=end_frame=10,setpts=PTS-STARTPTS[v0]" in built
+    assert "setpts=(N-5)*1/30/TB" in built and "setpts=(N+20)*1/30/TB" in built
+    assert "concat=n=1" in built
+
+
+def test_still_selects_the_requested_frame(tmp_path):
+    seen = {}
+
+    def runner(args, timeout, check_cancelled=None):
+        seen["graph"] = Path(args[args.index("-/filter_complex") + 1]).read_text(encoding="utf-8")
+        Path(args[-1]).write_bytes(b"png")
+        return CommandResult(0, "", "")
+
+    original = tmp_path / "a.mp4"
+    original.write_bytes(b"x")
+    base = media()
+    source = MediaSource(base.media_id, original, base.fingerprint, base.info)
+    plan_ = RenderPlan(FrameRate.FPS_30, 64, 64, 4, (VideoSegment(4, source),), (), 3)
+
+    renderer(Streamer(), runner).render_still(plan_, tmp_path / "q")
+
+    assert r"select=eq(n\,3)" in seen["graph"]

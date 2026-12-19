@@ -6,6 +6,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent, QImage
 
+from app.application.commands.timeline import SplitClip
 from app.application.ports import CloseDecision
 from app.application.task_manager import TaskManager
 from app.application.use_cases import (
@@ -1252,3 +1253,37 @@ def test_color_controls_only_for_video(qtbot, window, new_requests, prompts, tmp
     view.select(audio_clip(window).clip_id)
 
     assert inspector.color_box.isHidden()
+
+
+def test_transition_controls_set_refuse_and_undo(qtbot, window, new_requests, prompts, tmp_path):
+    inspector, view = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    kind = inspector.transition_kind
+    assert not kind.isEnabled()  # sem clipe encostado depois
+    assert not inspector.transition_hint.isHidden()
+
+    first = timeline_clips(window)[0]
+    window.workspace.run_timeline(SplitClip(first.clip_id, 900))
+    second = timeline_clips(window)[1]
+    window.workspace.run_timeline(SplitClip(second.clip_id, 1000))  # 2º clipe: 100 quadros
+    view.select(timeline_clips(window)[0].clip_id)
+    assert kind.isEnabled()
+    kind.setCurrentIndex(kind.findText("Limpar"))
+    inspector.transition_direction.setCurrentIndex(
+        inspector.transition_direction.findText("Para cima")
+    )
+
+    out = timeline_clips(window)[0].transition_out
+    # 0,5 s a 25 fps = 12,5 quadros, arredondados para 13
+    assert (out.kind, out.direction, out.duration) == ("wipe", "up", 13)
+    assert window.undo_action.text() == "&Desfazer: ajustar transição"
+
+    inspector.transition_length.setValue(10.0)  # 125 quadros no 2º clipe de 100: recusa
+    assert prompts.errors[-1][0] == "Timeline"
+    assert inspector.transition_length.value() == pytest.approx(0.52)
+    assert timeline_clips(window)[0].transition_out.duration == 13
+
+    kind.setCurrentIndex(kind.findText("Nenhuma"))
+    assert timeline_clips(window)[0].transition_out is None
+    window.undo_action.trigger()
+    assert timeline_clips(window)[0].transition_out.kind == "wipe"
+    assert not view.grab().isNull()

@@ -24,6 +24,7 @@ from app.application.commands.timeline import (
     SetColor,
     SetFades,
     SetSpeed,
+    SetTransition,
     SetVolume,
 )
 from app.application.ports import ThumbnailProvider, UserPrompts
@@ -293,6 +294,12 @@ class MainWindow(QMainWindow):
         inspector.speed_changed.connect(
             lambda clip_id, speed: self.workspace.run_timeline(SetSpeed(clip_id, speed))
         )
+
+        def change_transition(clip_id: str, transition: object) -> None:
+            if not self.workspace.run_timeline(SetTransition(clip_id, transition)):
+                inspector.refresh()  # recusada: o controle volta ao que o projeto tem
+
+        inspector.transition_changed.connect(change_transition)
         inspector.color_changed.connect(
             lambda clip_id, *values: self.workspace.run_timeline(SetColor(clip_id, *values))
         )

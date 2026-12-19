@@ -33,6 +33,18 @@ class VideoSegment:
 
 
 @dataclass(frozen=True)
+class TransitionSegment:
+    """Janela de um corte: ``left`` passa do seu fim e ``right`` começa antes do seu início
+    (ambos com ``frames`` quadros); a mistura vai do primeiro para o segundo."""
+
+    frames: int
+    left: VideoSegment
+    right: VideoSegment
+    kind: str  # "fade", "wipe" ou "slide"
+    direction: str  # "left", "right", "up" ou "down" (ignorada no fade)
+
+
+@dataclass(frozen=True)
 class AudioPiece:
     media: MediaSource
     stream_index: int
@@ -51,11 +63,18 @@ class RenderPlan:
     width: int
     height: int
     total_frames: int
-    video: tuple[VideoSegment, ...]
+    video: tuple[VideoSegment | TransitionSegment, ...]
     audio: tuple[AudioPiece, ...]
+    still_index: int = 0  # quadro escolhido num plano de imagem parada
 
     def media_sources(self) -> tuple[MediaSource, ...]:
         """Arquivos usados, sem repetição."""
-        used = [segment.media for segment in self.video if segment.media is not None]
+        pieces = []
+        for segment in self.video:
+            if isinstance(segment, TransitionSegment):
+                pieces += [segment.left, segment.right]
+            else:
+                pieces.append(segment)
+        used = [piece.media for piece in pieces if piece.media is not None]
         used += [piece.media for piece in self.audio]
         return tuple({source.media_id: source for source in used}.values())

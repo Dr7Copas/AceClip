@@ -193,5 +193,13 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Tocando, o preview mostra o vídeo sem cor nem fade de imagem.
 - Limitações: ao mover o cursor pausado aparece primeiro a imagem sem cor e, cerca de meio segundo depois, a exata; o pedido divide a fila de uma thread com as miniaturas (depois de importar muitos arquivos, espera por elas); o cache pode chegar a cerca de 100 MB.
 
+## Transições (implementadas na Fase 3.8)
+- Painel do clipe de vídeo: “Transição para o próximo” (nenhuma, esmaecer, limpar, deslizar), direção e duração. Exige um clipe encostado depois e sobra no arquivo; se não couber, o domínio explica (inclusive quantos quadros aparar) e o controle volta ao valor atual. Um passo de desfazer.
+- Na timeline: losango dourado no corte e uma barra do tamanho da janela da transição.
+- Exportação: `video_segments` (aplicação) cria um `TransitionSegment` para a janela `[corte − ⌊d/2⌋, corte + ⌈d/2⌉)`, com o clipe da esquerda passando do fim e o da direita começando antes do início, cada um pela mesma cadeia (velocidade, cor, escala, fades); `xfade` mistura os dois. A duração da timeline não muda.
+- Só há transição se os dois clipes do corte forem os visíveis ali; coberto por uma trilha de cima, o corte fica seco. O áudio corta seco.
+- Fades no fim do primeiro clipe e no começo do segundo continuam valendo dentro da janela: a transição passa pelo preto. Edições depois (aparar, mover, dividir perto do corte, mudar a velocidade) podem remover a transição sem aviso; desfazer a traz de volta.
+- Preview pausado dentro da janela mostra o quadro exato (cerca de 0,6 s em 1080p); tocando, mostra o corte seco.
+
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

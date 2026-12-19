@@ -401,6 +401,28 @@ class TimelineWidget(QWidget):
         self._paint_markers(painter)
         self._paint_headers(painter)
 
+    def _paint_transition(self, painter: QPainter, clip: Clip, rect: QRect) -> None:
+        """Losango no corte e uma barra do tamanho da janela da transição."""
+        transition = clip.transition_out
+        cut = self.geometry_model.x_of(clip.end)
+        left = self.geometry_model.x_of(clip.end - transition.before_right)
+        right = self.geometry_model.x_of(clip.end + transition.after_left)
+        painter.fillRect(QRect(left, rect.bottom() - 3, max(2, right - left), 4), QColor(ACCENT))
+        middle = rect.center().y()
+        painter.setPen(QPen(QColor(BACKGROUND), 1))
+        painter.setBrush(QColor(ACCENT))
+        painter.drawPolygon(
+            QPolygon(
+                [
+                    QPoint(cut, middle - 9),
+                    QPoint(cut + 8, middle),
+                    QPoint(cut, middle + 9),
+                    QPoint(cut - 8, middle),
+                ]
+            )
+        )
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
     def _paint_fades(self, painter: QPainter, clip: Clip, rect: QRect) -> None:
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(0, 0, 0, 110))
@@ -572,6 +594,9 @@ class TimelineWidget(QWidget):
                     text = f"{format_speed(clip.speed)} · {text}"
                 painter.setPen(QColor(TEXT))
                 painter.drawText(rect.adjusted(6, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter, text)
+            for clip in track.clips:
+                if clip.transition_out is not None:
+                    self._paint_transition(painter, clip, self._rect(row, clip))
             if track.muted or track.hidden or track.locked:
                 # Escurece junto com os clipes, para cursor e marcadores ficarem por cima.
                 alpha = 90 if track.muted or track.hidden else 45

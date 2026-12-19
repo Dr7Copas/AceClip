@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from fractions import Fraction
 from itertools import pairwise
-from math import floor
+from math import ceil, floor
 
 from app.domain.errors import DomainValidationError
 from app.domain.frame_rate import FrameRate
@@ -239,10 +239,28 @@ def _check_handles(
     left_end = left.source_in + left.source_seconds(
         left.duration + transition.after_left, frame_rate
     )
-    if left_end > media[left.media_id].info.duration:
-        raise TimelineError("Falta sobra no fim do primeiro clipe para a transição")
-    if right.source_in < right.source_seconds(transition.before_right, frame_rate):
-        raise TimelineError("Falta sobra no início do segundo clipe para a transição")
+    problems = []
+    excess = left_end - media[left.media_id].info.duration
+    if excess > 0:
+        missing = _frames_missing(excess, left.speed, frame_rate)
+        problems.append(f"o fim do primeiro em {missing} quadro(s)")
+    needed = right.source_seconds(transition.before_right, frame_rate) - right.source_in
+    if needed > 0:
+        missing = _frames_missing(needed, right.speed, frame_rate)
+        problems.append(f"o começo do segundo em {missing} quadro(s)")
+    if problems:
+        # Os dois lados de uma vez: aparar um e só depois descobrir o outro frustra.
+        again = "; depois encoste-os de novo" if excess > 0 else ""
+        raise TimelineError(
+            "A transição usa a gravação além do corte, e falta sobra: apare "
+            + " e ".join(problems)
+            + again
+        )
+
+
+def _frames_missing(seconds: Fraction, speed: Fraction, frame_rate: FrameRate) -> int:
+    """Quadros da timeline que cobrem ``seconds`` do arquivo (arredondado para cima)."""
+    return ceil(seconds / speed * frame_rate.as_fraction())
 
 
 def _check_stream(clip: Clip, source: MediaSource) -> None:

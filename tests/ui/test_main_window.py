@@ -231,7 +231,8 @@ def test_new_save_close_and_reopen_from_recent(qtbot, window, new_requests, prom
 
     assert not window.isWindowModified()
     assert window.editor_screen.state_label.text() == "Salvo"
-    assert window.editor_screen.path_label.text() == str(tmp_path / "clipe.aceclip")
+    shown = window.editor_screen.path_label.text()
+    assert shown.replace("\u200b", "") == str(tmp_path / "clipe.aceclip")  # quebra nas barras
 
     window.close_project_action.trigger()
     wait_recent_loaded(qtbot, window)
@@ -1358,3 +1359,25 @@ def test_volume_key_from_the_video_never_overwrites_a_different_mic(
     key.click()
 
     assert volumes(window) == [100, 150]
+
+
+def test_long_project_path_never_widens_the_inspector_past_its_view(
+    qtbot, window, new_requests, prompts, tmp_path
+):
+    inspector, view = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    window.resize(1280, 800)
+    window.show()
+    qtbot.waitExposed(window)
+    deep = tmp_path / ("pasta_comprida_" * 3) / ("outra_" * 3)
+    deep.mkdir(parents=True)
+    prompts.save_paths.append(deep / "projeto_de_highlights_da_semana")
+    window.save_action.trigger()
+    view.select(timeline_clips(window)[0].clip_id)
+    view.set_playhead(10)
+    qtbot.wait(50)
+
+    viewport = inspector.scroll.viewport()
+    assert inspector.stack.width() <= viewport.width()
+    key = inspector.key_buttons["brightness"]
+    right_edge = key.mapTo(viewport, key.rect().topRight()).x()
+    assert key.isVisible() and right_edge <= viewport.width()

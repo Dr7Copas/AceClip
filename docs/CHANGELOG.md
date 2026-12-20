@@ -2,6 +2,13 @@
 
 ## Não lançado
 
+### Fase 3 — Etapa 3.11 (fechamento)
+- Exportação real que combina velocidade 2×, transição e keyframes de brilho e volume no mesmo clipe: os keyframes seguem o tempo da origem.
+- Teste de ponta a ponta com gravações reais (montar, salvar, reabrir idêntico, exportar com a duração exata) e documentação revisada.
+- Corrigido: com um projeto salvo numa pasta de caminho longo, o painel do clipe ficava mais largo que a área visível e cortava o botão de keyframe e as setas dos controles.
+- 2 novos testes.
+- **Fase 3 concluída** (efeitos além de cor e itens que não entram: ver `ROADMAP.md`).
+
 ### Fase 3 — Etapa 3.10 (formas de onda e tiras de miniaturas)
 - Clipes de áudio mostram a forma de onda (acompanhando volume e keyframes) e clipes de vídeo, quadros do trecho; tudo gerado em background e guardado em cache.
 - 13 novos testes.

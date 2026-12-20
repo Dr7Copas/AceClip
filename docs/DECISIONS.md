@@ -63,7 +63,7 @@
 - **Mudar a velocidade mantém o trecho** (2026-12-14, Etapa 3.6): o que muda é a duração na timeline; o material usado só diminui se o clipe bater no vizinho.
 
 - **Quadro exato só com o vídeo pausado** (2026-12-14, Etapa 3.7): o player do Qt não aplica cor; gerar o quadro pelo grafo da exportação garante que o que se vê é o que sai.
-- **`eq` entra na decisão de licença do FFmpeg** (Fase 8): é um filtro GPL, como o `libx264`.
+- **`eq` entra na decisão de licença do FFmpeg** (Fase 8): é um filtro GPL, como o `libx264`. No fechamento da Fase 3 (2026-12-19) a exportação depende dos dois; trocar por uma build LGPL exige substituir ambos.
 
 - **Transição só entre os clipes visíveis e sem áudio cruzado** (2026-12-19, Etapa 3.8): se uma trilha de cima cobre o corte, ele fica seco; o som corta seco, porque a transição é só de imagem no formato.
 

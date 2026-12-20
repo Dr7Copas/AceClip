@@ -88,7 +88,7 @@ Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e
 - Aplicação (`use_cases/preferences.py`): `SettingsUseCases.current` / `update(**alterações)` (valida, grava e só então troca o valor; falha mantém o anterior). `RecentProjectsUseCases.list()` (entradas com `exists`; arquivos ausentes não são removidos sozinhos — disco desconectado é normal), `record`, `remove`, `clear`; relê o arquivo antes de cada alteração e serializa alterações entre threads.
 - `ProjectUseCases` recebe `settings` (padrões de `create()` sem parâmetros) e `on_project_used`, chamado só depois de abrir ou salvar com sucesso. Falha ao registrar recentes vira aviso no log e nunca invalida a operação.
 - Ligado em `core/bootstrap.py` como `AppContext.settings` e `AppContext.recent_projects`, carregados depois dos logs.
-- Limitações: ainda não há tela de configurações nem lista de recentes na interface (Etapa 1.7); com duas instâncias abertas, a última gravação vence; o usuário não é avisado na interface quando um arquivo inválido é substituído pelos padrões (só no log). `RecentProjectsUseCases.list()` verifica a existência de cada arquivo (`os.path.exists`), o que pode travar segundos numa unidade de rede desconectada: a interface deve chamá-lo via `TaskManager`, nunca na thread da interface. `last_used_at` é atualizado ao abrir e ao salvar.
+- Limitações: com duas instâncias abertas, a última gravação vence; o usuário não é avisado na interface quando um arquivo inválido é substituído pelos padrões (só no log). `RecentProjectsUseCases.list()` verifica a existência de cada arquivo (`os.path.exists`), o que pode travar segundos numa unidade de rede desconectada: a interface deve chamá-lo via `TaskManager`, nunca na thread da interface. `last_used_at` é atualizado ao abrir e ao salvar.
 
 ## Navegação na interface (implementado na Fase 1.7)
 - `app/application/use_cases/workspace.py`: `Workspace` (sem Qt) guarda o projeto aberto e faz os fluxos novo/abrir/salvar/salvar como/fechar. Regra única: antes de substituir ou fechar um projeto com alterações não salvas — **inclusive um projeto novo nunca salvo** — pergunta Salvar/Não salvar/Cancelar. Escolher Salvar e cancelar o diálogo de arquivo cancela a operação. Erros chegam ao usuário por `UserPrompts.show_error`; os métodos devolvem `bool` e não levantam.
@@ -120,7 +120,7 @@ Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e
 - `operations.py`: adicionar, mover, aparar início/fim (limitado à mídia e aos vizinhos), dividir e apagar, sempre no grupo vinculado. Sem edição em cascata (ripple).
 - `AceClipProject` é dono de `media` e `timeline`: `add_media`, `remove_media` (recusa mídia em uso) e `set_timeline` (valida e marca a alteração). A taxa de quadros não muda com clipes na timeline.
 - `app/application/commands/timeline.py`: um comando por edição e `execute(projeto, comando)`. `AddMediaToTimeline` cria vídeo e áudios vinculados e as trilhas que faltarem. Cada comando tem um rótulo, usado em desfazer/refazer (3.2).
-- Gravação no `.aceclip` v2 (2.4): `project_files/schema_v2.py` e `codec_media.py`; ver `PROJECT_FORMAT.md`. Ainda sem interface.
+- Gravação no `.aceclip` v2 (2.4): `project_files/schema_v2.py` e `codec_media.py`; ver `PROJECT_FORMAT.md`.
 
 ## Importação de mídia (implementada na Fase 2.5)
 - Arquivo → Importar mídia (Ctrl+I) ou o botão na tela do projeto. `application/use_cases/media_import.py::MediaImporter` lê os arquivos numa tarefa de background, com progresso e cancelamento; um arquivo com erro não impede os outros (erros listados ao final).
@@ -133,7 +133,7 @@ Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e
 - `infrastructure/ffmpeg/process.py::run_command(args, timeout, check_cancelled)`: `Popen` sem shell; consulta o cancelamento a cada 50 ms enquanto esvazia stdout/stderr; ao cancelar ou estourar o tempo, `terminate()` e, se preciso, `kill()`. A função de cancelamento levanta a exceção de quem chamou.
 - Porta `ThumbnailProvider`, implementada por `FFmpegThumbnailer`: um quadro do meio do vídeo (ou do início, se o meio não render), até 320×180, com rotação aplicada, em `cache_dir/thumbnails`. Chave: caminho, tamanho, data e instante; gravação por arquivo temporário e `replace`.
 - A interface usa um `TaskManager` próprio (1 thread), para não disputar com importação e recentes. Sem vídeo, arquivo ausente ou falha: espaço reservado (a falha só vai para o log). Fechar ou trocar de projeto cancela as pendentes.
-- Limitações: o cache não é limpo nem tem limite de tamanho; uma miniatura por arquivo (sem tira de quadros para a timeline); exportação (2.9) ainda precisará de progresso sobre o mesmo executor.
+- Limitações: o cache não é limpo nem tem limite de tamanho; tiras de quadros nos clipes desde a 3.10.
 
 ## Timeline na interface (implementada na Fase 2.7)
 - `app/ui/timeline/`: `geometry.py` (quadros ↔ pixels, sem Qt; posições sempre a partir do quadro inteiro), `widget.py` (desenho e gestos) e `panel.py` (botões, posição e rolagem).
@@ -141,14 +141,14 @@ Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e
 - Gestos: clique seleciona (realça os vinculados); clique na régua ou no vazio move o cursor; arrastar o corpo move; arrastar as bordas apara; S divide no cursor; Del apaga; Esc cancela o arraste; setas/Home/End movem o cursor; Ctrl+rolagem ou −/+ faz zoom. Mídia entra por "Adicionar à timeline" (ou duplo clique), sempre depois do último clipe.
 - Vídeo aparece em cima (a última trilha de vídeo primeiro), áudio embaixo. Soltar onde o domínio não permite devolve o clipe e mostra o motivo na barra. Uma timeline longa entra com o zoom ajustado à largura. Editar a timeline não reconstrói a lista de mídia nem consulta o disco de novo.
 - Seleção e cursor são estado só da interface; o preview (2.8) vai usar o mesmo cursor.
-- Limitações: sem criar/remover trilhas; sem arrastar mídia da lista; sem miniaturas nos clipes.
+- Limitações: sem criar/remover trilhas; sem arrastar mídia da lista.
 
 ## Preview (implementado na Fase 2.8)
 - `application/use_cases/preview.py` (sem Qt): `preview_at(projeto, quadro)` diz que arquivo, instante exato e faixa de áudio mostrar. Vale o clipe da última trilha de vídeo; o som é o do áudio vinculado; sem vídeo, o primeiro clipe de áudio; sem nada, tela preta.
 - `ui/preview/`: `player.py` (adaptador do `QMediaPlayer`), `controller.py` e `panel.py`. **O tempo é de um relógio próprio**, não da posição do player: não há realimentação, vazios funcionam sozinhos e o player só é reposicionado se se afastar mais de 250 ms (no máximo a cada 0,7 s). Mudanças seguidas do cursor viram um único seek.
 - O botão toca/pausa (ou Espaço, com a timeline em foco); a timeline segue o cursor. Arquivo ausente, só áudio ou que o player não consegue abrir mostra aviso (o erro do Qt vai para o log). H.264, HEVC e AV1 (gerado por NVENC) foram abertos pelo player. Fechar, trocar de projeto ou fechar o app para e solta o arquivo.
 - Medido em gravações reais 1080p: posicionar leva ~60–120 ms no mesmo arquivo e ~370 ms ao trocar; a troca durante a reprodução pausa ~300 ms.
-- Limitações: aproximado (o quadro exato é o da exportação); uma faixa de áudio por vez; sem pré-carregar o próximo arquivo; sem controle de volume; a verificação de arquivo ausente usa o resultado da checagem em background.
+- Limitações: aproximado (o quadro exato é o da exportação); uma faixa de áudio por vez; sem pré-carregar o próximo arquivo (volume e fades desde a 3.5); a verificação de arquivo ausente usa o resultado da checagem em background.
 
 ## Exportação (implementada na Fase 2.9)
 Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (`ExportService.check`); se falhar, Exportar fica desabilitado com o motivo. `domain/export/plan.py` (plano), `application/use_cases/render_plan.py` e `export.py`, porta `RenderEngine`, `infrastructure/ffmpeg/render.py` e `process.py::run_streaming`. Arquivo → Exportar vídeo (Ctrl+E), com barra de progresso e cancelar; fechar durante a exportação pede confirmação. Roda num `TaskManager` próprio.
@@ -171,7 +171,7 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - É aplicado antes de montar o comando: as regras continuam no domínio. A linha-guia só aparece se o clipe realmente ficar no ponto.
 - Botão “Encaixe” na timeline (ligado por padrão, vale só na sessão); Alt ignora durante um arraste. O cursor (playhead) não gruda ao ser arrastado.
 
-## Modelo v3 (implementado na Fase 3.4, sem interface)
+## Modelo v3 (implementado na Fase 3.4; interface nas etapas 3.5 a 3.9)
 - `domain/timeline/adjustments.py` (velocidade, valores animáveis, keyframes, transições), campos novos em `Clip`/`Track`, `domain/project/marker.py`; `codec` v3 e migração v2→v3 (`PROJECT_FORMAT.md`).
 - Trilha travada recusa adicionar, mover, aparar, dividir e apagar (vale para o grupo vinculado). Edições que desfazem um corte removem a transição dele.
 - Até a 3.8 a exportação recusava o que ainda não aplicava; desde a 3.9 aplica tudo.
@@ -191,7 +191,7 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Painel do clipe de vídeo: brilho, contraste e saturação (-100 a 100) e “Redefinir cor”; um passo de desfazer por ajuste. Selecionar o áudio não mostra cor (o comando `SetColor` sempre age nos clipes de vídeo do grupo).
 - Com o vídeo pausado, se o quadro tem cor ou está num fade, `ui/preview/exact.py` pede ao motor de exportação (`render_still`, mesmo grafo de filtros) a imagem e a mostra sobre o vídeo. Roda em background, com atraso de 150 ms, cache em `cache_dir/preview_frames` (100 imagens). Medido em 1080p: cerca de 0,4–0,5 s.
 - Tocando, o preview mostra o vídeo sem cor nem fade de imagem.
-- Limitações: ao mover o cursor pausado aparece primeiro a imagem sem cor e, cerca de meio segundo depois, a exata; o pedido divide a fila de uma thread com as miniaturas (formas de onda e tiras têm fila própria desde a 3.10) (depois de importar muitos arquivos, espera por elas); o cache pode chegar a cerca de 100 MB.
+- Limitações: ao mover o cursor pausado aparece primeiro a imagem sem cor e, cerca de meio segundo depois, a exata; o pedido divide a fila de uma thread com as miniaturas e, depois de importar muitos arquivos, espera por elas (formas de onda e tiras têm fila própria desde a 3.10); o cache pode chegar a cerca de 100 MB.
 
 ## Transições (implementadas na Fase 3.8)
 - Painel do clipe de vídeo: “Transição para o próximo” (nenhuma, esmaecer, limpar, deslizar), direção e duração. Exige um clipe encostado depois e sobra no arquivo; se não couber, o domínio explica (inclusive quantos quadros aparar) e o controle volta ao valor atual. Um passo de desfazer.
@@ -201,19 +201,19 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Fades no fim do primeiro clipe e no começo do segundo continuam valendo dentro da janela: a transição passa pelo preto. Edições depois (aparar, mover, dividir perto do corte, mudar a velocidade) podem remover a transição sem aviso; desfazer a traz de volta.
 - Preview pausado dentro da janela mostra o quadro exato (cerca de 0,6 s em 1080p); tocando, mostra o corte seco.
 
-## Formas de onda e tiras de miniaturas (implementadas na Fase 3.10)
-- `FFmpegWaveforms` (infra, porta `WaveformProvider`): mistura cada faixa em mono, retifica na taxa original (assim agudos não somem na reamostragem) e guarda 100 níveis por segundo, em decibéis (0 = abaixo de -48 dB, 255 = máximo; nível aproximado, ~4 dB abaixo do pico), em `cache/waveforms`. Chave: caminho, tamanho e data atuais e a faixa. Uma hora de áudio: ~5 s na primeira vez, ~350 kB, ~10 ms do cache.
-- `FFmpegThumbnailer.frame_at`: quadro 160×90 num segundo inteiro da origem, no mesmo cache das miniaturas (chave separada); segundos inteiros fazem o mesmo quadro servir em vários zooms.
-- `ClipVisuals` (UI): guarda em memória, pede em background numa fila própria (`visual_tasks`, uma thread, encerrada com as outras) e avisa a timeline para redesenhar. Falhas e arquivos ausentes não são repetidos; no máximo 48 pedidos pendentes e 400 quadros em memória (os mais antigos voltam do disco); troca de projeto cancela tudo.
-- O desenho nunca espera: sem dado, mostra o fundo do clipe. A onda segue o trecho, a velocidade, o zoom e o volume (inclusive keyframes); no vídeo, no máximo 12 quadros por clipe em qualquer zoom. O nome do clipe ganha um fundo escuro para continuar legível. Medido com gravações reais: ~3 ms por pintura da área visível, em qualquer zoom.
-- Limitações: a onda não mostra fades; com muitos clipes visíveis, os quadros chegam aos poucos; o cache em disco não tem limite de tamanho ainda.
-
 ## Keyframes (implementados na Fase 3.9)
 - Volume, brilho, contraste e saturação. Botão ◆ ao lado de cada controle: marca ou remove um keyframe no cursor (instante do arquivo de origem). Com o ajuste animado, mexer no controle grava o keyframe no cursor e o controle mostra o valor interpolado ao mover o cursor; fora do clipe, fica desabilitado. Um passo de desfazer por mudança.
 - Regra única em `AnimatedValue.value_at` (domínio), usada pelo painel, pelo volume do preview e, traduzida em expressão `if(lt(...))`, pela exportação (`eq` e `volume` com `eval=frame`, tempo da origem = início do trecho + t × velocidade).
 - Na timeline, losangos brancos marcam os keyframes dentro do trecho visível do clipe.
 - Comando `SetAnimation`; “Redefinir cor” substitui a animação de cor por valores fixos.
 - Limitações: interpolação só linear ou “hold” (a escolha do hold ainda não tem controle; vem de arquivo); sem arrastar keyframes; no preview tocando, a cor animada não aparece (pausado, sim).
+
+## Formas de onda e tiras de miniaturas (implementadas na Fase 3.10)
+- `FFmpegWaveforms` (infra, porta `WaveformProvider`): mistura cada faixa em mono, retifica na taxa original (assim agudos não somem na reamostragem) e guarda 100 níveis por segundo, em decibéis (0 = abaixo de -48 dB, 255 = máximo; nível aproximado, ~4 dB abaixo do pico), em `cache/waveforms`. Chave: caminho, tamanho e data atuais e a faixa. Uma hora de áudio: ~5 s na primeira vez, ~350 kB, ~10 ms do cache.
+- `FFmpegThumbnailer.frame_at`: quadro 160×90 num segundo inteiro da origem, no mesmo cache das miniaturas (chave separada); segundos inteiros fazem o mesmo quadro servir em vários zooms.
+- `ClipVisuals` (UI): guarda em memória, pede em background numa fila própria (`visual_tasks`, uma thread, encerrada com as outras) e avisa a timeline para redesenhar. Falhas e arquivos ausentes não são repetidos; no máximo 48 pedidos pendentes e 400 quadros em memória (os mais antigos voltam do disco); troca de projeto cancela tudo.
+- O desenho nunca espera: sem dado, mostra o fundo do clipe. A onda segue o trecho, a velocidade, o zoom e o volume (inclusive keyframes); no vídeo, no máximo 12 quadros por clipe em qualquer zoom. O nome do clipe ganha um fundo escuro para continuar legível. Medido com gravações reais: ~3 ms por pintura da área visível, em qualquer zoom.
+- Limitações: a onda não mostra fades; com muitos clipes visíveis, os quadros chegam aos poucos; o cache em disco não tem limite de tamanho ainda.
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

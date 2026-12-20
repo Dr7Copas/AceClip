@@ -382,7 +382,55 @@ def test_brightness_and_volume_keyframes_in_a_real_export(binaries, make, tmp_pa
 
     levels = [gray_at(binaries, output, frame, 300, 160) for frame in (0, 30, 60, 80)]
     assert levels[0] < levels[1] < levels[2]  # rampa linear de -60 para +60
-    assert levels[1] == pytest.approx(0x60 * 219 / 255 + 16, abs=12)  # no meio: sem mudança
-    assert levels[3] == pytest.approx(levels[1], abs=12)  # depois de 2,5 s: valor 0 (hold)
+    untouched = gray_at(binaries, source, 30, 300, 160)
+    assert levels[1] == pytest.approx(untouched, abs=3)  # no meio (valor 0): igual à fonte
+    assert levels[3] == pytest.approx(untouched, abs=3)  # depois de 2,5 s: valor 0 (hold)
     drop = mean_volume(binaries, output, 0.2, 0.6) - mean_volume(binaries, output, 2.2, 0.6)
     assert drop == pytest.approx(12.0, abs=1.5)  # 25% = -12 dB
+
+
+def test_speed_transition_and_keyframes_combined_follow_source_time(binaries, make, tmp_path):
+    """Fase 3 junta: keyframes em tempo da origem num clipe 2× que entra por transição."""
+    first = make(
+        "a.mp4", *lavfi("color=c=0x404040:size=640x360:rate=30"), *lavfi("sine=frequency=330"),
+        "-t", "3", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+    )  # fmt: skip
+    second = make(
+        "b.mp4", *lavfi("color=c=0x606060:size=640x360:rate=30"), *lavfi("sine=frequency=440"),
+        "-t", "6", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+    )  # fmt: skip
+    project = AceClipProject.create("P", frame_rate=FrameRate.FPS_30, resolution=Resolution.HD_720)
+    prober = FFprobeMediaProber(binaries.ffprobe)
+    sources = [prober.probe(path) for path in (first, second)]
+    for source in sources:
+        project.add_media(source)
+    execute(project, AddMediaToTimeline(sources[0].media_id, start=0, duration=60))
+    execute(project, AddMediaToTimeline(sources[1].media_id, start=60, duration=120, source_in=1))
+    left, right = project.timeline.tracks[0].clips
+    execute(project, SetSpeed(right.clip_id, Fraction(2)))
+    right = project.timeline.tracks[0].clips[1]
+    assert (right.start, right.duration) == (60, 60)  # origem 1 s a 5 s em 2 s
+    execute(project, SetTransition(left.clip_id, Transition(TransitionKind.FADE, 20)))
+    # origem 2 s → -60, 3 s → +60: zero em 2,5 s, que na timeline é 60 + 1,5 s / 2 = quadro 82,5
+    ramp = AnimatedValue(0, (Keyframe(Fraction(2), -60), Keyframe(Fraction(3), 60)))
+    execute(project, SetAnimation(right.clip_id, "brightness", ramp))
+    # volume cai para 25% em 3,5 s da origem = 3,25 s da timeline
+    drop = AnimatedValue(
+        100, (Keyframe(Fraction(0), 100, Interpolation.HOLD), Keyframe(Fraction(7, 2), 25))
+    )
+    audio = next(c for c in project.timeline.clips() if c.kind == "audio" and c.start == 60)
+    execute(project, SetAnimation(audio.clip_id, "volume", drop))
+
+    output = export(binaries, project, tmp_path / "fase3.mp4")
+
+    streams, _ = probe(binaries, output)
+    assert int(streams["video"]["nb_read_frames"]) == 120
+    level = {f: gray_at(binaries, output, f, 300, 160) for f in (72, 74, 76, 82, 83, 89, 91, 94)}
+    # rampa de 75 a 90 (origem 2 s a 3 s em 2×), patamares antes e depois
+    assert level[72] == pytest.approx(level[74], abs=2) and level[91] == level[94]
+    assert level[74] < level[76] - 5 and level[89] < level[91] - 3
+    low, high = level[74], level[94]
+    middle = (level[82] + level[83]) / 2  # cruza a metade no quadro 82,5
+    assert middle == pytest.approx((low + high) / 2, abs=4)
+    loss = mean_volume(binaries, output, 2.5, 0.5) - mean_volume(binaries, output, 3.4, 0.5)
+    assert loss == pytest.approx(12.0, abs=1.5)

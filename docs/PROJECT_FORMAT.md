@@ -97,4 +97,4 @@ Exemplo (é o arquivo de referência `tests/fixtures/projects/v1_reference.acecl
 
 Alterações (`rename`, `change_frame_rate`, `change_resolution`) validam tudo antes de mudar qualquer campo e atualizam `modified_at`.
 
-Marcadores ainda não existem. A migração v1→v2 só acrescenta `media: []` e `timeline: {"tracks": []}`; um arquivo v1 que já tenha esses campos é recusado. Antes de regravar um v1, o original é copiado para `<nome>.v1-backup.aceclip`.
+No v1 ainda não havia marcadores. A migração v1→v2 só acrescenta `media: []` e `timeline: {"tracks": []}`; um arquivo v1 que já tenha esses campos é recusado. Antes de regravar um v1, o original é copiado para `<nome>.v1-backup.aceclip`.

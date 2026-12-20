@@ -1,6 +1,7 @@
 """Painel da direita: dados do projeto, ou do clipe selecionado (volume e fades editáveis)."""
 
 from fractions import Fraction
+from pathlib import Path
 
 from PySide6.QtCore import QEvent, QLocale, QObject, Qt, Signal
 from PySide6.QtWidgets import (
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSlider,
     QStackedWidget,
     QVBoxLayout,
@@ -75,6 +77,11 @@ def _value() -> QLabel:
     # Nomes e caminhos são texto do usuário: nunca interpretar como HTML.
     label.setTextFormat(Qt.TextFormat.PlainText)
     return label
+
+
+def _breakable_path(path: Path) -> str:
+    """Caminho que pode quebrar linha depois das barras (não tem espaços para isso)."""
+    return str(path).replace("\\", "\\\u200b").replace("/", "/\u200b")
 
 
 def _page(title: QLabel, rows: list[tuple[str, QLabel]]) -> QWidget:
@@ -145,6 +152,9 @@ class Inspector(QWidget):
         self.stack = QStackedWidget()
         self.stack.addWidget(self.project_page)
         self.stack.addWidget(self.clip_page)
+        # A pilha mede todas as páginas, inclusive a oculta: sem isto, um texto largo numa
+        # página escondida alargava o painel além da área visível e cortava os controles.
+        self.stack.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         # Rolagem: numa janela baixa os campos mantêm a altura em vez de encolher e cortar.
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -613,7 +623,9 @@ class Inspector(QWidget):
         self.name_label.setText(document.display_name)
         self.frame_rate_label.setText(format_frame_rate(project.frame_rate))
         self.resolution_label.setText(format_resolution(project.resolution))
-        self.path_label.setText(str(document.path) if document.path else "Ainda não salvo")
+        self.path_label.setText(
+            _breakable_path(document.path) if document.path else "Ainda não salvo"
+        )
         self.state_label.setText(
             "Alterações não salvas" if document.has_unsaved_changes else "Salvo"
         )

@@ -27,3 +27,9 @@ Medido em 2026-12-19 (Etapa 4.1) com uma live real de 100 min (1080p ~60 fps, um
 - Áudio inteiro (volume momentâneo EBU R128 a cada 100 ms + silêncios): 12 s para 100 min.
 - Vídeo: decodificar tudo a 10 fps em 320 px levaria ~7,7 min (processador) ou ~5 min (decodificação na placa). Só os quadros-chave (a cada 2 s nesta gravação): 82 s para a live inteira, com os mesmos cortes de cena (até 2 s de atraso).
 - Numa live, trocas de cena são raras (26 em 100 min); picos de volume são frequentes (51 acima do percentil 99, separados por 20 s). `freezedetect` dispara demais em gameplay (127 em 5 min): descartado.
+
+## Uso no app (Etapa 4.3b)
+- Transcrição pelo filtro `whisper` do FFmpeg com `ggml-large-v3-turbo-q5_0.bin`, em blocos de 10 min (sem contexto entre blocos), GPU com recuo para o processador. Só para achar destaques; legendas ficam para a 4.7–4.9.
+- Os tempos dos trechos adiantam até ~2 s (medido com fala sintética começando em 5 s, marcada em 3 s).
+- O whisper.cpp não abre caminho de modelo com acento no Windows (testado; o nome curto 8.3 não estava disponível nesta máquina): o FFmpeg roda na pasta do modelo e recebe só o nome do arquivo.
+- YAMNet (detecção de risada) foi testado na live e não entrou: ver `DECISIONS.md`.

@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 4 — Etapa 4.3b (destaques pela fala)
+- Destaques passam a vir da fala: o áudio é transcrito pelo Whisper (FFmpeg, GPU com recuo para o processador, blocos de 10 min, cache) e os momentos com reações viram até 40 candidatos, cada um com a frase dita. A pontuação por volume foi desligada.
+- 114 min de live transcritos em 5,6 min na GPU; o modelo ainda não acompanha o app (Etapa 4.6).
+- 28 novos testes.
+
 ### Fase 4 — Etapa 4.3 (painel de sugestões)
 - Aba Destaques ao lado de Mídia: analisar a mídia selecionada (com progresso e cancelamento), lista com nota e motivos, marcar e adicionar à timeline (um passo de desfazer), ver o trecho na timeline, criar marcador no pico e descartar.
 - A pontuação da 4.2 foi reprovada na conferência com a live de teste (nenhum dos 5 primeiros trechos era destaque).

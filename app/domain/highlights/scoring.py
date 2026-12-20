@@ -38,6 +38,7 @@ class Highlight:
     peak: Fraction
     score: int  # 0–100
     reasons: tuple[str, ...]
+    quote: str = ""  # frase dita no momento, para revisar sem assistir
 
     @property
     def duration(self) -> Fraction:

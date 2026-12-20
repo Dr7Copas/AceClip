@@ -1,10 +1,14 @@
-"""Sugere destaques de uma mídia: mede os sinais (porta) e pontua (domínio)."""
+"""Sugere destaques de uma mídia: transcreve a fala (porta) e pontua as reações (domínio).
+
+A pontuação por volume (``score_highlights``) foi reprovada nas lives do usuário, que usam
+supressão de áudio; fica no domínio, sem uso no app, para gravações sem esse efeito.
+"""
 
 from collections.abc import Callable
 from fractions import Fraction
 
-from app.application.ports.media_analysis import MediaAnalyzer
-from app.domain.highlights import AnalysisError, Highlight, HighlightParams, score_highlights
+from app.application.ports.transcription import Transcriber
+from app.domain.highlights import AnalysisError, Highlight, SpeechParams, score_speech
 from app.domain.media import MediaSource
 from app.domain.project import AceClipProject
 from app.domain.timeline import TrackKind
@@ -26,26 +30,26 @@ def locate_in_timeline(
 
 
 class HighlightFinder:
-    def __init__(self, analyzer: MediaAnalyzer | None, unavailable_reason: str | None = None):
-        self._analyzer = analyzer
+    def __init__(self, transcriber: Transcriber | None, unavailable_reason: str | None = None):
+        self._transcriber = transcriber
         self.unavailable_reason = (
-            None if analyzer else unavailable_reason or "Análise indisponível."
+            None if transcriber else unavailable_reason or "Análise indisponível."
         )
 
     @property
     def available(self) -> bool:
-        return self._analyzer is not None
+        return self._transcriber is not None
 
     def find(
         self,
         source: MediaSource,
-        params: HighlightParams | None = None,
+        params: SpeechParams | None = None,
         on_progress: Callable[[float], None] = lambda fraction: None,
         check_cancelled: Callable[[], None] = lambda: None,
     ) -> tuple[Highlight, ...]:
         """Roda em background. Levanta ``AnalysisError`` com mensagem pronta."""
-        if self._analyzer is None:
+        if self._transcriber is None:
             raise AnalysisError(self.unavailable_reason or "Análise indisponível.")
-        signals = self._analyzer.analyze(source, on_progress, check_cancelled)
+        transcript = self._transcriber.transcribe(source, on_progress, check_cancelled)
         check_cancelled()
-        return score_highlights(signals, params or HighlightParams())
+        return score_speech(transcript, float(source.info.duration), params or SpeechParams())

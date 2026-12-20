@@ -19,15 +19,20 @@ from app.ui.formatting import format_duration
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
 HINT = (
-    "Selecione uma gravação longa na aba Mídia e clique em Analisar. As sugestões vêm do "
-    "volume e das trocas de cena; confira antes de usar."
+    "Selecione uma gravação com fala (live, sessão com amigos) e clique em Analisar. O áudio é "
+    "transcrito e os momentos com reações (“boa!”, “nossa”, risadas, palavrões) viram "
+    "candidatos: confira antes de usar."
 )
 
 
 def describe(highlight: Highlight) -> str:
     span = f"{format_duration(highlight.start)} – {format_duration(highlight.end)}"
     seconds = round(float(highlight.duration))
-    return f"{highlight.score}  ·  {span}  ({seconds} s)\n{', '.join(highlight.reasons)}"
+    text = f"{highlight.score}  ·  {span}  ({seconds} s)\n{', '.join(highlight.reasons)}"
+    if highlight.quote:
+        quote = highlight.quote if len(highlight.quote) <= 90 else highlight.quote[:89] + "…"
+        text += f"\n“{quote}”"
+    return text
 
 
 class HighlightsPanel(QWidget):
@@ -136,11 +141,12 @@ class HighlightsPanel(QWidget):
             self.set_status(HINT)
         elif not highlights:
             self.set_status(
-                "Nenhum momento se destacou. Funciona melhor em gravações longas (lives, sessões)."
+                "Nenhuma reação encontrada na fala (a lista de reações é em português)."
             )
         else:
             self.set_status(
-                f"{len(highlights)} sugestões, da maior nota para a menor. Marque as que quiser."
+                f"{len(highlights)} candidatos para revisar, do mais forte para o mais fraco. "
+                "Leia a frase, confira e marque os bons."
             )
         self._update_buttons()
 

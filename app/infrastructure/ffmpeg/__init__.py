@@ -20,6 +20,7 @@ from app.infrastructure.ffmpeg.process import (
 )
 from app.infrastructure.ffmpeg.render import FFmpegRenderer
 from app.infrastructure.ffmpeg.thumbnails import FFmpegThumbnailer
+from app.infrastructure.ffmpeg.transcription import FFmpegTranscriber
 from app.infrastructure.ffmpeg.waveforms import FFmpegWaveforms
 
 __all__ = [
@@ -35,6 +36,7 @@ __all__ = [
     "FFmpegProbeError",
     "FFmpegRenderer",
     "FFmpegThumbnailer",
+    "FFmpegTranscriber",
     "FFmpegWaveforms",
     "FFprobeMediaProber",
     "find_ffmpeg",

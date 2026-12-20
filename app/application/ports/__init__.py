@@ -7,6 +7,7 @@ from app.application.ports.preferences_store import RecentProjectsStore, Setting
 from app.application.ports.project_store import LoadedProjectFile, ProjectStore
 from app.application.ports.render_engine import RenderEngine
 from app.application.ports.thumbnails import ThumbnailProvider
+from app.application.ports.transcription import Transcriber
 from app.application.ports.user_prompts import CloseDecision, UserPrompts
 from app.application.ports.waveforms import PEAKS_PER_SECOND, WaveformProvider
 
@@ -21,6 +22,7 @@ __all__ = [
     "RenderEngine",
     "SettingsStore",
     "ThumbnailProvider",
+    "Transcriber",
     "UserPrompts",
     "WaveformProvider",
 ]

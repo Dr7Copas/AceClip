@@ -89,3 +89,31 @@ def test_bootstrap_without_ffmpeg_still_starts(tmp_path, isolated_logging):
 
     assert not context.media_import.available
     assert "Importação desabilitada" in context.media_import.unavailable_reason
+
+
+def test_highlights_need_the_transcription_model(tmp_path, isolated_logging, monkeypatch):
+    from app.core import bootstrap
+
+    monkeypatch.setattr(bootstrap, "_SOURCE_ROOT", tmp_path / "fonte")
+    context = bootstrap_runtime({APP_HOME_ENV: str(tmp_path / "home")})
+    context.tasks.shutdown()
+    assert not context.highlights.available
+    assert "modelo de transcrição não está instalado" in context.highlights.unavailable_reason
+
+
+def test_whisper_model_lookup_order(tmp_path, monkeypatch):
+    from app.core import bootstrap
+
+    monkeypatch.setattr(bootstrap, "_SOURCE_ROOT", tmp_path / "fonte")
+    data = tmp_path / "dados"
+    assert bootstrap.whisper_model({}, data) is None
+    dev = tmp_path / "fonte" / "models" / "whisper" / bootstrap.WHISPER_MODEL
+    dev.parent.mkdir(parents=True)
+    dev.write_bytes(b"m")
+    assert bootstrap.whisper_model({}, data) == dev
+    installed = data / "models" / "whisper" / bootstrap.WHISPER_MODEL
+    installed.parent.mkdir(parents=True)
+    installed.write_bytes(b"m")
+    assert bootstrap.whisper_model({}, data) == installed
+    assert bootstrap.whisper_model({"ACECLIP_WHISPER_MODEL": str(dev)}, data) == dev
+    assert bootstrap.whisper_model({"ACECLIP_WHISPER_MODEL": str(tmp_path / "x.bin")}, data) is None

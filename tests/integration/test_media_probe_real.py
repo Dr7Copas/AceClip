@@ -5,6 +5,7 @@ from fractions import Fraction
 
 import pytest
 
+from app.domain.highlights import score_highlights
 from app.domain.media import MediaProbeError
 from app.domain.project import FrameRate
 from app.infrastructure.ffmpeg import FFmpegNotFoundError, FFprobeMediaProber, find_ffmpeg
@@ -144,7 +145,6 @@ def test_real_waveform_follows_silence_and_tone(frequency, make, prober, binarie
 
 
 def test_real_analysis_finds_the_loud_moment_and_the_cut(make, prober, binaries, tmp_path):
-    from app.application.use_cases import HighlightFinder
     from app.infrastructure.ffmpeg import FFmpegMediaAnalyzer
 
     # 90 s: tom baixo com uma rajada alta em 60 s; a imagem muda de cor em 58 s
@@ -161,7 +161,7 @@ def test_real_analysis_finds_the_loud_moment_and_the_cut(make, prober, binaries,
     source = prober.probe(path)
     analyzer = FFmpegMediaAnalyzer(binaries.ffmpeg, binaries.ffprobe, tmp_path / "cache")
 
-    (best, *_rest) = HighlightFinder(analyzer).find(source)
+    (best, *_rest) = score_highlights(analyzer.analyze(source))
 
     assert 60 <= float(best.peak) <= 63
     assert "Troca de cena" in best.reasons  # o corte em 58 s cai na janela

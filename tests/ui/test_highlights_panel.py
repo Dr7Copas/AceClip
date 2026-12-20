@@ -127,17 +127,20 @@ def test_tab_sits_beside_media_and_needs_a_selection(make_window):
 
 
 def test_analysis_lists_results_and_remembers_them_per_media(qtbot, make_window):
-    finder = FakeFinder((hl(30, 46, 100, "Volume 22 dB acima do normal", "Troca de cena"),
-                         hl(10, 26, 72)))  # fmt: skip
+    first = hl(30, 46, 100, "Reações: “boa”, “nossa”")
+    first = Highlight(
+        first.start, first.end, first.peak, 100, first.reasons, "Boa! Nossa, que jogada!"
+    )
+    finder = FakeFinder((first, hl(10, 26, 72)))
     window = make_window(finder)
     select_media(window, 0)
     analyze(qtbot, window)
     panel = panel_of(window)
     assert texts(panel) == [
-        "100  ·  0:30 – 0:46  (16 s)\nVolume 22 dB acima do normal, Troca de cena",
+        "100  ·  0:30 – 0:46  (16 s)\nReações: “boa”, “nossa”\n“Boa! Nossa, que jogada!”",
         "72  ·  0:10 – 0:26  (16 s)\nVolume 20 dB acima do normal",
     ]
-    assert panel.status_label.text().startswith("2 sugestões")
+    assert panel.status_label.text().startswith("2 candidatos para revisar")
     assert not panel.add_button.isEnabled()  # nada marcado
 
     select_media(window, 1)
@@ -195,7 +198,9 @@ def test_cancel_and_failure_and_empty_result_are_reported(qtbot, make_window):
     select_media(window, 0)
     panel = panel_of(window)
     panel.analyze_button.click()
-    qtbot.waitUntil(lambda: panel.status_label.text() == "Analisando… 50%", timeout=WAIT_MS)
+    qtbot.waitUntil(
+        lambda: panel.status_label.text().startswith("Transcrevendo a fala… 50%"), timeout=WAIT_MS
+    )
     assert panel.cancel_button.isVisibleTo(panel) and not panel.analyze_button.isVisibleTo(panel)
     select_media(window, 1)
     assert not panel.analyze_button.isEnabled()  # uma análise por vez
@@ -212,7 +217,7 @@ def test_cancel_and_failure_and_empty_result_are_reported(qtbot, make_window):
 
     finder.error = None
     analyze(qtbot, window)
-    assert texts(panel) == [] and "gravações longas" in panel.status_label.text()
+    assert texts(panel) == [] and "Nenhuma reação" in panel.status_label.text()
 
 
 def test_unavailable_analysis_explains_why(make_window):

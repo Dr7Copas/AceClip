@@ -23,10 +23,10 @@ from app.application.use_cases import (
 )
 from app.core.logging_bootstrap import setup_logging
 from app.infrastructure.ffmpeg import (
-    FFmpegMediaAnalyzer,
     FFmpegNotFoundError,
     FFmpegRenderer,
     FFmpegThumbnailer,
+    FFmpegTranscriber,
     FFmpegWaveforms,
     FFprobeMediaProber,
     locate_ffmpeg,
@@ -67,7 +67,39 @@ class _MediaServices:
     highlights: HighlightFinder
 
 
-def _media_services(environ: Mapping[str, str], cache_dir: Path) -> _MediaServices:
+WHISPER_MODEL = "ggml-large-v3-turbo-q5_0.bin"
+_SOURCE_ROOT = Path(__file__).resolve().parents[2]  # rodando do código-fonte
+
+
+def whisper_model(environ: Mapping[str, str], data_dir: Path) -> Path | None:
+    """Provisório até a Etapa 4.6 (gestão de modelos): o modelo não vem com o app.
+
+    Ordem: ``ACECLIP_WHISPER_MODEL``; ``<dados>/models/whisper``; ``models/whisper`` ao lado
+    do código-fonte (instalação de desenvolvimento).
+    """
+    explicit = environ.get("ACECLIP_WHISPER_MODEL")
+    if explicit:
+        return Path(explicit) if Path(explicit).is_file() else None
+    for folder in (data_dir / "models" / "whisper", _SOURCE_ROOT / "models" / "whisper"):
+        if (folder / WHISPER_MODEL).is_file():
+            return folder / WHISPER_MODEL
+    return None
+
+
+def _highlights(binaries, environ: Mapping[str, str], paths: AppPaths) -> HighlightFinder:
+    model = whisper_model(environ, paths.data_dir)
+    if model is None:
+        _logger.warning("Destaques desabilitados: modelo %s não encontrado", WHISPER_MODEL)
+        return HighlightFinder(
+            None,
+            "Destaques desabilitados: o modelo de transcrição não está instalado "
+            "(o download pelo app chega na Etapa 4.6).",
+        )
+    _logger.info("Modelo de transcrição: %s", model)
+    return HighlightFinder(FFmpegTranscriber(binaries.ffmpeg, model, paths.cache_dir))
+
+
+def _media_services(environ: Mapping[str, str], paths: AppPaths) -> _MediaServices:
     """Sem FFmpeg o app abre; só os serviços de mídia ficam desabilitados, com o motivo."""
     try:
         binaries = locate_ffmpeg(environ)
@@ -78,14 +110,14 @@ def _media_services(environ: Mapping[str, str], cache_dir: Path) -> _MediaServic
             None,
             ExportService(None, f"Exportação desabilitada: {error}"),
             None,
-            HighlightFinder(None, f"Análise desabilitada: {error}"),
+            HighlightFinder(None, f"Destaques desabilitados: {error}"),
         )
     return _MediaServices(
         MediaImporter(FFprobeMediaProber(binaries.ffprobe)),
-        FFmpegThumbnailer(binaries.ffmpeg, cache_dir),
+        FFmpegThumbnailer(binaries.ffmpeg, paths.cache_dir),
         ExportService(FFmpegRenderer(binaries.ffmpeg)),
-        FFmpegWaveforms(binaries.ffmpeg, cache_dir),
-        HighlightFinder(FFmpegMediaAnalyzer(binaries.ffmpeg, binaries.ffprobe, cache_dir)),
+        FFmpegWaveforms(binaries.ffmpeg, paths.cache_dir),
+        _highlights(binaries, environ, paths),
     )
 
 
@@ -110,7 +142,7 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         settings=lambda: settings.current,
         on_project_used=recent_projects.record,
     )
-    media = _media_services(environ, paths.cache_dir)
+    media = _media_services(environ, paths)
     return AppContext(
         paths=paths,
         log_file=log_file,
@@ -125,6 +157,6 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         visual_tasks=TaskManager(max_workers=1),  # ondas e tiras: não atrasam miniaturas
         export=media.export,
         highlights=media.highlights,
-        analysis_tasks=TaskManager(max_workers=1),  # longa (~1 min por hora de vídeo)
+        analysis_tasks=TaskManager(max_workers=1),  # longa (~3 min por hora de vídeo, na GPU)
         export_tasks=TaskManager(max_workers=1),  # longa: não ocupa as demais
     )

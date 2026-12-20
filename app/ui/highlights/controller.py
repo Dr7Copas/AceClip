@@ -57,7 +57,7 @@ class HighlightsController(QObject):
             self.panel.analyze_button.setEnabled(False)  # uma análise por vez
         if media_id == self._task_media:  # esta mídia está sendo analisada
             self.panel.show_highlights(())
-            self.panel.set_status("Analisando…")
+            self.panel.set_status("Transcrevendo a fala…")
             return
         self.panel.show_highlights(self._results.get(media_id) if media_id else None)
         if unavailable:
@@ -82,7 +82,9 @@ class HighlightsController(QObject):
 
         def work(context: TaskContext) -> tuple[Highlight, ...]:
             def report(fraction: float) -> None:
-                context.report_progress(fraction, f"Analisando… {round(fraction * 100)}%")
+                context.report_progress(
+                    fraction, f"Transcrevendo a fala… {round(fraction * 100)}% (alguns minutos)"
+                )
 
             return finder.find(
                 source, on_progress=report, check_cancelled=context.raise_if_cancelled
@@ -106,7 +108,7 @@ class HighlightsController(QObject):
             self.panel.set_status("Análise cancelada.")
 
         self.panel.show_highlights(())
-        self.panel.set_busy(True, "Analisando… 0%")
+        self.panel.set_busy(True, "Transcrevendo a fala… 0% (alguns minutos)")
         self._task_media = media_id
         self._task = self._runner.run_with_context(
             "Analisar destaques",

@@ -164,3 +164,23 @@ def test_unrecognized_version_output():
     )
     with pytest.raises(FFmpegProbeError, match="não reconhecida"):
         probe_installation(BINARIES, runner)
+
+
+def test_filter_detection_reads_the_filter_help():
+    from app.infrastructure.ffmpeg import CommandError, CommandResult, has_filter
+
+    calls = []
+
+    def with_whisper(args, timeout):
+        calls.append(args)
+        return CommandResult(0, "Filter whisper\n  Transcribe audio using whisper.cpp.\n", "")
+
+    assert has_filter(Path("ffmpeg"), "whisper", with_whisper)
+    assert calls == [["ffmpeg", "-hide_banner", "-h", "filter=whisper"]]
+    unknown = CommandResult(0, "Unknown filter 'whisper'.\n", "")
+    assert not has_filter(Path("ffmpeg"), "whisper", lambda args, timeout: unknown)
+
+    def broken(args, timeout):
+        raise CommandError("não executou")
+
+    assert not has_filter(Path("ffmpeg"), "whisper", broken)

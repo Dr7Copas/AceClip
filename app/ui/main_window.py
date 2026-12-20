@@ -48,7 +48,7 @@ from app.application.use_cases import (
 )
 from app.domain.export.plan import RenderError
 from app.domain.media import MediaSource
-from app.domain.models import CATALOG, WHISPER_TURBO
+from app.domain.models import CATALOG
 from app.domain.preferences import AppSettings
 from app.domain.project import Resolution
 from app.ui.dialogs import (
@@ -176,18 +176,15 @@ class MainWindow(QMainWindow):
         )
         self._connect_preview()
         self.editor_screen.timeline_panel.view.set_visuals(self.clip_visuals)
+        finder = highlights or HighlightFinder(None, "Análise indisponível.")
         self.highlights = HighlightsController(
             self.editor_screen.highlights_panel,
-            highlights or HighlightFinder(None, "Análise indisponível."),
+            finder,
             TaskRunner(analysis_tasks or tasks, self),
             self.workspace,
             self.editor_screen.timeline_panel.view,
             self,
-            model_missing=lambda: (
-                models is not None
-                and models.can_install
-                and not models.state(WHISPER_TURBO).installed
-            ),
+            model_missing=lambda: models is not None and models.can_install and finder.needs_model,
         )
         self._models = models
         self._model_runner = TaskRunner(model_tasks or tasks, self)

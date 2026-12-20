@@ -31,6 +31,7 @@ from app.infrastructure.ffmpeg import (
     FFmpegTranscriber,
     FFmpegWaveforms,
     FFprobeMediaProber,
+    has_filter,
     locate_ffmpeg,
 )
 from app.infrastructure.filesystem import AppPaths, resolve_app_paths_with_fallback
@@ -74,6 +75,10 @@ class _MediaServices:
 
 _SOURCE_ROOT = Path(__file__).resolve().parents[2]  # rodando do código-fonte
 MODEL_OVERRIDE_ENV = "ACECLIP_WHISPER_MODEL"
+NO_WHISPER_FILTER = (
+    "Destaques desabilitados: este FFmpeg não tem o filtro de transcrição (whisper). "
+    "Use o FFmpeg 8 ou mais novo, compilado com whisper."
+)
 MISSING_MODEL = "O modelo de transcrição não está instalado: instale em Arquivo → Modelos de IA…"
 
 
@@ -96,6 +101,9 @@ def model_manager(environ: Mapping[str, str], paths: AppPaths) -> ModelManager:
 
 
 def _highlights(binaries, models: ModelManager, paths: AppPaths) -> HighlightFinder:
+    if not has_filter(binaries.ffmpeg, "whisper"):
+        _logger.warning("FFmpeg sem o filtro whisper: destaques desabilitados")
+        return HighlightFinder(None, NO_WHISPER_FILTER)
     built: dict[Path, FFmpegTranscriber] = {}  # um por arquivo: guarda o recuo para a CPU
 
     def transcriber() -> FFmpegTranscriber | None:

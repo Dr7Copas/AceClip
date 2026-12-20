@@ -1,21 +1,19 @@
-"""Transcreve a fala com o filtro ``whisper`` do FFmpeg (whisper.cpp), em blocos de 10 min.
+"""Transcreve a fala com o filtro ``whisper`` do FFmpeg (whisper.cpp), palavra por palavra.
 
-Medido na Etapa 4.1: numa chamada única, o contexto passado de um trecho ao outro degrada a
-transcrição de horas de gravação; blocos independentes não. Cada bloco é uma chamada (≈4 s
-para carregar o modelo). Tenta a GPU e, se falhar, refaz pelo processador (bem mais lento).
-O FFmpeg roda na pasta do modelo: o whisper.cpp não abre caminhos com acento no Windows.
+Duas passadas por gravação: a primeira mede o nível do áudio (rápida, só decodifica o som) e
+escolhe onde cortar (``speech_chunks``); a segunda transcreve os trechos, em grupos de até
+``GROUP_CHUNKS`` por chamada (cada chamada carrega o modelo, ≈4 s). Tenta a GPU e, se falhar,
+refaz o grupo pelo processador (bem mais lento). O FFmpeg roda na pasta do modelo: o
+whisper.cpp não abre caminhos com acento no Windows.
 
-O modelo não acompanha o app até a Etapa 4.6 (gestão de modelos). O cache em
-``cache/transcripts`` guarda o texto das conversas da gravação.
+O cache em ``cache/transcripts`` guarda o texto das conversas da gravação.
 """
 
 import contextlib
 import hashlib
 import json
 import logging
-import math
 import os
-import re
 import tempfile
 import uuid
 from collections.abc import Callable
@@ -24,18 +22,28 @@ from pathlib import Path
 from app.domain.highlights import AnalysisError
 from app.domain.media import MediaSource
 from app.domain.preferences import path_key
-from app.domain.speech import Transcript, TranscriptSegment
+from app.domain.speech import Transcript, TranscriptSegment, TranscriptWord, group_words
 from app.infrastructure.ffmpeg.process import CancelCheck, CommandError, run_streaming
-
-BLOCK_SECONDS = 600
-_CACHE_VERSION = 1
-_LINE = re.compile(r'^\{"start":(\d+),"end":(\d+),"text":"(.*)","language":"[^"]*"\}\s*$')
-# Frases que o Whisper inventa em música, ruído ou silêncio (medido nas lives de teste).
-_HALLUCINATIONS = re.compile(
-    r"^(e a[ií]|obrigad[oa]|tchau(,? tchau)*|m[uú]sica|legendas? pela comunidade.*|"
-    r"inscreva-se.*|\W*)[\W]*$",
-    re.IGNORECASE,
+from app.infrastructure.ffmpeg.speech_chunks import (
+    WINDOW,
+    Chunk,
+    level_filter,
+    parse_levels,
+    plan_chunks,
+    to_source_time,
+    whisper_graph,
 )
+from app.infrastructure.ffmpeg.whisper_words import (
+    drop_repeats,
+    merge_punctuation,
+    parse_word_lines,
+    tighten_start,
+    without_hallucinations,
+)
+
+GROUP_CHUNKS = 40  # trechos (≤ 30 s cada) por chamada do FFmpeg
+_CACHE_VERSION = 2  # 2: trechos cortados nos pontos baixos, tempos por palavra
+_LEVELS_SHARE = 0.05  # parte da barra de progresso da medição de nível
 
 _logger = logging.getLogger(__name__)
 
@@ -48,14 +56,14 @@ class FFmpegTranscriber:
         cache_dir: Path,
         *,
         language: str = "pt",
-        block_seconds: int = BLOCK_SECONDS,
+        group_chunks: int = GROUP_CHUNKS,
         streamer: Callable = run_streaming,
     ) -> None:
         self._ffmpeg = ffmpeg
         self._model = model
         self._folder = cache_dir / "transcripts"
         self._language = language
-        self._block = block_seconds
+        self._group = max(1, group_chunks)
         self._streamer = streamer
         self.use_gpu = True  # vira False depois da primeira falha na GPU
 
@@ -75,7 +83,7 @@ class FFmpegTranscriber:
             raise AnalysisError(f"Arquivo não encontrado: {error.filename}") from error
         identity = "|".join(
             [str(_CACHE_VERSION), path_key(source.path), str(stat.st_size), str(stat.st_mtime_ns),
-             self._model.name, str(model_size), self._language, str(self._block)]
+             self._model.name, str(model_size), self._language, str(self._group)]
         )  # fmt: skip
         target = self._folder / f"{hashlib.sha256(identity.encode()).hexdigest()[:32]}.json"
         with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
@@ -92,39 +100,56 @@ class FFmpegTranscriber:
 
     def _run(self, source, on_progress, check_cancelled) -> Transcript:
         duration = float(source.info.duration)
-        blocks = max(1, math.ceil(duration / self._block))
         model = model_argument(self._model)
-        segments: list[TranscriptSegment] = []
-        with tempfile.TemporaryDirectory(prefix="aceclip-transcribe-") as folder:
-            for number in range(blocks):
-                start = number * self._block
-                length = min(self._block, duration - start)
+        words: list[TranscriptWord] = []
+        with tempfile.TemporaryDirectory(prefix="aceclip-transcribe-") as name:
+            folder = Path(name)
+            levels = self._levels(source, duration, folder, on_progress, check_cancelled)
+            chunks = plan_chunks(levels, duration)
+            groups = [chunks[i : i + self._group] for i in range(0, len(chunks), self._group)]
+            done = 0
+            for number, group in enumerate(groups):
 
-                def report(fraction: float, number: int = number) -> None:
-                    on_progress(min(1.0, (number + fraction) / blocks))
+                def report(fraction: float, done: int = done, size: int = len(group)) -> None:
+                    share = (done + fraction * size) / max(1, len(chunks))
+                    on_progress(min(1.0, _LEVELS_SHARE + (1 - _LEVELS_SHARE) * share))
 
-                output = Path(folder) / f"bloco{number}.json"
-                lines = self._block_lines(source, start, length, model, output, report,
-                                          check_cancelled)  # fmt: skip
-                segments += parse_lines(lines, start, duration)
+                output = folder / f"grupo{number}.json"
+                lines = self._group_lines(source, group, model, output, report, check_cancelled)
+                words += _words(parse_word_lines(lines), group)
+                done += len(group)
                 if check_cancelled is not None:
                     check_cancelled()
         on_progress(1.0)
-        return Transcript(self._language, tuple(sorted(segments, key=lambda s: s.start)))
+        return Transcript(self._language, build_segments(words))
 
-    def _block_lines(self, source, start, length, model, output, report, check_cancelled):
+    def _levels(self, source, duration, folder, on_progress, check_cancelled) -> list[float]:
+        destination = folder / "niveis.txt"
+        graph = _mixed_input(source) + level_filter(filter_value(str(destination)))
+        args = [str(self._ffmpeg), "-v", "error", "-nostdin", "-nostats", "-progress", "pipe:1",
+                "-i", str(source.path), "-filter_complex", graph, "-vn", "-f", "null",
+                "-"]  # fmt: skip
+        progress = _progress(duration, lambda fraction: on_progress(fraction * _LEVELS_SHARE))
+        try:
+            result = self._streamer(args, progress, check_cancelled, 120.0)
+        except CommandError as error:
+            raise AnalysisError(f"A transcrição falhou: {error}") from error
+        if result.returncode != 0:
+            _logger.error("Medição de nível falhou: %s", result.stderr[-2000:])
+            raise AnalysisError("O FFmpeg não conseguiu ler o áudio deste arquivo.")
+        try:
+            return parse_levels(destination.read_text(encoding="utf-8", errors="replace"))
+        except FileNotFoundError:
+            return []
+
+    def _group_lines(self, source, group, model, output, report, check_cancelled):
+        length = WINDOW * len(group)
         for attempt_gpu in [True, False] if self.use_gpu else [False]:
-            args = self._arguments(source, start, length, model, output, attempt_gpu)
-
-            def on_line(line: str) -> None:
-                key, _, value = line.partition("=")
-                if key == "out_time_us" and value.strip().isdigit() and length > 0:
-                    report(min(1.0, int(value) / 1e6 / length))
-
+            args = self._arguments(source, group, model, output, attempt_gpu)
             with contextlib.suppress(OSError):
                 output.unlink()
             try:
-                result = self._streamer(args, on_line, check_cancelled, 300.0,
+                result = self._streamer(args, _progress(length, report), check_cancelled, 300.0,
                                         cwd=self._model.parent)  # fmt: skip
             except CommandError as error:
                 raise AnalysisError(f"A transcrição falhou: {error}") from error
@@ -135,25 +160,62 @@ class FFmpegTranscriber:
                 try:
                     return output.read_text(encoding="utf-8", errors="replace").splitlines()
                 except FileNotFoundError:
-                    return []  # bloco sem fala
+                    return []  # grupo sem fala
             _logger.error("Transcrição (GPU=%s) falhou: %s", attempt_gpu, result.stderr[-2000:])
         raise AnalysisError("O FFmpeg não conseguiu transcrever este arquivo.")
 
-    def _arguments(self, source, start, length, model, output, gpu: bool) -> list[str]:
-        inputs = "".join(f"[0:{audio.index}]" for audio in source.info.audio)
-        mix = (
-            f"amix=inputs={len(source.info.audio)}:normalize=0,"
-            if len(source.info.audio) > 1
-            else ""
-        )
+    def _arguments(self, source, group: list[Chunk], model, output, gpu: bool) -> list[str]:
+        start, end = group[0].start, group[-1].end
         whisper = (
             f"whisper=model={filter_value(model)}:language={self._language}"
-            f":use_gpu={int(gpu)}:format=json:destination={filter_value(str(output))}"
+            f":use_gpu={int(gpu)}:queue={WINDOW}:max_len=1:format=json"
+            f":destination={filter_value(str(output))}"
         )
-        graph = f"{inputs}{mix}aresample=16000,{whisper}"
+        graph = whisper_graph(_mixed_input(source), group, start, whisper)
         return [str(self._ffmpeg), "-v", "error", "-nostdin", "-nostats", "-progress", "pipe:1",
-                "-ss", f"{start:.3f}", "-t", f"{length:.3f}", "-i", str(source.path),
+                "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(source.path),
                 "-filter_complex", graph, "-vn", "-f", "null", "-"]  # fmt: skip
+
+
+def build_segments(words: list[TranscriptWord]) -> tuple[TranscriptSegment, ...]:
+    """Palavras cruas → frases limpas (sem repetições nem frases inventadas)."""
+    cleaned = drop_repeats(merge_punctuation(sorted(words, key=lambda w: w.start)))
+    segments = []
+    for segment in group_words(cleaned):  # pausas medidas nos tempos do modelo
+        tight = tuple(tighten_start(w) for w in segment.words)
+        segments.append(TranscriptSegment(tight[0].start, segment.end, segment.text, tight))
+    return without_hallucinations(tuple(segments))
+
+
+def _words(raw: list[tuple[int, int, str]], group: list[Chunk]) -> list[TranscriptWord]:
+    result = []
+    for start_ms, end_ms, text in raw:
+        if not text.strip():
+            continue
+        found = to_source_time(start_ms / 1000, group)
+        if found is None:
+            continue  # no silêncio de enchimento
+        index, start = found
+        chunk = group[index]
+        end = chunk.start + min(max(0.0, end_ms / 1000 - index * WINDOW), chunk.length)
+        result.append(TranscriptWord(start, max(start, end), text.strip()))
+    return result
+
+
+def _mixed_input(source: MediaSource) -> str:
+    inputs = "".join(f"[0:{audio.index}]" for audio in source.info.audio)
+    if len(source.info.audio) > 1:
+        return f"{inputs}amix=inputs={len(source.info.audio)}:normalize=0,"
+    return inputs
+
+
+def _progress(length: float, report: Callable[[float], None]) -> Callable[[str], None]:
+    def on_line(line: str) -> None:
+        key, _, value = line.partition("=")
+        if key == "out_time_us" and value.strip().isdigit() and length > 0:
+            report(min(1.0, int(value) / 1e6 / length))
+
+    return on_line
 
 
 def filter_value(text: str) -> str:
@@ -182,40 +244,24 @@ def model_argument(model: Path) -> str:
     return model.name
 
 
-def parse_lines(lines: list[str], offset: float, duration: float) -> list[TranscriptSegment]:
-    """Uma linha JSON por trecho. O Whisper não escapa aspas no texto: há recuperação."""
-    result = []
-    for line in lines:
-        if not line.strip():
-            continue
-        try:
-            data = json.loads(line)
-            start, end, text = int(data["start"]), int(data["end"]), str(data["text"])
-        except (ValueError, KeyError, TypeError):
-            match = _LINE.match(line)
-            if match is None:
-                _logger.warning("Linha da transcrição ignorada: %.200s", line)
-                continue
-            start, end, text = int(match[1]), int(match[2]), match[3].replace('\\"', '"')
-        text = text.strip()
-        if not text or _HALLUCINATIONS.match(text):
-            continue
-        begin = min(duration, offset + start / 1000)
-        result.append(
-            TranscriptSegment(begin, min(duration, max(begin, offset + end / 1000)), text)
-        )
-    return result
-
-
 def _to_json(transcript: Transcript) -> dict:
     return {
         "language": transcript.language,
-        "segments": [[s.start, s.end, s.text] for s in transcript.segments],
+        "segments": [
+            [s.start, s.end, s.text, [[w.start, w.end, w.text] for w in s.words]]
+            for s in transcript.segments
+        ],
     }
 
 
 def _from_json(data: dict) -> Transcript:
     return Transcript(
         str(data["language"]),
-        tuple(TranscriptSegment(float(a), float(b), str(t)) for a, b, t in data["segments"]),
-    )
+        tuple(
+            TranscriptSegment(
+                float(a), float(b), str(t),
+                tuple(TranscriptWord(float(x), float(y), str(w)) for x, y, w in words),
+            )
+            for a, b, t, words in data["segments"]
+        ),
+    )  # fmt: skip

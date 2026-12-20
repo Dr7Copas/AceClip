@@ -17,11 +17,15 @@ Medido em 2026-12-19 (Etapa 4.1) com uma live real de 100 min (1080p ~60 fps, um
 - Com o VAD embutido do filtro, ficou 30 a 100× mais lento (5 min de áudio em 163–590 s): não usar.
 - `max_len=1` devolve uma palavra por linha com início e fim: dá para alinhar legendas por palavra.
 
-**Problemas encontrados (a tratar na Etapa 4.7):**
-- **Contexto acumulado entre blocos:** o resultado é determinístico, mas o mesmo trecho sai limpo quando a transcrição começa nele e degrada (palavras sem sentido, frases puladas) quando vem depois de outros blocos, mesmo só 40 s depois. O whisper usa o texto anterior como dica e erros se propagam; o filtro do FFmpeg não oferece como desligar isso. Alternativas a medir na 4.7: uma chamada por trecho de fala (custa ~4 s de carga do modelo por chamada) ou o whisper.cpp direto, com o contexto desligado (MIT, exige distribuir o executável).
-- Em música e silêncio o modelo inventa texto (“Música”, “E aí” a cada bloco): filtrar trechos sem fala antes de transcrever e descartar repetições.
-- A saída `json` do filtro não escapa aspas (18 de 2.661 linhas inválidas): usar leitor tolerante ou `srt`.
-- O filtro só existe em builds recentes: detectar na abertura e desligar com o motivo.
+**Problemas encontrados na 4.1 e como a Etapa 4.7 tratou:**
+- **Texto que piorava conforme a posição:** a causa medida na 4.7 é a janela fixa do filtro (`queue`, 3 s por padrão, que o app não mudava). O filtro chama o whisper.cpp uma vez por janela, sem passar o texto anterior (código do `af_whisper.c` lido em 2026-12-20). Cada janela de 3 s corta palavras e frases no meio, e a grade muda de lugar conforme o ponto de início, por isso o mesmo trecho saía diferente. Com janelas fixas de 30 s, uma janela que começa em 20 s de silêncio e termina em fala perdeu a fala inteira (fala sintética: 1 de 34 palavras), trocada por um "E aí" inventado.
+- **Solução adotada:** o app mede o nível do som, corta em trechos de até 28 s nos pontos mais baixos, começa cada trecho logo antes do som, pula os trechos em silêncio e completa cada um até 30 s. Assim o Whisper recebe um trecho por vez, sem corte no meio de palavra. Com fala sintética repetida aos 5 s e aos 50 s (25 s de silêncio entre elas), as duas cópias saem completas: 33 de 34 palavras em cada.
+- **Tempo por palavra** (`max_len=1`): mesma transcrição, mesmo tempo de processamento. Medido contra os tempos da voz sintética, o início de cada palavra fica em média 0,3 s adiantado (10% passam de 0,7 s). O início depois de uma pausa vinha até ~1,5 s adiantado e agora é limitado pelo tamanho da palavra; o fim é confiável.
+- Em música e silêncio o modelo inventa texto ("Música", "E aí" repetido): trechos em silêncio não são transcritos, laços de 1 a 4 palavras (5+ vezes seguidas) viram uma só vez; 3 repetições ficam, porque "vai, vai, vai" é reação de verdade (cortar a partir de 3 tirava destaques marcados na live), e as frases inventadas conhecidas são descartadas.
+- A saída `json`: o código atual do filtro escapa aspas. O leitor continua tolerante para builds antigos.
+- **Na live de 114 min (RTX 5060):** transcrição em 145 s, contra 339 s com as janelas de 3 s (2,3× mais rápida). Destaques: 5 dos 12 trechos marcados pelo usuário entre as 40 sugestões, contra 6 antes. A diferença é de reconhecimento, não de corte. Num trecho de comemoração o modelo agora ouve outra frase, sem a palavra de reação. Noutro, a frase repetida pela janela de 3 s contava a reação duas vezes.
+- **Pelo processador** (sem GPU), conferido na 4.7: 38 s de fala em 34 s, todas as palavras-chave, progresso contínuo (cada janela de 30 s leva bem menos que o limite de 300 s sem saída).
+- O filtro só existe em builds recentes: o app confere na abertura (`-h filter=whisper`) e desliga os destaques com o motivo.
 
 ## Sinais para destaques (FFmpeg, sem modelo)
 - Áudio inteiro (volume momentâneo EBU R128 a cada 100 ms + silêncios): 12 s para 100 min.
@@ -29,8 +33,7 @@ Medido em 2026-12-19 (Etapa 4.1) com uma live real de 100 min (1080p ~60 fps, um
 - Numa live, trocas de cena são raras (26 em 100 min); picos de volume são frequentes (51 acima do percentil 99, separados por 20 s). `freezedetect` dispara demais em gameplay (127 em 5 min): descartado.
 
 ## Uso no app (Etapa 4.3b)
-- Transcrição pelo filtro `whisper` do FFmpeg com `ggml-large-v3-turbo-q5_0.bin`, em blocos de 10 min (sem contexto entre blocos), GPU com recuo para o processador. Só para achar destaques; legendas ficam para a 4.7–4.9.
-- Os tempos dos trechos adiantam até ~2 s (medido com fala sintética começando em 5 s, marcada em 3 s).
+- Transcrição pelo filtro `whisper` do FFmpeg com `ggml-large-v3-turbo-q5_0.bin`, em trechos cortados nos pontos mais baixos do som (Etapa 4.7), palavra por palavra, com a GPU e recuo para o processador. Por enquanto só alimenta os destaques. As frases e palavras com tempo são a base das legendas (4.8–4.9); ainda não há tela de transcrição.
 - O whisper.cpp não abre caminho de modelo com acento no Windows (testado; o nome curto 8.3 não estava disponível nesta máquina): o FFmpeg roda na pasta do modelo e recebe só o nome do arquivo.
 - YAMNet (detecção de risada) foi testado na live e não entrou: ver `DECISIONS.md`.
 

@@ -127,3 +127,16 @@ def test_model_lookup_order_and_only_the_managed_copy_is_removable(tmp_path, mon
     assert override.state(WHISPER_TURBO).origin.startswith("Definido pela variável")
     missing = bootstrap.model_manager({"ACECLIP_WHISPER_MODEL": str(tmp_path / "x.bin")}, paths)
     assert missing.state(WHISPER_TURBO).path == dev  # variável inválida: segue a ordem
+
+
+def test_ffmpeg_without_the_whisper_filter_disables_highlights(
+    tmp_path, isolated_logging, monkeypatch
+):
+    from app.core import bootstrap
+
+    monkeypatch.setattr(bootstrap, "has_filter", lambda ffmpeg, name: False)
+    context = bootstrap_runtime({APP_HOME_ENV: str(tmp_path / "home")})
+    context.tasks.shutdown()
+    if context.media_import.available:  # sem FFmpeg a mensagem é outra
+        assert not context.highlights.available and not context.highlights.needs_model
+        assert "filtro de transcrição (whisper)" in context.highlights.unavailable_reason

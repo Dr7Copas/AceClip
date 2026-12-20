@@ -49,6 +49,11 @@ class HighlightFinder:
         return self._resolve() if self._resolve is not None else self._fixed
 
     @property
+    def needs_model(self) -> bool:
+        """Indisponível só por falta do modelo (instalar resolve)."""
+        return self._resolve is not None and not self.available
+
+    @property
     def available(self) -> bool:
         return self._transcriber is not None
 

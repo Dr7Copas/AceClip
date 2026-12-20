@@ -118,6 +118,17 @@ def parse_configuration(version_output: str) -> tuple[str, ...]:
     return tuple(match.group(1).split()) if match else ()
 
 
+def has_filter(ffmpeg: Path, name: str, runner: CommandRunner = run_command) -> bool:
+    """O FFmpeg tem o filtro ``name``? (o ``whisper`` só existe em builds recentes com ele)."""
+    try:
+        result = runner(
+            [str(ffmpeg), "-hide_banner", "-h", f"filter={name}"], VERSION_TIMEOUT_SECONDS
+        )
+    except CommandError:
+        return False
+    return result.returncode == 0 and f"Filter {name}" in result.stdout
+
+
 def license_from_configuration(configuration: tuple[str, ...]) -> FFmpegLicense:
     if "--enable-nonfree" in configuration:
         return FFmpegLicense.NONFREE

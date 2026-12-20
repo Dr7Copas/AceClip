@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+### Fase 4 — Etapa 4.7 (transcrição)
+- A transcrição corta o áudio nos pontos mais baixos do som, em trechos de até 28 s, e pula o silêncio. Os cortes caem nas pausas, em vez de a cada 3 s fixos, e a fala depois de um silêncio longo não se perde mais. Uma live de 114 min passou de 339 s para 145 s na placa de vídeo.
+- Cada frase guarda suas palavras com início e fim (base das legendas).
+- Laços que o modelo repete em música ou silêncio são removidos; reações repetidas ("vai, vai, vai") ficam.
+- Sem o filtro de transcrição no FFmpeg, os destaques ficam desabilitados com o motivo, e o app não oferece instalar o modelo, que não resolveria.
+- Transcrições antigas em cache são refeitas na próxima análise.
+- 23 novos testes, incluindo Whisper real com fala depois de silêncio longo e corte no meio de fala contínua.
+
 ### Fase 4 — Etapa 4.6 (gestão de modelos)
 - **Arquivo → Modelos de IA…** (e **Instalar modelo…** no painel Destaques): baixar o modelo de transcrição com confirmação (arquivo, origem, tamanho, licença e destino), ou instalar de um arquivo que você já tem, sem baixar de novo nem ocupar espaço a mais na mesma unidade. Remover apaga só a cópia instalada pelo app.
 - Tamanho e SHA-256 conferidos antes de usar; espaço livre conferido antes de baixar; cancelar não deixa arquivo pela metade.

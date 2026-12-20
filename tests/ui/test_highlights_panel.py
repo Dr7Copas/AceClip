@@ -35,10 +35,11 @@ def hl(start, end, score, *reasons):
 
 
 class FakeFinder:
-    def __init__(self, found=(), error=None, available=True):
+    def __init__(self, found=(), error=None, available=True, needs_model=False):
         self.found = found
         self.error = error
         self.available = available
+        self.needs_model = needs_model
         self.unavailable_reason = None if available else "Análise desabilitada: sem FFmpeg."
         self.gate: threading.Event | None = None
         self.calls = []
@@ -294,7 +295,7 @@ def test_missing_model_offers_the_models_window(make_window, tmp_path):
 
     from app.application.use_cases import ModelManager
 
-    finder = FakeFinder(available=False)
+    finder = FakeFinder(available=False, needs_model=True)
     window = make_window(finder, ModelManager(SlowStore(tmp_path)))
     select_media(window, 0)
     panel = panel_of(window)
@@ -308,7 +309,11 @@ def test_missing_model_offers_the_models_window(make_window, tmp_path):
     dialog.close()
 
 
-def test_without_ffmpeg_installing_a_model_is_not_offered(make_window):
-    window = make_window(FakeFinder(available=False))
+def test_without_ffmpeg_installing_a_model_is_not_offered(make_window, tmp_path):
+    from tests.ui.test_models_dialog import SlowStore
+
+    from app.application.use_cases import ModelManager
+
+    window = make_window(FakeFinder(available=False), ModelManager(SlowStore(tmp_path)))
     select_media(window, 0)
-    assert panel_of(window).models_button.isHidden()
+    assert panel_of(window).models_button.isHidden()  # ex.: FFmpeg sem o filtro whisper

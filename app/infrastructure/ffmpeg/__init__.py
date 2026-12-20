@@ -7,6 +7,7 @@ from app.infrastructure.ffmpeg.locator import (
     FFmpegNotFoundError,
     FFmpegProbeError,
     find_ffmpeg,
+    has_filter,
     locate_ffmpeg,
     probe_installation,
 )
@@ -40,6 +41,7 @@ __all__ = [
     "FFmpegWaveforms",
     "FFprobeMediaProber",
     "find_ffmpeg",
+    "has_filter",
     "locate_ffmpeg",
     "probe_installation",
     "run_command",

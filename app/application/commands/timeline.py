@@ -29,6 +29,7 @@ from app.domain.timeline import (
     set_animated,
     set_color,
     set_fades,
+    set_framing,
     set_speed,
     set_track_flags,
     set_transition,
@@ -258,6 +259,19 @@ class SetColor:
 
 
 @dataclass(frozen=True)
+class SetFraming:
+    label: ClassVar[str] = "ajustar enquadramento"
+
+    clip_id: str
+    zoom: int
+    focus_x: int
+    focus_y: int
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return set_framing(project.timeline, self.clip_id, self.zoom, self.focus_x, self.focus_y)
+
+
+@dataclass(frozen=True)
 class SetTransition:
     label: ClassVar[str] = "ajustar transição"
 
@@ -273,7 +287,7 @@ class SetAnimation:
     label: ClassVar[str] = "ajustar keyframe"
 
     clip_id: str
-    name: str  # "volume", "brightness", "contrast" ou "saturation"
+    name: str  # "volume", cor ("brightness"…) ou enquadramento ("zoom", "focus_x", "focus_y")
     value: AnimatedValue
 
     def apply(self, project: AceClipProject) -> Timeline:

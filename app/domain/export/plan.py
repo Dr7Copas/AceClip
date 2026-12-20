@@ -35,6 +35,20 @@ class VideoSegment:
     brightness_keys: tuple[Keyframe, ...] = ()
     contrast_keys: tuple[Keyframe, ...] = ()
     saturation_keys: tuple[Keyframe, ...] = ()
+    # enquadramento: zoom em % sobre o encaixe; foco (0–1000) é o ponto da imagem no centro
+    zoom: int = 100
+    focus_x: int = 500
+    focus_y: int = 500
+    zoom_keys: tuple[Keyframe, ...] = ()
+    focus_x_keys: tuple[Keyframe, ...] = ()
+    focus_y_keys: tuple[Keyframe, ...] = ()
+
+    @property
+    def framed(self) -> bool:
+        """Fora do encaixe centralizado padrão (precisa do caminho com zoom/posição)."""
+        return (self.zoom, self.focus_x, self.focus_y) != (100, 500, 500) or bool(
+            self.zoom_keys or self.focus_x_keys or self.focus_y_keys
+        )
 
 
 @dataclass(frozen=True)

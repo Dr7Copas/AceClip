@@ -138,14 +138,20 @@ def _segment(
         brightness_keys=clip.brightness.keyframes,
         contrast_keys=clip.contrast.keyframes,
         saturation_keys=clip.saturation.keyframes,
+        zoom=clip.zoom.base,
+        focus_x=clip.focus_x.base,
+        focus_y=clip.focus_y.base,
+        zoom_keys=clip.zoom.keyframes,
+        focus_x_keys=clip.focus_x.keyframes,
+        focus_y_keys=clip.focus_y.keyframes,
     )
 
 
 def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     """Plano de um quadro só, para o preview pausado mostrar o que a exportação fará.
 
-    None quando o quadro não precisa disso: sem transição, cor ou fade, o player já mostra
-    certo."""
+    None quando o quadro não precisa disso: sem transição, cor, fade ou enquadramento, o
+    player já mostra certo."""
 
     def plan(segment, frames: int, index: int) -> RenderPlan:
         size = project.resolution
@@ -162,7 +168,7 @@ def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     offset = frame - clip.start
     colored = any(v.base or v.keyframes for v in (clip.brightness, clip.contrast, clip.saturation))
     fading = offset < clip.fade_in or clip.duration - offset <= clip.fade_out
-    if not (colored or fading):
+    if not (colored or fading or clip.framed):
         return None
     source = project.media_by_id[clip.media_id]
     return plan(_segment(source, clip, frame, 1, project.frame_rate), 1, 0)

@@ -41,6 +41,7 @@ from app.ui.formatting import (
     format_resolution,
     format_speed,
 )
+from app.ui.screens.framing_section import FramingSection
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
 TRANSITION_CHOICES = (
@@ -108,6 +109,7 @@ class Inspector(QWidget):
     transition_changed = Signal(str, object)  # clip_id, Transition | None
     animation_changed = Signal(str, str, object)  # clip_id, propriedade, AnimatedValue
     color_changed = Signal(str, int, int, int)  # clip_id, brilho, contraste, saturação
+    framing_changed = Signal(str, int, int, int)  # clip_id, zoom, foco x, foco y
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -256,6 +258,10 @@ class Inspector(QWidget):
         self.reset_color_button.clicked.connect(self._reset_color)
         color.addRow(self.reset_color_button)
         form.addRow(self.color_box)
+        self.framing = FramingSection()
+        self.framing.framing_changed.connect(self.framing_changed)
+        self.framing.animation_changed.connect(self.animation_changed)
+        form.addRow(self.framing)
 
         self.transition_box = QWidget()
         transition = QFormLayout(self.transition_box)
@@ -306,6 +312,7 @@ class Inspector(QWidget):
             self.fade_in_spin,
             self.fade_out_spin,
             *self.color_sliders,
+            *self.framing.controls,
             self.transition_kind,
             self.transition_direction,
             self.transition_length,
@@ -338,6 +345,7 @@ class Inspector(QWidget):
             clip_id, self._clip_id = self._clip_id, None
             self._show_keys(project, clip)
             self._clip_id = clip_id
+            self.framing.show_clip(project, clip, frame)
 
     def _toggle_key(self, name: str, checked: bool) -> None:
         current = self._animated.get(name)
@@ -609,6 +617,7 @@ class Inspector(QWidget):
             spin.setEnabled(not locked)
         self.locked_label.setVisible(locked)
         self._show_color(project, clip)
+        self.framing.show_clip(project, clip, self._playhead)
         self._rate = rate
         self._show_transition(project, clip)
         self._show_keys(project, clip)

@@ -315,3 +315,45 @@ def test_animated_volume_above_100_turns_on_the_limiter():
     audio = (AudioPiece(media(), 1, Fraction(0), Fraction(0), Fraction(1), volume_keys=keys),)
     built = build_graph(RenderPlan(NTSC, 640, 360, 30, (VideoSegment(30),), audio))[1]
     assert "alimiter" in built
+
+
+def test_neutral_framing_keeps_the_fit_and_pad_chain():
+    """Sem enquadramento, o grafo é o de sempre (escala que encaixa + bordas)."""
+    built = build_graph(plan())[1]
+    assert "force_original_aspect_ratio=decrease" in built and "pad=1280:720" in built
+    assert "overlay" not in built
+
+
+def test_framing_scales_the_fit_and_overlays_on_black_with_the_focus_centered():
+    video = (VideoSegment(30, media(), Fraction(2), clip_frames=30, fade_in=5, zoom=317,
+                          focus_x=250, brightness=10),)  # fmt: skip
+    built = build_graph(RenderPlan(NTSC, 1080, 1920, 30, video, ()))[1]
+
+    assert ",pad=" not in built and "force_original_aspect_ratio" not in built
+    assert "scale=w='max(2,trunc(iw*min(1080/iw,1920/ih)*(317)/200)*2)'" in built
+    assert "eval=frame" not in built  # sem keyframes: calcula uma vez
+    assert "color=c=black:s=1080x1920:r=30000/1001" in built
+    assert "overlay=x='(1080-w*(250)/500)/2':y='(1920-h*(500)/500)/2'" in built
+    # cor antes da escala; fade depois da sobreposição (a tela inteira vai ao preto)
+    assert built.index("eq=") < built.index("scale=w=") < built.index("overlay=")
+    assert built.index("overlay=") < built.index("fade=t=in") < built.index("trim=end_frame=30")
+
+
+def test_framing_keyframes_are_evaluated_per_frame_in_source_time():
+    keys = (Keyframe(Fraction(2), 100), Keyframe(Fraction(4), 400, Interpolation.HOLD))
+    video = (VideoSegment(30, media(), Fraction(2), speed=Fraction(2), zoom_keys=keys),)
+    built = build_graph(RenderPlan(NTSC, 1080, 1920, 30, video, ()))[1]
+
+    assert built.count("eval=frame") == 2  # escala e posição
+    assert "(2.000000+t*2.000000)" in built
+    assert "if(lt((2.000000+t*2.000000),4.000000),(100+(300)*" in built
+
+
+def test_framed_pieces_of_a_transition_get_their_own_labels():
+    left = VideoSegment(10, media(), Fraction(1), zoom=200)
+    right = VideoSegment(10, media("b.mp4"), Fraction(1), focus_x=0)
+    window = TransitionSegment(10, left, right, "wipe", "left")
+    built = build_graph(RenderPlan(NTSC, 1080, 1920, 10, (window,), ()))[1]
+
+    assert "[bg0][fg0]overlay" in built and "[bg1][fg1]overlay" in built
+    assert "xfade=transition=wipeleft" in built

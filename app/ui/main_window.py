@@ -24,6 +24,7 @@ from app.application.commands.timeline import (
     SetAnimation,
     SetColor,
     SetFades,
+    SetFraming,
     SetSpeed,
     SetTransition,
     SetVolume,
@@ -334,6 +335,12 @@ class MainWindow(QMainWindow):
         inspector.color_changed.connect(
             lambda clip_id, *values: self.workspace.run_timeline(SetColor(clip_id, *values))
         )
+
+        def change_framing(clip_id: str, zoom: int, focus_x: int, focus_y: int) -> None:
+            if not self.workspace.run_timeline(SetFraming(clip_id, zoom, focus_x, focus_y)):
+                inspector.refresh()
+
+        inspector.framing_changed.connect(change_framing)
         inspector.volume_changed.connect(
             lambda clip_id, percent: self.workspace.run_timeline(SetVolume(clip_id, percent))
         )

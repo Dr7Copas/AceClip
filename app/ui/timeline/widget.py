@@ -492,7 +492,14 @@ class TimelineWidget(QWidget):
         values = (
             (clip.volume,)
             if clip.kind is TrackKind.AUDIO
-            else (clip.brightness, clip.contrast, clip.saturation)
+            else (
+                clip.brightness,
+                clip.contrast,
+                clip.saturation,
+                clip.zoom,
+                clip.focus_x,
+                clip.focus_y,
+            )
         )
         times = {k.time for value in values for k in value.keyframes}
         if not times:

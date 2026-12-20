@@ -40,8 +40,8 @@ def test_real_v1_to_v2_adds_empty_media_and_timeline(v1_document):
 
     result = migrate_to_current(v1_document)
 
-    assert (result.source_version, result.applied) == (1, (1, 2))
-    assert result.document["format_version"] == 3
+    assert (result.source_version, result.applied) == (1, (1, 2, 3))
+    assert result.document["format_version"] == 4
     assert result.document["media"] == []
     assert result.document["timeline"] == {"tracks": []}
     assert result.document["markers"] == []
@@ -172,7 +172,7 @@ def test_v2_to_v3_adds_neutral_values_without_touching_the_original():
 
     result = migrate_to_current(v2)
 
-    assert result.applied == (2,)
+    assert result.applied == (2, 3)
     clip = result.document["timeline"]["tracks"][0]["clips"][0]
     assert clip["speed"] == {"numerator": 1, "denominator": 1}
     assert clip["volume"] == {"base": 100, "keyframes": []}
@@ -194,3 +194,25 @@ def test_v2_with_v3_fields_is_not_overwritten(add):
     add(v2)
     with pytest.raises(ProjectFormatError, match="campo desconhecido"):
         migrate_to_current(v2)
+
+
+def test_v3_to_v4_adds_neutral_framing_without_touching_the_original():
+    v3 = json.loads((FIXTURES / "v3_reference.aceclip").read_text(encoding="utf-8"))
+    original = copy.deepcopy(v3)
+
+    result = migrate_to_current(v3)
+
+    assert (result.source_version, result.applied) == (3, (3,))
+    assert result.document["format_version"] == 4
+    for track in result.document["timeline"]["tracks"]:
+        for clip in track["clips"]:
+            assert clip["zoom"] == {"base": 100, "keyframes": []}
+            assert clip["focus_x"] == clip["focus_y"] == {"base": 500, "keyframes": []}
+    assert v3 == original
+
+
+def test_v3_with_v4_field_is_not_overwritten():
+    v3 = json.loads((FIXTURES / "v3_reference.aceclip").read_text(encoding="utf-8"))
+    v3["timeline"]["tracks"][0]["clips"][0]["zoom"] = {"base": 200, "keyframes": []}
+    with pytest.raises(ProjectFormatError, match="campo desconhecido na versão 3: zoom"):
+        migrate_to_current(v3)

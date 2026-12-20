@@ -19,10 +19,14 @@ from app.domain.errors import DomainValidationError
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
 from app.domain.timeline.adjustments import (
+    CENTER_FOCUS,
     COLOR_RANGE,
     DEFAULT_VOLUME,
+    FIT_ZOOM,
+    FOCUS_RANGE,
     NEUTRAL_COLOR,
     VOLUME_RANGE,
+    ZOOM_RANGE,
     AnimatedValue,
     Transition,
     validate_speed,
@@ -54,6 +58,9 @@ class Clip:
     brightness: AnimatedValue = field(default=NEUTRAL_COLOR, kw_only=True)  # só vídeo
     contrast: AnimatedValue = field(default=NEUTRAL_COLOR, kw_only=True)
     saturation: AnimatedValue = field(default=NEUTRAL_COLOR, kw_only=True)
+    zoom: AnimatedValue = field(default=FIT_ZOOM, kw_only=True)  # só vídeo
+    focus_x: AnimatedValue = field(default=CENTER_FOCUS, kw_only=True)
+    focus_y: AnimatedValue = field(default=CENTER_FOCUS, kw_only=True)
     fade_in: int = field(default=0, kw_only=True)  # quadros
     fade_out: int = field(default=0, kw_only=True)
     transition_out: Transition | None = field(default=None, kw_only=True)  # só vídeo
@@ -87,19 +94,29 @@ class Clip:
             ("Saturação", self.saturation),
         ):
             value.require_range(name, COLOR_RANGE)
+        self.zoom.require_range("Zoom", ZOOM_RANGE)
+        self.focus_x.require_range("Foco horizontal", FOCUS_RANGE)
+        self.focus_y.require_range("Foco vertical", FOCUS_RANGE)
         colors = (self.brightness, self.contrast, self.saturation)
         if self.kind is TrackKind.VIDEO and self.volume != DEFAULT_VOLUME:
             raise TimelineError("Volume é ajuste de clipe de áudio")
         if self.kind is TrackKind.AUDIO and (
-            any(color != NEUTRAL_COLOR for color in colors) or self.transition_out is not None
+            any(color != NEUTRAL_COLOR for color in colors)
+            or self.transition_out is not None
+            or self.framed
         ):
-            raise TimelineError("Cor e transição são ajustes de clipe de vídeo")
+            raise TimelineError("Cor, enquadramento e transição são ajustes de clipe de vídeo")
         if self.transition_out is not None and not isinstance(self.transition_out, Transition):
             raise TimelineError("Transição inválida")
 
     @property
     def end(self) -> int:
         return self.start + self.duration
+
+    @property
+    def framed(self) -> bool:
+        """Zoom ou foco diferentes do encaixe centralizado (o padrão)."""
+        return (self.zoom, self.focus_x, self.focus_y) != (FIT_ZOOM, CENTER_FOCUS, CENTER_FOCUS)
 
     def source_seconds(self, frames: int, frame_rate: FrameRate) -> Fraction:
         """Quanto do arquivo ``frames`` quadros da timeline percorrem (com a velocidade)."""

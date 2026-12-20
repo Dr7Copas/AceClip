@@ -14,10 +14,12 @@ Primeira versão implementada na Fase 2.9 (MP4, H.264 pelo processador e AAC).
 - Velocidade: o trecho lido é duração × velocidade; vídeo por `setpts`, áudio por `atempo` sem mudar o tom.
 - Cor (`eq`, filtro GPL): brilho = valor/300, contraste = 1 + valor/200, saturação = 1 + valor/100 (−100 = cinza, +100 = dobro). Aplicada depois da escala e antes das bordas pretas e do fade. Uma build LGPL do FFmpeg não tem `eq`: o teste na abertura desabilita a exportação.
 - Transições: `xfade` (`fade`, `wipe<direção>`, `slide<direção>`; conferido que `wipeleft` move para a esquerda) sobre duas entradas da sobra de cada clipe; áudio sem mistura no corte.
+- Enquadramento (zoom e foco): só para clipes fora do padrão; sem ele, o grafo é o de sempre (escala que encaixa + bordas). Com ele: cor (`eq`) antes, depois `scale` para encaixe × zoom (dimensões pares) e `overlay` numa tela preta, com o ponto de foco no centro; o fade vem depois (a tela inteira vai ao preto). Com keyframes, escala e posição são calculadas a cada quadro, no tempo da origem. Medido (10 s de 1080p60 num projeto 1080×1920): 4,8 s sem enquadramento, 9,4 s com zoom 400% fixo, 11,9 s com zoom animado.
 - Keyframes: expressões por quadro (`eval=frame`) com a mesma regra do domínio; conferido com até 50 keyframes aninhados.
 - Fades de vídeo do/para o preto, medidos no tempo do clipe inteiro (mesmo se uma trilha de cima cobrir parte dele).
 
 ## Limitações
+- Zoom animado muda de tamanho em passos de 2 px (exigência do `yuv420p`). Medido num zoom de 100% a 317% em 2 s: a borda da imagem anda 8 a 10 px por quadro, sempre no mesmo sentido; a variação de 2 px vem desse arredondamento e pode aparecer como leve irregularidade num zoom muito lento (não conferido a olho).
 - Só CPU (NVENC/AMF/Quick Sync na Fase 7); sem escolha de qualidade, codec ou resolução diferente da do projeto; uma exportação por vez.
 - O limite de linha de comando do Windows aceita cerca de 90 clipes com vídeo e áudio vinculados e caminhos de ~90 caracteres (cerca de 60 se houver uma segunda faixa de áudio); acima disso a exportação é recusada com mensagem. Cada transição usa duas entradas a mais, o que reduz esse limite.
 - HDR (ex.: HEVC 10 bits da NVIDIA) não é tratado: é convertido para 8 bits sem mapeamento de tons e pode sair lavado. Não testado.

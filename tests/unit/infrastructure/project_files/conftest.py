@@ -32,7 +32,7 @@ REFERENCE_V1 = FIXTURES / "v1_reference.aceclip"
 
 VALID_DOCUMENT = {
     "format_name": "AceClip",
-    "format_version": 3,
+    "format_version": 4,
     "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
     "name": "Projeto",
     "created_at": "2026-12-05T12:00:00Z",
@@ -60,6 +60,7 @@ def v1_document(valid_document):
 
 REFERENCE_V2 = FIXTURES / "v2_reference.aceclip"
 REFERENCE_V3 = FIXTURES / "v3_reference.aceclip"
+REFERENCE_V4 = FIXTURES / "v4_reference.aceclip"
 PROJECT_DIR = Path(r"C:\Projetos\AceClip")
 
 
@@ -186,6 +187,26 @@ def reference_v3_project(reference_media_project):
 @pytest.fixture
 def reference_v3_path():
     return REFERENCE_V3
+
+
+@pytest.fixture
+def reference_v4_project(reference_v3_project):
+    """A referência v3 com o que a v4 acrescenta: zoom animado (com HOLD) e foco no vídeo."""
+    project = reference_v3_project
+    video_track, *others = project.timeline.tracks
+    video, second = video_track.clips
+    zoom = AnimatedValue(
+        316, (Keyframe(Fraction(1, 2), 150, Interpolation.HOLD), Keyframe(Fraction(3, 2), 400))
+    )
+    video = replace(video, zoom=zoom, focus_x=AnimatedValue(250, (Keyframe(Fraction(1), 750),)))
+    second = replace(second, focus_y=AnimatedValue(0))
+    timeline = Timeline((replace(video_track, clips=(video, second)), *others))
+    return replace(project, timeline=timeline)
+
+
+@pytest.fixture
+def reference_v4_path():
+    return REFERENCE_V4
 
 
 @pytest.fixture

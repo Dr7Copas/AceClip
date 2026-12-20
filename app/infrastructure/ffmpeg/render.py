@@ -246,6 +246,8 @@ def _video_chain(plan: RenderPlan, segment: VideoSegment, rate: str, add_input: 
     duration = segment.frames / plan.frame_rate.as_fraction() * segment.speed
     index = add_input(segment.media.path, segment.source_start, duration)
     stream = segment.media.info.video.index
+    if segment.framed:
+        return _framed_chain(plan, segment, rate, index, stream, finish)
     return (
         f"[{index}:{stream}]"
         # fps converte taxa variável; tpad repete o último quadro se o vídeo acabar antes.
@@ -258,6 +260,42 @@ def _video_chain(plan: RenderPlan, segment: VideoSegment, rate: str, add_input: 
         # precisa chegar ao preto de verdade).
         f"{_color(segment)}"
         f"pad={plan.width}:{plan.height}:(ow-iw)/2:(oh-ih)/2,"
+        f"{_video_fades(plan, segment)}{finish}"
+    )
+
+
+def _framed_chain(
+    plan: RenderPlan, segment: VideoSegment, rate: str, index: int, stream: int, finish: str
+) -> str:
+    """Zoom e posição: a imagem é escalada (encaixe × zoom) e sobreposta numa tela preta,
+    com o ponto de foco no centro. Cor antes da escala (as bordas continuam pretas; o ``eq``
+    não precisa lidar com tamanho variável); fade depois (a tela inteira vai ao preto)."""
+    source = _source_time(segment.source_start, segment.speed)
+    zoom, focus_x, focus_y = (
+        _expression(AnimatedValue(base, keys), source)
+        for base, keys in (
+            (segment.zoom, segment.zoom_keys),
+            (segment.focus_x, segment.focus_x_keys),
+            (segment.focus_y, segment.focus_y_keys),
+        )
+    )
+    animated = bool(segment.zoom_keys or segment.focus_x_keys or segment.focus_y_keys)
+    fit = f"min({plan.width}/iw,{plan.height}/ih)"
+    # dimensões pares (yuv420p) e nunca zero
+    width = f"max(2,trunc(iw*{fit}*({zoom})/200)*2)"
+    height = f"max(2,trunc(ih*{fit}*({zoom})/200)*2)"
+    seconds = _seconds(segment.frames / plan.frame_rate.as_fraction() + _SEEK_MARGIN)
+    each_frame = ":eval=frame" if animated else ""
+    return (
+        f"[{index}:{stream}]"
+        f"setpts=(PTS-STARTPTS){_slower(segment.speed)},fps={rate},"
+        f"tpad=stop={segment.frames}:stop_mode=clone,"
+        f"{_color(segment)}"
+        f"scale=w='{width}':h='{height}'{each_frame}:out_range=tv,setsar=1[fg{index}];\n"
+        f"color=c=black:s={plan.width}x{plan.height}:r={rate}:d={seconds}[bg{index}];\n"
+        f"[bg{index}][fg{index}]overlay="
+        f"x='({plan.width}-w*({focus_x})/500)/2':y='({plan.height}-h*({focus_y})/500)/2'"
+        f"{each_frame},"
         f"{_video_fades(plan, segment)}{finish}"
     )
 

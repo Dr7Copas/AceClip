@@ -43,25 +43,29 @@ def test_save_and_load_round_trip(repo, tmp_path, reference_project):
 
 
 def test_saved_document_matches_reference_format(
-    reference_v3_project, reference_v3_path, project_dir
+    reference_v4_project, reference_v4_path, project_dir
 ):
-    """Protege o formato v3: mudar a saída exige nova versão e migração.
+    """Protege o formato v4: mudar a saída exige nova versão e migração.
 
     Usa uma pasta de projeto fixa para o caminho relativo não depender da máquina.
     """
-    data = encode_project(reference_v3_project, project_dir)
-    assert data == reference_v3_path.read_bytes().replace(b"\r\n", b"\n")
+    data = encode_project(reference_v4_project, project_dir)
+    assert data == reference_v4_path.read_bytes().replace(b"\r\n", b"\n")
 
 
-def test_reference_v3_loads_and_round_trips_exactly(
-    repo, tmp_path, reference_v3_project, reference_v3_path
+def test_reference_v4_loads_and_round_trips_exactly(
+    repo, tmp_path, reference_v4_project, reference_v4_path
 ):
-    loaded = repo.load(reference_v3_path)
-    assert_same_project(loaded, reference_v3_project)
+    loaded = repo.load(reference_v4_path)
+    assert_same_project(loaded, reference_v4_project)
 
     repo.save(loaded, tmp_path / "p.aceclip")
 
-    assert_same_project(repo.load(tmp_path / "p.aceclip"), reference_v3_project)
+    assert_same_project(repo.load(tmp_path / "p.aceclip"), reference_v4_project)
+
+
+def test_reference_v3_loads_with_neutral_framing(repo, reference_v3_project, reference_v3_path):
+    assert_same_project(repo.load(reference_v3_path), reference_v3_project)
 
 
 def test_reference_v2_loads_exactly(repo, reference_media_project, reference_v2_path):

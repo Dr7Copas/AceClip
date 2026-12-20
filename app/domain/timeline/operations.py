@@ -238,6 +238,9 @@ ANIMATABLE = {
     "brightness": TrackKind.VIDEO,
     "contrast": TrackKind.VIDEO,
     "saturation": TrackKind.VIDEO,
+    "zoom": TrackKind.VIDEO,
+    "focus_x": TrackKind.VIDEO,
+    "focus_y": TrackKind.VIDEO,
 }
 
 
@@ -300,6 +303,20 @@ def set_color(
             for c in videos
         },
     )
+
+
+def set_framing(
+    timeline: Timeline, clip_id: str, zoom: int, focus_x: int, focus_y: int
+) -> Timeline:
+    """Enquadramento fixo dos clipes de vídeo do grupo (substitui keyframes, como a cor)."""
+    videos = [c for c in timeline.group(clip_id) if c.kind is TrackKind.VIDEO]
+    if not videos:
+        raise TimelineError("Esse clipe não tem imagem")
+    if any(_track_of(timeline, c).locked for c in videos):
+        raise TimelineError(LOCKED)
+    values = {"zoom": AnimatedValue(zoom), "focus_x": AnimatedValue(focus_x),
+              "focus_y": AnimatedValue(focus_y)}  # fmt: skip
+    return _rebuild(timeline, {c.clip_id: replace(c, **values) for c in videos})
 
 
 def set_speed(

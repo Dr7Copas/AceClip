@@ -1,4 +1,4 @@
-"""Conversão de mídia e timeline entre o domínio e o documento v2."""
+"""Conversão de mídia e timeline entre o domínio e o documento (versão atual)."""
 
 import os
 from fractions import Fraction
@@ -26,7 +26,8 @@ from app.domain.timeline import (
     TransitionKind,
 )
 from app.infrastructure.project_files.schema_v2 import FractionV2, MediaV2
-from app.infrastructure.project_files.schema_v3 import AnimatedValueV3, TimelineV3, TransitionV3
+from app.infrastructure.project_files.schema_v3 import AnimatedValueV3, TransitionV3
+from app.infrastructure.project_files.schema_v4 import TimelineV4
 
 
 def media_to_document(source: MediaSource, base_dir: Path | None) -> dict[str, Any]:
@@ -129,6 +130,9 @@ def _clip_to_document(clip: Clip) -> dict[str, Any]:
         "brightness": _animated_to_document(clip.brightness),
         "contrast": _animated_to_document(clip.contrast),
         "saturation": _animated_to_document(clip.saturation),
+        "zoom": _animated_to_document(clip.zoom),
+        "focus_x": _animated_to_document(clip.focus_x),
+        "focus_y": _animated_to_document(clip.focus_y),
         "fade_in": clip.fade_in,
         "fade_out": clip.fade_out,
         "transition_out": None
@@ -151,7 +155,7 @@ def _animated_to_document(value: AnimatedValue) -> dict[str, Any]:
     }
 
 
-def document_to_timeline(document: TimelineV3) -> Timeline:
+def document_to_timeline(document: TimelineV4) -> Timeline:
     tracks = []
     for track in document.tracks:
         kind = TrackKind(track.kind)
@@ -170,6 +174,9 @@ def document_to_timeline(document: TimelineV3) -> Timeline:
                 brightness=_to_animated(c.brightness),
                 contrast=_to_animated(c.contrast),
                 saturation=_to_animated(c.saturation),
+                zoom=_to_animated(c.zoom),
+                focus_x=_to_animated(c.focus_x),
+                focus_y=_to_animated(c.focus_y),
                 fade_in=c.fade_in,
                 fade_out=c.fade_out,
                 transition_out=_to_transition(c.transition_out),

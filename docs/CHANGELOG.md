@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 4 — Etapa 4.4 (enquadrar)
+- Zoom e ponto de foco por clipe de vídeo, animáveis com keyframes: **Preencher a tela** calcula o zoom que cobre um projeto de outra proporção (ex.: 16:9 num vertical). Aplicados na exportação e no quadro exato do preview pausado.
+- Formato do projeto na versão 4; projetos v3 abrem sem mudança visível (cópia `.v3-backup` antes de regravar).
+- 33 novos testes, inclusive exportações reais conferidas pela cor dos pixels.
+
 ### Fase 4 — Etapa 4.3b (destaques pela fala)
 - Destaques passam a vir da fala: o áudio é transcrito pelo Whisper (FFmpeg, GPU com recuo para o processador, blocos de 10 min, cache) e os momentos com reações viram até 40 candidatos, cada um com a frase dita. A pontuação por volume foi desligada.
 - 114 min de live transcritos em 5,6 min na GPU; o modelo ainda não acompanha o app (Etapa 4.6).

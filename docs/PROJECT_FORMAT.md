@@ -7,9 +7,25 @@ Documento JSON UTF-8 com extensão `.aceclip`. Campos obrigatórios: `format_nam
 - **Serialização e repositório (Etapa 1.2, implementado):** `app/infrastructure/project_files/` — `JsonProjectRepository.save/load`, esquema v1 em pydantic, gravação atômica em `app/infrastructure/filesystem/atomic_write.py`.
 - **Migrações (Etapa 1.3):** `app/infrastructure/project_files/migrations.py`. Versões maiores que a atual são recusadas com pedido de atualização do app.
 - **Versão 2 (Etapa 2.4):** mídia e timeline.
-- **Versão 3 (Etapa 3.4, atual):** velocidade, ajustes, transições, opções de trilha e marcadores.
+- **Versão 3 (Etapa 3.4):** velocidade, ajustes, transições, opções de trilha e marcadores.
+- **Versão 4 (Etapa 4.4, atual):** enquadramento dos clipes de vídeo (zoom e ponto de foco).
 
-## Versão 3 (atual)
+## Versão 4 (atual)
+
+Exemplo completo: `tests/fixtures/projects/v4_reference.aceclip` (um teste garante que o AceClip gera exatamente esse conteúdo). Acrescenta à v3, em **todo** clipe (obrigatórios):
+
+| Campo | Significado e limites |
+|---|---|
+| `zoom` | valor animável, em % sobre o encaixe, 10 a 400. 100 = a imagem inteira cabe na tela, como até a v3 |
+| `focus_x`, `focus_y` | valor animável, 0 a 1000 (décimos de %): o ponto da imagem original que fica no centro da tela. 500/500 = centro |
+
+- Clipes de áudio só aceitam os valores neutros (`zoom` 100, foco 500/500).
+- O foco é medido na imagem original (já girada), não na tela: o mesmo valor serve para qualquer resolução do projeto. Não há limite que impeça bordas pretas: com o foco perto da borda, ou zoom abaixo do de cobertura, aparece preto.
+- Não existe um retângulo de corte separado: escolher a área visível é zoom + foco.
+
+Migração v3→v4: acrescenta o enquadramento neutro (nada muda no vídeo); um arquivo v3 que já tenha esses campos é recusado. Antes de regravar um v3, o original é copiado para `<nome>.v3-backup.aceclip`.
+
+## Versão 3 (antiga, só leitura)
 
 Exemplo completo: `tests/fixtures/projects/v3_reference.aceclip` (um teste garante que o AceClip gera exatamente esse conteúdo). Acrescenta à v2, com todos os campos obrigatórios:
 
@@ -26,7 +42,7 @@ Exemplo completo: `tests/fixtures/projects/v3_reference.aceclip` (um teste garan
 - **Valor animável:** `{"base": int, "keyframes": [{"time": fração, "value": int, "interpolation": "linear"|"hold"}]}`. `time` é o instante **no arquivo de origem** (aparar, dividir e mover não deslocam os keyframes); lista vazia = valor fixo `base`. Com keyframes, `base` é ignorado (fica guardado para quando forem removidos); antes do primeiro vale o primeiro e depois do último vale o último; `interpolation` descreve o trecho que **sai** do keyframe.
 - **Velocidade:** o trecho usado é `source_in + duração × velocidade`; os dois clipes vinculados têm a mesma velocidade.
 - **Transição:** ocupa os quadros `[corte - ⌊d/2⌋, corte + ⌈d/2⌉)`; num clipe com transição nas duas pontas, as janelas não podem se cruzar. Os clipes continuam sem se sobrepor. O da esquerda usa ⌈d/2⌉ quadros além do seu fim e o da direita ⌊d/2⌋ antes do seu início (multiplicados pela velocidade); o arquivo precisa ter essa sobra e o corte precisa ser de clipes encostados, senão o projeto é recusado.
-- **Exportação:** desde a 3.9 todos os campos da v3 são aplicados.
+- **Exportação:** desde a 3.9 todos os campos da v3 são aplicados; desde a 4.4, também os da v4.
 
 Migração v2→v3: acrescenta valores neutros (nada muda no vídeo); um arquivo v2 que já tenha esses campos é recusado. Antes de regravar um v2, o original é copiado para `<nome>.v2-backup.aceclip`.
 

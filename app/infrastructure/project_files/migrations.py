@@ -57,15 +57,30 @@ def _v2_to_v3(document: Document) -> Document:
     return {**document, "format_version": 3, "markers": []}
 
 
-def _add_defaults(target: Document, defaults: Document) -> None:
+_V4_CLIP_DEFAULTS = {
+    "zoom": {"base": 100, "keyframes": []},
+    "focus_x": {"base": 500, "keyframes": []},
+    "focus_y": {"base": 500, "keyframes": []},
+}
+
+
+def _v3_to_v4(document: Document) -> Document:
+    """A v4 só acrescenta o enquadramento neutro (imagem encaixada e centralizada)."""
+    for track in document["timeline"]["tracks"]:
+        for clip in track["clips"]:
+            _add_defaults(clip, _V4_CLIP_DEFAULTS, version=3)
+    return {**document, "format_version": 4}
+
+
+def _add_defaults(target: Document, defaults: Document, version: int = 2) -> None:
     present = sorted(key for key in defaults if key in target)
-    if present:  # a v2 recusava campos desconhecidos: não sobrescrever em silêncio
-        raise ValueError(f"campo desconhecido na versão 2: {', '.join(present)}")
+    if present:  # versões antigas recusavam campos desconhecidos: não sobrescrever em silêncio
+        raise ValueError(f"campo desconhecido na versão {version}: {', '.join(present)}")
     target.update(copy.deepcopy(defaults))
 
 
 # versão de origem -> função que leva à versão seguinte
-MIGRATIONS: Mapping[int, Migration] = {1: _v1_to_v2, 2: _v2_to_v3}
+MIGRATIONS: Mapping[int, Migration] = {1: _v1_to_v2, 2: _v2_to_v3, 3: _v3_to_v4}
 
 
 @dataclass(frozen=True)

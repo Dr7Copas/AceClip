@@ -1,4 +1,5 @@
-"""Ajustes de um clipe: velocidade, valores animáveis (volume e cor) e transições.
+"""Ajustes de um clipe: velocidade, valores animáveis (volume, cor e enquadramento) e
+transições.
 
 Unidades inteiras, iguais às da interface: volume em porcentagem; brilho, contraste e
 saturação de -100 a 100 (0 = sem mudança). Keyframes ficam presos ao **instante do
@@ -9,6 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
 from itertools import pairwise
+from math import ceil
 
 from app.domain.errors import DomainValidationError
 from app.domain.timing import exact_seconds
@@ -17,6 +19,11 @@ MIN_SPEED = Fraction(1, 4)
 MAX_SPEED = Fraction(4)
 VOLUME_RANGE = (0, 200)
 COLOR_RANGE = (-100, 100)
+# Enquadramento: zoom em % sobre o encaixe (100 = imagem inteira na tela, como sempre foi);
+# até 400% (um 16:9 cobrindo uma tela vertical pede ~316%). Foco: ponto da imagem original
+# que fica no centro da tela, em décimos de % da largura/altura (500 = centro).
+ZOOM_RANGE = (10, 400)
+FOCUS_RANGE = (0, 1000)
 
 
 class Interpolation(StrEnum):
@@ -160,3 +167,18 @@ def _require_int(name: str, value: int) -> None:
 
 DEFAULT_VOLUME = AnimatedValue(100)
 NEUTRAL_COLOR = AnimatedValue(0)
+FIT_ZOOM = AnimatedValue(100)
+CENTER_FOCUS = AnimatedValue(500)
+
+
+def cover_zoom(source_width: int, source_height: int, canvas_width: int, canvas_height: int) -> int:
+    """Zoom (em %) para a imagem cobrir a tela inteira, sem bordas pretas.
+
+    Recebe o tamanho **de exibição** da fonte (já girado). Arredonda para cima, limitado a
+    ``ZOOM_RANGE``."""
+    for value in (source_width, source_height, canvas_width, canvas_height):
+        if value <= 0:
+            raise DomainValidationError("tamanhos precisam ser positivos")
+    fit = min(Fraction(canvas_width, source_width), Fraction(canvas_height, source_height))
+    cover = max(Fraction(canvas_width, source_width), Fraction(canvas_height, source_height))
+    return min(ZOOM_RANGE[1], ceil(100 * cover / fit))

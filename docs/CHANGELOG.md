@@ -2,6 +2,13 @@
 
 ## Não lançado
 
+### Fase 4 — Etapa 4.11 (fechamento da Fase 4)
+- Teste de ponta a ponta com os serviços reais do app: cartão Gameplay Clips → análise pelo Whisper → clipe → edição do texto e do tempo de uma legenda → desfazer e refazer → salvar, fechar e reabrir (formato v5, 1080×1920, zoom de preenchimento e legenda editada preservados) → exportação conferida (tamanho, número de quadros, áudio e a legenda editada gravada no tempo certo).
+- O texto de progresso da análise diz o tempo esperado (1 a 2 minutos por hora de gravação com a placa de vídeo, quase uma hora sem ela), no lugar de "alguns minutos".
+- A janela principal foi dividida: exportação (`ui/export_controller.py`), importação (`ui/media_import.py`) e miniaturas da lista de mídia (`ui/media_thumbnails.py`) saíram de `ui/main_window.py`.
+- Conferido que o executável montado pelo PyInstaller leva a fonte Anton e a licença dela no lugar onde o app procura.
+- README e documentação atualizados; Fase 4 marcada como concluída no ROADMAP, com o que não entra.
+
 ### Fase 4 — Etapa 4.10 (fluxo Gameplay Clips)
 - Cartão **Gameplay Clips** de volta na tela inicial: **Começar com uma gravação…** cria um projeto vertical (1080×1920) com o nome do arquivo, importa a gravação e já começa a análise dos destaques. Sem FFmpeg, modelo ou exportação, o cartão fica desligado com o motivo (e **Instalar modelo…** quando falta só o modelo).
 - **Criar clipe com os marcados** (aba Destaques): põe os destaques escolhidos na timeline preenchendo a tela, gera as legendas da fala e abre a exportação com o nome `<gravação> - clipe.mp4`. Tudo continua editável e com desfazer.

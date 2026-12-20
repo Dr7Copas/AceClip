@@ -4,7 +4,7 @@ IA modular e opcional. Serviços planejados: transcrição/alinhamento, detecç�
 
 ## Modelos avaliados
 
-Medido em 2026-12-19 (Etapa 4.1) com uma live real de 100 min (1080p ~60 fps, uma faixa de áudio com jogo e voz), Ryzen 7 5700, 16 GB, RTX 5060 8 GB, FFmpeg 9.1 (Gyan, com `--enable-whisper`, Vulkan e CUDA). Baixados só com autorização do usuário; SHA-256 conferido com o publicado. Ainda não entram no app (gestão de modelos: Etapa 4.6).
+Medido em 2026-12-19 (Etapa 4.1) com uma live real de 100 min (1080p ~60 fps, uma faixa de áudio com jogo e voz), Ryzen 7 5700, 16 GB, RTX 5060 8 GB, FFmpeg 9.1 (Gyan, com `--enable-whisper`, Vulkan e CUDA). Baixados só com autorização do usuário; SHA-256 conferido com o publicado. O de transcrição é o usado no app, instalado pela gestão de modelos (Etapa 4.6); o VAD não é usado (ver abaixo).
 
 | Modelo | Uso | Origem | Licença | Tamanho | SHA-256 |
 |---|---|---|---|---|---|

@@ -13,7 +13,6 @@ from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QDialog,
     QMainWindow,
-    QProgressBar,
     QPushButton,
     QStackedWidget,
     QWidget,
@@ -30,7 +29,7 @@ from app.application.commands.timeline import (
     SetVolume,
 )
 from app.application.ports import ThumbnailProvider, UserPrompts, WaveformProvider
-from app.application.task_manager import TaskContext, TaskHandle, TaskManager, TaskProgress
+from app.application.task_manager import TaskHandle, TaskManager
 from app.application.use_cases import (
     CaptionGenerator,
     ExportService,
@@ -46,10 +45,7 @@ from app.application.use_cases import (
     SettingsUseCases,
     Workspace,
     gameplay_clips,
-    safe_file_name,
 )
-from app.domain.export.plan import RenderError
-from app.domain.media import MediaSource
 from app.domain.models import CATALOG
 from app.domain.preferences import AppSettings
 from app.domain.project import Resolution
@@ -62,8 +58,11 @@ from app.ui.dialogs import (
     SettingsDialog,
 )
 from app.ui.dialogs.format_dialog import FormatChoice, FormatDialog
+from app.ui.export_controller import ExportController
 from app.ui.gameplay import GameplayFlow
 from app.ui.highlights import HighlightsController
+from app.ui.media_import import MediaImportController
+from app.ui.media_thumbnails import MediaThumbnails
 from app.ui.models import ModelsController, ModelsDialog
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.captions import LiveCaptions
@@ -99,15 +98,6 @@ def ask_format_with_dialog(current: Resolution, parent: QWidget) -> FormatChoice
     if dialog.exec() != QDialog.DialogCode.Accepted:
         return None
     return dialog.choice()
-
-
-def _import_summary(added: int, skipped: int, failed: int) -> str:
-    parts = [f"{added} arquivo(s) importado(s)"]
-    if skipped:
-        parts.append(f"{skipped} já estava(m) no projeto")
-    if failed:
-        parts.append(f"{failed} com erro")
-    return "; ".join(parts) + "."
 
 
 class MainWindow(QMainWindow):
@@ -151,20 +141,15 @@ class MainWindow(QMainWindow):
         self._runner = TaskRunner(tasks, self)
         self._recent_request = 0
         self._importer = media_import
-        self._import_task: TaskHandle[ImportBatch] | None = None
         self._media_check_request = 0
         self._checked_media: tuple | None = None
-        self._last_media_dir: Path | None = None
         self._thumbnails = thumbnails
         self._export = export or ExportService(None, "Exportação indisponível.")
         self._export_runner = TaskRunner(export_tasks or tasks, self)
-        self._export_task: TaskHandle | None = None
         self._thumbnail_runner = TaskRunner(thumbnail_tasks or tasks, self)
-        self._thumbnail_tasks: dict[str, TaskHandle] = {}
         self.clip_visuals = ClipVisuals(
             thumbnails, waveforms, TaskRunner(visual_tasks or tasks, self), self
         )
-        self._thumbnails_done: set[str] = set()  # prontas ou sem miniatura: não repetir
         self.workspace = Workspace(projects, self._prompts)
         self._shown_document: ProjectDocument | None = None
 
@@ -174,6 +159,18 @@ class MainWindow(QMainWindow):
         self._stack.addWidget(self.start_screen)
         self._stack.addWidget(self.editor_screen)
         self.setCentralWidget(self._stack)
+        self.importing = MediaImportController(
+            media_import,
+            self._runner,
+            self._prompts,
+            self.workspace,
+            self.editor_screen.media_panel,
+            self,
+        )
+        self.importing.changed.connect(self._update_import_controls)
+        self.media_thumbnails = MediaThumbnails(
+            self._thumbnails, self._thumbnail_runner, self.editor_screen.media_panel, self
+        )
 
         self._preview_player = preview_player or QtPreviewPlayer(self)
         self.preview = PreviewController(
@@ -240,7 +237,7 @@ class MainWindow(QMainWindow):
         self._connect_media_panel()
         self.workspace.subscribe(self._on_document_changed)
         self._on_document_changed(None)
-        self._check_export()
+        self.exporter.check()
 
     # --- preview ---
     def _connect_preview(self) -> None:
@@ -260,90 +257,32 @@ class MainWindow(QMainWindow):
 
     # --- exportação ---
     def _create_status_bar(self) -> None:
-        self.export_progress = QProgressBar()
-        self.export_progress.setRange(0, 100)
-        self.export_progress.setFixedWidth(220)
-        self.export_cancel_button = QPushButton("Cancelar exportação")
-        self.export_cancel_button.clicked.connect(self.cancel_export)
-        for widget in (self.export_progress, self.export_cancel_button):
-            widget.hide()
-            self.statusBar().addPermanentWidget(widget)
-
-    def _check_export(self) -> None:
-        """Detecta já na abertura se o FFmpeg consegue exportar, sem travar a janela."""
-        if not self._export.available:
-            return
-
-        def check(context: TaskContext) -> None:
-            self._export.check(context.raise_if_cancelled)
-
-        def failed(message: str) -> None:
-            self._export.disable(message)
-            self._update_export_action()
-            self.gameplay.refresh()
-            self.statusBar().showMessage(f"Exportação desabilitada: {message}")
-
-        self._export_runner.run_with_context(
-            "Verificar exportação", check, lambda _result: None, failed
+        self.exporter = ExportController(
+            self._export,
+            self._export_runner,
+            self._prompts,
+            self.workspace,
+            self.statusBar(),
+            before_export=self.preview.pause,
+            parent=self,
         )
+        self.exporter.changed.connect(self._export_changed)
+        self.export_progress = self.exporter.progress
+        self.export_cancel_button = self.exporter.cancel_button
+
+    @property
+    def _export_task(self) -> TaskHandle | None:
+        return self.exporter.task
+
+    def _export_changed(self) -> None:
+        self._update_export_action()
+        self.gameplay.refresh()  # a verificação pode ter desligado a exportação
 
     def export_video(self, suggested: Path | None = None) -> None:
-        document = self.workspace.document
-        if document is None or self._export_task is not None or not self._export.available:
-            return
-        if suggested is None:
-            name = f"{safe_file_name(document.display_name)}.mp4"
-            suggested = (document.path.parent if document.path else Path.home()) / name
-        output = self._prompts.choose_export_path(suggested)
-        if output is None or self.workspace.document is not document:
-            return
-        try:
-            plan, output = self._export.prepare(document.project, output)
-        except RenderError as error:
-            self._prompts.show_error("Exportar vídeo", str(error))
-            return
-        self.preview.pause()
-
-        def render(context: TaskContext) -> Path:
-            def report(frames: int) -> None:
-                fraction = frames / plan.total_frames
-                context.report_progress(fraction, f"Exportando… {fraction:.0%}")
-
-            return self._export.run(plan, output, report, context.raise_if_cancelled)
-
-        def progress(value: TaskProgress) -> None:
-            self.export_progress.setValue(int((value.fraction or 0) * 100))
-            self.statusBar().showMessage(value.message)
-
-        def finished(path: Path) -> None:
-            self._end_export(f"Vídeo exportado: {path}")
-
-        def failed(message: str) -> None:
-            self._end_export("A exportação falhou.")
-            self._prompts.show_error("Exportar vídeo", message)
-
-        def cancelled() -> None:
-            self._end_export("Exportação cancelada.")
-
-        self.export_progress.setValue(0)
-        self.export_progress.show()
-        self.export_cancel_button.show()
-        self.statusBar().showMessage("Exportando…")
-        self._export_task = self._export_runner.run_with_context(
-            "Exportação", render, finished, failed, on_cancel=cancelled, on_progress=progress
-        )
-        self._update_export_action()
+        self.exporter.export(suggested)
 
     def cancel_export(self) -> None:
-        if self._export_task is not None:
-            self._export_task.cancel()
-
-    def _end_export(self, message: str) -> None:
-        self._export_task = None
-        self.export_progress.hide()
-        self.export_cancel_button.hide()
-        self.statusBar().showMessage(message)
-        self._update_export_action()
+        self.exporter.cancel()
 
     def _update_history_actions(self) -> None:
         history = self.workspace.history
@@ -517,79 +456,22 @@ class MainWindow(QMainWindow):
 
     # --- importação ---
     def import_media(self) -> None:
-        document = self.workspace.document
-        if document is None or self._import_task is not None or not self._importer.available:
-            return
-        project_dir = document.path.parent if document.path else None
-        paths = self._prompts.choose_media_files(self._last_media_dir or project_dir)
-        if not paths or self.workspace.document is not document:
-            return
-        self.import_paths(paths)
+        self.importing.choose_and_import()
 
     def import_paths(
         self, paths: list[Path], on_done: Callable[[ImportBatch], None] | None = None
     ) -> bool:
-        """Lê ``paths`` em background e adiciona ao projeto aberto. ``on_done`` roda depois,
-        se o projeto ainda for o mesmo. Devolve se a leitura começou."""
-        document = self.workspace.document
-        if document is None or self._import_task is not None or not self._importer.available:
-            return False
-        self._last_media_dir = paths[0].parent
-        panel = self.editor_screen.media_panel
-
-        def read(context: TaskContext) -> ImportBatch:
-            def report(done: int, total: int, name: str) -> None:
-                context.report_progress(done / total, f"Lendo {done + 1} de {total}: {name}")
-
-            return self._importer.read(paths, report, context.raise_if_cancelled)
-
-        def finished(batch: ImportBatch) -> None:
-            self._end_import()
-            added, skipped = self.workspace.add_media(document, batch.sources)
-            if self.workspace.document is document:
-                panel.set_status(_import_summary(added, skipped, len(batch.failures)))
-                if batch.failures:
-                    details = "\n".join(f"{f.path.name}: {f.message}" for f in batch.failures)
-                    self._prompts.show_error("Importar mídia", details)
-                if on_done is not None:
-                    on_done(batch)
-
-        def failed(message: str) -> None:
-            self._end_import()
-            self._prompts.show_error("Importar mídia", message)
-
-        def cancelled() -> None:
-            self._end_import()
-            if self.workspace.document is document:
-                panel.set_status("Importação cancelada.")
-
-        panel.set_busy(True, "Lendo arquivos…")
-        self._import_task = self._runner.run_with_context(
-            "Importar mídia",
-            read,
-            finished,
-            failed,
-            on_cancel=cancelled,
-            on_progress=lambda progress: panel.set_status(progress.message),
-        )
-        self._update_import_controls()
-        return True
+        return self.importing.import_paths(paths, on_done)
 
     def cancel_import(self) -> None:
-        if self._import_task is not None:
-            self._import_task.cancel()
+        self.importing.cancel()
 
-    def _end_import(self) -> None:
-        self._import_task = None
-        self.editor_screen.media_panel.set_busy(False)
-        self._update_import_controls()
+    @property
+    def _import_task(self) -> TaskHandle[ImportBatch] | None:
+        return self.importing.task
 
     def _update_import_controls(self) -> None:
-        enabled = (
-            self.workspace.document is not None
-            and self._importer.available
-            and self._import_task is None
-        )
+        enabled = self.importing.can_import
         self.import_action.setEnabled(enabled)
         self.editor_screen.media_panel.import_button.setEnabled(enabled)
 
@@ -615,45 +497,8 @@ class MainWindow(QMainWindow):
 
         self._runner.run("Verificar mídias", check, show, lambda _message: None)
 
-    # --- miniaturas ---
-    def _refresh_thumbnails(self, document: ProjectDocument) -> None:
-        if self._thumbnails is None:
-            return
-        sources = {source.media_id: source for source in document.project.media}
-        for media_id in list(self._thumbnail_tasks):
-            if media_id not in sources:  # mídia removida
-                self._thumbnail_tasks.pop(media_id).cancel()
-        for media_id, source in sources.items():
-            if media_id not in self._thumbnails_done and media_id not in self._thumbnail_tasks:
-                self._request_thumbnail(source)
-
-    def _request_thumbnail(self, source: MediaSource) -> None:
-        provider = self._thumbnails
-        media_id = source.media_id
-
-        def create(context: TaskContext) -> Path | None:
-            return provider.thumbnail(source, context.raise_if_cancelled)
-
-        def done(path: Path | None) -> None:
-            if self._thumbnail_tasks.pop(media_id, None) is None:
-                return  # pedido cancelado: o projeto mudou
-            self._thumbnails_done.add(media_id)
-            if path is not None:
-                self.editor_screen.media_panel.set_thumbnail(media_id, path)
-
-        def failed(_message: str) -> None:
-            if self._thumbnail_tasks.pop(media_id, None) is not None:
-                self._thumbnails_done.add(media_id)  # fica o espaço reservado; detalhe no log
-
-        self._thumbnail_tasks[media_id] = self._thumbnail_runner.run_with_context(
-            "Miniatura", create, done, failed
-        )
-
     def _reset_thumbnails(self) -> None:
-        for handle in self._thumbnail_tasks.values():
-            handle.cancel()
-        self._thumbnail_tasks.clear()
-        self._thumbnails_done.clear()
+        self.media_thumbnails.reset()
         self._checked_media = None
         self.editor_screen.media_panel.reset()
 
@@ -805,7 +650,7 @@ class MainWindow(QMainWindow):
         self.editor_screen.show_document(document)
         self._stack.setCurrentWidget(self.editor_screen)
         self._check_missing_media(document)
-        self._refresh_thumbnails(document)
+        self.media_thumbnails.refresh(document)
         self.preview.set_project(document.project)
 
     @property

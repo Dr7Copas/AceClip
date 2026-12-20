@@ -609,7 +609,7 @@ def import_files(qtbot, window, prompts, *files):
 
 def wait_thumbnails(qtbot, window):
     qtbot.waitUntil(
-        lambda: not window._thumbnail_tasks and window._thumbnail_runner.pending_count == 0,
+        lambda: not window.media_thumbnails.tasks and window._thumbnail_runner.pending_count == 0,
         timeout=WAIT_MS,
     )
 

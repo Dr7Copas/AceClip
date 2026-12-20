@@ -22,6 +22,11 @@ from app.ui.highlights.panel import HighlightsPanel
 from app.ui.tasks import TaskRunner
 from app.ui.timeline.widget import TimelineWidget
 
+DURATION_NOTE = (
+    "Uma hora de gravação leva cerca de 1 a 2 minutos com a placa de vídeo e quase uma "
+    "hora sem ela."
+)
+
 
 class HighlightsController(QObject):
     clip_created = Signal(str)  # media_id: os marcados viraram o clipe (falta legendar e exportar)
@@ -96,7 +101,7 @@ class HighlightsController(QObject):
         def work(context: TaskContext) -> tuple[Highlight, ...]:
             def report(fraction: float) -> None:
                 context.report_progress(
-                    fraction, f"Transcrevendo a fala… {round(fraction * 100)}% (alguns minutos)"
+                    fraction, f"Transcrevendo a fala… {round(fraction * 100)}%. {DURATION_NOTE}"
                 )
 
             return finder.find(
@@ -121,7 +126,7 @@ class HighlightsController(QObject):
             self.panel.set_status("Análise cancelada.")
 
         self.panel.show_highlights(())
-        self.panel.set_busy(True, "Transcrevendo a fala… 0% (alguns minutos)")
+        self.panel.set_busy(True, f"Transcrevendo a fala… 0%. {DURATION_NOTE}")
         self._task_media = media_id
         self._task = self._runner.run_with_context(
             "Analisar destaques",

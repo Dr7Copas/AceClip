@@ -101,19 +101,29 @@ def test_highlights_need_the_transcription_model(tmp_path, isolated_logging, mon
     assert "modelo de transcrição não está instalado" in context.highlights.unavailable_reason
 
 
-def test_whisper_model_lookup_order(tmp_path, monkeypatch):
+def test_model_lookup_order_and_only_the_managed_copy_is_removable(tmp_path, monkeypatch):
     from app.core import bootstrap
+    from app.domain.models import WHISPER_TURBO
+    from app.infrastructure.filesystem import paths_under
 
     monkeypatch.setattr(bootstrap, "_SOURCE_ROOT", tmp_path / "fonte")
-    data = tmp_path / "dados"
-    assert bootstrap.whisper_model({}, data) is None
-    dev = tmp_path / "fonte" / "models" / "whisper" / bootstrap.WHISPER_MODEL
+    paths = paths_under(tmp_path / "home")
+    leftover = paths.data_dir / "models" / "whisper" / ".modelo.abc.part"
+    leftover.parent.mkdir(parents=True)
+    leftover.write_bytes(b"meio")
+    manager = bootstrap.model_manager({}, paths)
+    assert not leftover.exists()  # download interrompido: limpo na abertura
+    assert not manager.state(WHISPER_TURBO).installed
+    assert manager.location(WHISPER_TURBO) == (
+        paths.data_dir / "models" / "whisper" / WHISPER_TURBO.file_name
+    )
+    dev = tmp_path / "fonte" / "models" / "whisper" / WHISPER_TURBO.file_name
     dev.parent.mkdir(parents=True)
     dev.write_bytes(b"m")
-    assert bootstrap.whisper_model({}, data) == dev
-    installed = data / "models" / "whisper" / bootstrap.WHISPER_MODEL
-    installed.parent.mkdir(parents=True)
-    installed.write_bytes(b"m")
-    assert bootstrap.whisper_model({}, data) == installed
-    assert bootstrap.whisper_model({"ACECLIP_WHISPER_MODEL": str(dev)}, data) == dev
-    assert bootstrap.whisper_model({"ACECLIP_WHISPER_MODEL": str(tmp_path / "x.bin")}, data) is None
+    state = manager.state(WHISPER_TURBO)
+    assert state.path == dev and not state.managed
+
+    override = bootstrap.model_manager({"ACECLIP_WHISPER_MODEL": str(dev)}, paths)
+    assert override.state(WHISPER_TURBO).origin.startswith("Definido pela variável")
+    missing = bootstrap.model_manager({"ACECLIP_WHISPER_MODEL": str(tmp_path / "x.bin")}, paths)
+    assert missing.state(WHISPER_TURBO).path == dev  # variável inválida: segue a ordem

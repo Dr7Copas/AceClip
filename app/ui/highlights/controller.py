@@ -4,6 +4,8 @@ As sugestões ficam só em memória, por mídia, enquanto o projeto estiver aber
 para o ``.aceclip``. Aceitar vira clipes por comando (com desfazer).
 """
 
+from collections.abc import Callable
+
 from PySide6.QtCore import QObject
 
 from app.application.commands.timeline import AddHighlights
@@ -25,8 +27,11 @@ class HighlightsController(QObject):
         workspace: Workspace,
         view: TimelineWidget,
         parent: QObject | None = None,
+        *,
+        model_missing: Callable[[], bool] = lambda: False,
     ) -> None:
         super().__init__(parent)
+        self._model_missing = model_missing
         self.panel = panel
         self._finder = finder
         self._runner = runner
@@ -52,7 +57,7 @@ class HighlightsController(QObject):
         self._media_id = media_id
         source = self._source(media_id)
         unavailable = None if self._finder.available else self._finder.unavailable_reason
-        self.panel.set_media(source, unavailable)
+        self.panel.set_media(source, unavailable, bool(unavailable) and self._model_missing())
         if self._task is not None:
             self.panel.analyze_button.setEnabled(False)  # uma análise por vez
         if media_id == self._task_media:  # esta mídia está sendo analisada

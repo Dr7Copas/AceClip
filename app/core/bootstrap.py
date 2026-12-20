@@ -17,11 +17,13 @@ from app.application.use_cases import (
     ExportService,
     HighlightFinder,
     MediaImporter,
+    ModelManager,
     ProjectUseCases,
     RecentProjectsUseCases,
     SettingsUseCases,
 )
 from app.core.logging_bootstrap import setup_logging
+from app.domain.models import CATALOG, WHISPER_TURBO, ModelSpec
 from app.infrastructure.ffmpeg import (
     FFmpegNotFoundError,
     FFmpegRenderer,
@@ -33,6 +35,7 @@ from app.infrastructure.ffmpeg import (
 )
 from app.infrastructure.filesystem import AppPaths, resolve_app_paths_with_fallback
 from app.infrastructure.logging.qt_messages import install_qt_message_handler
+from app.infrastructure.models import FileModelStore
 from app.infrastructure.preferences import JsonPreferencesStore
 from app.infrastructure.project_files import JsonProjectRepository
 
@@ -56,6 +59,8 @@ class AppContext:
     export_tasks: TaskManager
     highlights: HighlightFinder
     analysis_tasks: TaskManager
+    models: ModelManager
+    model_tasks: TaskManager
 
 
 @dataclass(frozen=True)
@@ -67,39 +72,51 @@ class _MediaServices:
     highlights: HighlightFinder
 
 
-WHISPER_MODEL = "ggml-large-v3-turbo-q5_0.bin"
 _SOURCE_ROOT = Path(__file__).resolve().parents[2]  # rodando do código-fonte
+MODEL_OVERRIDE_ENV = "ACECLIP_WHISPER_MODEL"
+MISSING_MODEL = "O modelo de transcrição não está instalado: instale em Arquivo → Modelos de IA…"
 
 
-def whisper_model(environ: Mapping[str, str], data_dir: Path) -> Path | None:
-    """Provisório até a Etapa 4.6 (gestão de modelos): o modelo não vem com o app.
+def model_manager(environ: Mapping[str, str], paths: AppPaths) -> ModelManager:
+    """Modelos em ``<dados>/models``. ``ACECLIP_WHISPER_MODEL`` (explícito) e a pasta
+    ``models/`` do código-fonte (desenvolvimento) também valem, mas o app não os apaga."""
 
-    Ordem: ``ACECLIP_WHISPER_MODEL``; ``<dados>/models/whisper``; ``models/whisper`` ao lado
-    do código-fonte (instalação de desenvolvimento).
-    """
-    explicit = environ.get("ACECLIP_WHISPER_MODEL")
-    if explicit:
-        return Path(explicit) if Path(explicit).is_file() else None
-    for folder in (data_dir / "models" / "whisper", _SOURCE_ROOT / "models" / "whisper"):
-        if (folder / WHISPER_MODEL).is_file():
-            return folder / WHISPER_MODEL
-    return None
+    def override(spec: ModelSpec) -> Path | None:
+        explicit = environ.get(MODEL_OVERRIDE_ENV) if spec is WHISPER_TURBO else None
+        return Path(explicit) if explicit and Path(explicit).is_file() else None
 
+    def development(spec: ModelSpec) -> Path | None:
+        path = _SOURCE_ROOT / "models" / spec.model_id / spec.file_name
+        return path if path.is_file() else None
 
-def _highlights(binaries, environ: Mapping[str, str], paths: AppPaths) -> HighlightFinder:
-    model = whisper_model(environ, paths.data_dir)
-    if model is None:
-        _logger.warning("Destaques desabilitados: modelo %s não encontrado", WHISPER_MODEL)
-        return HighlightFinder(
-            None,
-            "Destaques desabilitados: o modelo de transcrição não está instalado "
-            "(o download pelo app chega na Etapa 4.6).",
-        )
-    _logger.info("Modelo de transcrição: %s", model)
-    return HighlightFinder(FFmpegTranscriber(binaries.ffmpeg, model, paths.cache_dir))
+    store = FileModelStore(paths.data_dir / "models")
+    manager = ModelManager(store, override=override, development=development)
+    manager.clean_partials(CATALOG)
+    return manager
 
 
-def _media_services(environ: Mapping[str, str], paths: AppPaths) -> _MediaServices:
+def _highlights(binaries, models: ModelManager, paths: AppPaths) -> HighlightFinder:
+    built: dict[Path, FFmpegTranscriber] = {}  # um por arquivo: guarda o recuo para a CPU
+
+    def transcriber() -> FFmpegTranscriber | None:
+        model = models.path(WHISPER_TURBO)
+        if model is None:
+            return None
+        if model not in built:
+            built[model] = FFmpegTranscriber(binaries.ffmpeg, model, paths.cache_dir)
+        return built[model]
+
+    initial = models.state(WHISPER_TURBO)
+    if initial.installed:
+        _logger.info("Modelo de transcrição: %s (%s)", initial.path, initial.origin)
+    else:
+        _logger.warning("Modelo de transcrição %s não instalado", WHISPER_TURBO.file_name)
+    return HighlightFinder(None, f"Destaques desabilitados. {MISSING_MODEL}", resolve=transcriber)
+
+
+def _media_services(
+    environ: Mapping[str, str], paths: AppPaths, models: ModelManager
+) -> _MediaServices:
     """Sem FFmpeg o app abre; só os serviços de mídia ficam desabilitados, com o motivo."""
     try:
         binaries = locate_ffmpeg(environ)
@@ -117,7 +134,7 @@ def _media_services(environ: Mapping[str, str], paths: AppPaths) -> _MediaServic
         FFmpegThumbnailer(binaries.ffmpeg, paths.cache_dir),
         ExportService(FFmpegRenderer(binaries.ffmpeg)),
         FFmpegWaveforms(binaries.ffmpeg, paths.cache_dir),
-        _highlights(binaries, environ, paths),
+        _highlights(binaries, models, paths),
     )
 
 
@@ -142,7 +159,8 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         settings=lambda: settings.current,
         on_project_used=recent_projects.record,
     )
-    media = _media_services(environ, paths)
+    models = model_manager(environ, paths)
+    media = _media_services(environ, paths, models)
     return AppContext(
         paths=paths,
         log_file=log_file,
@@ -159,4 +177,6 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         highlights=media.highlights,
         analysis_tasks=TaskManager(max_workers=1),  # longa (~3 min por hora de vídeo, na GPU)
         export_tasks=TaskManager(max_workers=1),  # longa: não ocupa as demais
+        models=models,
+        model_tasks=TaskManager(max_workers=1),  # download de centenas de MB
     )

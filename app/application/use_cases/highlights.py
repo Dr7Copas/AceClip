@@ -30,15 +30,31 @@ def locate_in_timeline(
 
 
 class HighlightFinder:
-    def __init__(self, transcriber: Transcriber | None, unavailable_reason: str | None = None):
-        self._transcriber = transcriber
-        self.unavailable_reason = (
-            None if transcriber else unavailable_reason or "Análise indisponível."
-        )
+    """``resolve`` (opcional) monta o transcritor na hora: instalar ou remover o modelo
+    muda a disponibilidade sem reiniciar o app."""
+
+    def __init__(
+        self,
+        transcriber: Transcriber | None = None,
+        unavailable_reason: str | None = None,
+        *,
+        resolve: Callable[[], Transcriber | None] | None = None,
+    ):
+        self._fixed = transcriber
+        self._resolve = resolve
+        self._reason = unavailable_reason or "Análise indisponível."
+
+    @property
+    def _transcriber(self) -> Transcriber | None:
+        return self._resolve() if self._resolve is not None else self._fixed
 
     @property
     def available(self) -> bool:
         return self._transcriber is not None
+
+    @property
+    def unavailable_reason(self) -> str | None:
+        return None if self.available else self._reason
 
     def find(
         self,
@@ -48,8 +64,9 @@ class HighlightFinder:
         check_cancelled: Callable[[], None] = lambda: None,
     ) -> tuple[Highlight, ...]:
         """Roda em background. Levanta ``AnalysisError`` com mensagem pronta."""
-        if self._transcriber is None:
-            raise AnalysisError(self.unavailable_reason or "Análise indisponível.")
-        transcript = self._transcriber.transcribe(source, on_progress, check_cancelled)
+        transcriber = self._transcriber
+        if transcriber is None:
+            raise AnalysisError(self._reason)
+        transcript = transcriber.transcribe(source, on_progress, check_cancelled)
         check_cancelled()
         return score_speech(transcript, float(source.info.duration), params or SpeechParams())

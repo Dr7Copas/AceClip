@@ -57,7 +57,7 @@ class FakeFinder:
 def make_window(qtbot, tmp_path, prober, prompts, preview_player):
     managers = []
 
-    def make(finder):
+    def make(finder, models=None):
         store = JsonPreferencesStore(tmp_path / "config")
         settings = SettingsUseCases(store)
         recent = RecentProjectsUseCases(store, limit=lambda: 5)
@@ -76,6 +76,8 @@ def make_window(qtbot, tmp_path, prober, prompts, preview_player):
             preview_player=preview_player,
             highlights=finder,
             analysis_tasks=analysis,
+            models=models,
+            model_tasks=analysis,
         )
         qtbot.addWidget(
             main,
@@ -285,3 +287,28 @@ def test_mark_puts_a_marker_at_the_peak_once_on_the_timeline(qtbot, make_window)
     markers = window.workspace.document.project.markers
     assert [(m.frame, m.label) for m in markers] == [(40 * 25, "Destaque 100")]  # pico 40 s
     assert window.workspace.history.undo_label == "adicionar marcador"
+
+
+def test_missing_model_offers_the_models_window(make_window, tmp_path):
+    from tests.ui.test_models_dialog import SlowStore
+
+    from app.application.use_cases import ModelManager
+
+    finder = FakeFinder(available=False)
+    window = make_window(finder, ModelManager(SlowStore(tmp_path)))
+    select_media(window, 0)
+    panel = panel_of(window)
+    assert not panel.models_button.isHidden() and not panel.analyze_button.isEnabled()
+
+    panel.models_button.click()
+
+    dialog = window.models_controller.dialog
+    assert dialog.isVisible() and dialog.windowTitle() == "Modelos de IA"
+    assert window.models_action.text() == "&Modelos de IA…"
+    dialog.close()
+
+
+def test_without_ffmpeg_installing_a_model_is_not_offered(make_window):
+    window = make_window(FakeFinder(available=False))
+    select_media(window, 0)
+    assert panel_of(window).models_button.isHidden()

@@ -9,14 +9,16 @@ from fractions import Fraction
 
 import pytest
 
-from app.core.bootstrap import whisper_model
+from app.core.bootstrap import model_manager
 from app.domain.highlights import normalize_text, score_speech
+from app.domain.models import WHISPER_TURBO
 from app.infrastructure.ffmpeg import (
     FFmpegNotFoundError,
     FFmpegTranscriber,
     FFprobeMediaProber,
     find_ffmpeg,
 )
+from app.infrastructure.filesystem import paths_under
 
 pytestmark = pytest.mark.integration
 
@@ -52,7 +54,7 @@ def speech(folder, text):
 
 
 def test_real_whisper_transcribes_and_finds_the_reaction(binaries, tmp_path):
-    model = whisper_model(os.environ, tmp_path / "dados")
+    model = model_manager(os.environ, paths_under(tmp_path / "home")).path(WHISPER_TURBO)
     if model is None:
         pytest.skip("modelo do Whisper não instalado")
     # pasta com acento, espaço, vírgula e apóstrofo (o whisper.cpp não abre caminhos com acento)

@@ -36,6 +36,7 @@ from app.application.use_cases import (
     HighlightFinder,
     ImportBatch,
     MediaImporter,
+    ModelManager,
     PreferencesOperationError,
     ProjectDocument,
     ProjectUseCases,
@@ -47,6 +48,7 @@ from app.application.use_cases import (
 )
 from app.domain.export.plan import RenderError
 from app.domain.media import MediaSource
+from app.domain.models import CATALOG, WHISPER_TURBO
 from app.domain.preferences import AppSettings
 from app.domain.project import Resolution
 from app.ui.dialogs import (
@@ -58,6 +60,7 @@ from app.ui.dialogs import (
 )
 from app.ui.dialogs.format_dialog import FormatChoice, FormatDialog
 from app.ui.highlights import HighlightsController
+from app.ui.models import ModelsController, ModelsDialog
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.exact import ExactFrames
 from app.ui.screens import EditorScreen, StartScreen
@@ -124,6 +127,8 @@ class MainWindow(QMainWindow):
         export_tasks: TaskManager | None = None,
         highlights: HighlightFinder | None = None,
         analysis_tasks: TaskManager | None = None,
+        models: ModelManager | None = None,
+        model_tasks: TaskManager | None = None,
         stills_folder: Path | None = None,
     ) -> None:
         super().__init__()
@@ -178,7 +183,16 @@ class MainWindow(QMainWindow):
             self.workspace,
             self.editor_screen.timeline_panel.view,
             self,
+            model_missing=lambda: (
+                models is not None
+                and models.can_install
+                and not models.state(WHISPER_TURBO).installed
+            ),
         )
+        self._models = models
+        self._model_runner = TaskRunner(model_tasks or tasks, self)
+        self.models_controller: ModelsController | None = None
+        self.editor_screen.highlights_panel.models_requested.connect(self.show_models)
         self.editor_screen.media_panel.media_list.currentItemChanged.connect(
             lambda *_: self.highlights.select_media(
                 self.editor_screen.media_panel.selected_media_id()
@@ -418,6 +432,7 @@ class MainWindow(QMainWindow):
         self.close_project_action = action("&Fechar projeto", self.workspace.close_project)
         self.import_action = action("&Importar mídia…", self.import_media, QKeySequence("Ctrl+I"))
         self.export_action = action("&Exportar vídeo…", self.export_video, QKeySequence("Ctrl+E"))
+        self.models_action = action("&Modelos de IA…", self.show_models)
         self.format_action = action("&Formato do projeto…", self.change_format)
         self.settings_action = action("Confi&gurações…", self.edit_settings, QKeySequence("Ctrl+,"))
         self.quit_action = action("Sai&r", self.close, QKeySequence("Ctrl+Q"))
@@ -433,6 +448,7 @@ class MainWindow(QMainWindow):
         file_menu.addAction(self.export_action)
         file_menu.addSeparator()
         file_menu.addAction(self.format_action)
+        file_menu.addAction(self.models_action)
         file_menu.addAction(self.settings_action)
         file_menu.addSeparator()
         file_menu.addAction(self.quit_action)
@@ -594,6 +610,27 @@ class MainWindow(QMainWindow):
         if request is None:
             return False
         return self.workspace.new_project(request.name, request.frame_rate, request.resolution)
+
+    def show_models(self) -> None:
+        """Janela não modal: um download continua com ela fechada (e é cancelado ao sair)."""
+        if self.models_controller is None:
+            manager = self._models or ModelManager(None, unavailable_reason="Indisponível.")
+            dialog = ModelsDialog(CATALOG, self)
+            self.models_controller = ModelsController(
+                dialog,
+                manager,
+                self._model_runner,
+                self._prompts,
+                on_changed=lambda: self.highlights.select_media(
+                    self.editor_screen.media_panel.selected_media_id()
+                ),
+                in_use=lambda: self.highlights.busy,
+            )
+        self.models_controller.refresh()
+        dialog = self.models_controller.dialog
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
 
     def change_format(self) -> bool:
         document = self.workspace.document

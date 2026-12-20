@@ -5,6 +5,7 @@ from app.application.use_cases.media_import import (
     ImportFailure,
     MediaImporter,
 )
+from app.application.use_cases.models import ModelManager, ModelState
 from app.application.use_cases.preferences import (
     PreferencesOperationError,
     RecentProjectEntry,
@@ -27,6 +28,8 @@ __all__ = [
     "ImportBatch",
     "ImportFailure",
     "MediaImporter",
+    "ModelManager",
+    "ModelState",
     "PreferencesOperationError",
     "PreviewSource",
     "ProjectDocument",

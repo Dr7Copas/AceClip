@@ -47,6 +47,8 @@ def create_main_window(context: AppContext) -> MainWindow:
         export_tasks=context.export_tasks,
         highlights=context.highlights,
         analysis_tasks=context.analysis_tasks,
+        models=context.models,
+        model_tasks=context.model_tasks,
         stills_folder=context.paths.cache_dir / "preview_frames",
     )
 
@@ -54,6 +56,7 @@ def create_main_window(context: AppContext) -> MainWindow:
 def shutdown_services(context: AppContext) -> None:
     """Cancela tarefas em andamento e espera um tempo limitado antes de sair."""
     managers = (
+        context.model_tasks,
         context.analysis_tasks,
         context.export_tasks,
         context.visual_tasks,

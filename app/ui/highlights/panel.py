@@ -42,6 +42,7 @@ class HighlightsPanel(QWidget):
     show_requested = Signal(object)  # Highlight
     mark_requested = Signal(object)  # Highlight
     discard_requested = Signal(object)  # Highlight
+    models_requested = Signal()  # abrir "Modelos de IA"
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -67,6 +68,10 @@ class HighlightsPanel(QWidget):
         self.cancel_button.hide()
         buttons.addWidget(self.analyze_button)
         buttons.addWidget(self.cancel_button)
+        self.models_button = QPushButton("Instalar modelo…")
+        self.models_button.clicked.connect(self.models_requested)
+        self.models_button.hide()
+        buttons.addWidget(self.models_button)
         buttons.addStretch()
         layout.addLayout(buttons)
 
@@ -106,7 +111,10 @@ class HighlightsPanel(QWidget):
         self.set_media(None)
 
     # --- estado vindo do controlador ---
-    def set_media(self, source: MediaSource | None, unavailable: str | None = None) -> None:
+    def set_media(
+        self, source: MediaSource | None, unavailable: str | None = None, offer_install=False
+    ) -> None:
+        self.models_button.setVisible(offer_install)
         self.media_label.setText(source.display_name if source else "Nenhuma mídia selecionada")
         self.analyze_button.setEnabled(source is not None and unavailable is None)
         self.analyze_button.setToolTip(unavailable or "")

@@ -33,3 +33,17 @@ Medido em 2026-12-19 (Etapa 4.1) com uma live real de 100 min (1080p ~60 fps, um
 - Os tempos dos trechos adiantam até ~2 s (medido com fala sintética começando em 5 s, marcada em 3 s).
 - O whisper.cpp não abre caminho de modelo com acento no Windows (testado; o nome curto 8.3 não estava disponível nesta máquina): o FFmpeg roda na pasta do modelo e recebe só o nome do arquivo.
 - YAMNet (detecção de risada) foi testado na live e não entrou: ver `DECISIONS.md`.
+
+## Gestão de modelos (Etapa 4.6)
+- **Arquivo → Modelos de IA…** (ou **Instalar modelo…** no painel Destaques) mostra cada modelo do catálogo (`domain/models/catalog.py`): uso, tamanho, licença (link), origem, estado e local.
+- **Baixar…** pede confirmação antes, com arquivo, origem, endereço, tamanho, licença e destino; sem o sim, nada é baixado. O download roda em segundo plano, com progresso e cancelamento.
+- **Instalar de um arquivo…** usa uma cópia que o usuário já tem, sem baixar de novo. Na mesma unidade é feito um link físico, que não ocupa espaço a mais; em outra unidade, uma cópia.
+- Nos dois casos o arquivo fica num `.part` e só vai para o nome final depois de conferidos o tamanho e o SHA-256 do catálogo. Em erro ou cancelamento o `.part` é apagado; restos de um download interrompido à força são limpos na abertura do app. Instalar de outra unidade confere o espaço livre antes de copiar.
+- **Não testado com a origem real:** o download só foi testado contra um servidor local. O endereço `resolve/main` pode mudar de arquivo; nesse caso a conferência recusa e nada é instalado.
+- Antes de baixar, confere o espaço livre: o modelo mais 200 MB de folga.
+- Local final: `<dados>/models/<id>/` (`%LOCALAPPDATA%\AceClip\data\models\whisper\` no Windows).
+- **Remover** apaga só a cópia instalada pelo app. É recusado durante uma análise (o arquivo está em uso). Não apaga as transcrições guardadas em `cache/transcripts`.
+- Também valem, sem poder ser removidos pelo app: `ACECLIP_WHISPER_MODEL` (tem prioridade) e `models/whisper` do código-fonte (desenvolvimento, por último).
+- Instalado = arquivo no lugar com o tamanho do catálogo. O SHA-256 é conferido na instalação, não a cada abertura.
+- Os destaques passam a funcionar (ou deixam de funcionar) logo após instalar ou remover, sem reiniciar.
+- Catálogo atual: só o Whisper large-v3-turbo q5_0. O VAD Silero ficou de fora: deixava a transcrição 30 a 100× mais lenta.

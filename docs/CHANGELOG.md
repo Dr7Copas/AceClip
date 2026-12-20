@@ -2,6 +2,13 @@
 
 ## Não lançado
 
+### Fase 4 — Etapa 4.6 (gestão de modelos)
+- **Arquivo → Modelos de IA…** (e **Instalar modelo…** no painel Destaques): baixar o modelo de transcrição com confirmação (arquivo, origem, tamanho, licença e destino), ou instalar de um arquivo que você já tem, sem baixar de novo nem ocupar espaço a mais na mesma unidade. Remover apaga só a cópia instalada pelo app.
+- Tamanho e SHA-256 conferidos antes de usar; espaço livre conferido antes de baixar; cancelar não deixa arquivo pela metade.
+- Os destaques passam a funcionar logo depois de instalar, sem reiniciar.
+- Removido o extra `ai` (faster-whisper), que não era usado.
+- 38 novos testes (downloads contra um servidor local, sem internet).
+
 ### Fase 4 — Etapa 4.5 (saída vertical)
 - **Arquivo → Formato do projeto…** troca a resolução de um projeto aberto (ex.: de 16:9 para a predefinição vertical Shorts, TikTok e Reels, 1080×1920) num só passo de desfazer. **Preencher a tela** (marcado quando a proporção muda) faz os clipes sem enquadramento próprio cobrirem a nova tela.
 - O preview pausado mostra o quadro exato quando a gravação tem outra proporção que a tela (antes aparecia sem as bordas pretas da exportação).

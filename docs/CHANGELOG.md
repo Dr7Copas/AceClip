@@ -2,6 +2,9 @@
 
 ## Não lançado
 
+### Fase 4 — Etapa 4.1 (medição de sinais e transcrição)
+- Medições com uma live real de 100 min: análise de áudio em 12 s, de vídeo em 82 s, transcrição local em 114 s pela placa de vídeo (ver `AI_SYSTEM.md`). Sem código novo no app.
+
 ### Fase 3 — Etapa 3.11 (fechamento)
 - Exportação real que combina velocidade 2×, transição e keyframes de brilho e volume no mesmo clipe: os keyframes seguem o tempo da origem.
 - Teste de ponta a ponta com gravações reais (montar, salvar, reabrir idêntico, exportar com a duração exata) e documentação revisada.

@@ -71,6 +71,9 @@
 
 - **Níveis de áudio em decibéis, retificados antes de reamostrar, numa fila própria** (2026-12-19, Etapa 3.10): em escala linear, voz e jogo ficavam quase invisíveis; reamostrar sem retificar apagava sons acima de ~1 kHz; a fila separada evita atrasar miniaturas e o quadro exato do preview.
 
+- **Transcrição pelo filtro `whisper` do FFmpeg, na placa de vídeo, sem o VAD embutido** (2026-12-19, Etapa 4.1): roda num subprocesso cancelável como o resto, sem dependências Python novas; ~50× o tempo real na RTX 5060 e ~1,5× no processador (alternativa automática). O VAD embutido deixou tudo 30–100× mais lento. **Em aberto para a 4.7:** o filtro carrega contexto entre blocos e degrada trechos longos; escolher entre uma chamada por trecho de fala e o whisper.cpp direto, por medição.
+- **Análise de vídeo só pelos quadros-chave** (2026-12-19, Etapa 4.1): 82 s para uma live de 100 min contra ~5–8 min decodificando tudo, com os mesmos cortes de cena (até 2 s de atraso, suficiente para sugerir destaques). O intervalo varia por gravação (live: 2 s; gravações NVIDIA: 3 a 5 s): a 4.2 lê o intervalo e, se passar de ~5 s, amostra a uma taxa fixa.
+
 ## Ambiente e ferramentas
 - **`.gitignore` ancorado na raiz** (2026-12-14): `media/` e `cache/` sem barra inicial escondiam `app/domain/media` e `app/infrastructure/cache` desde o commit inicial. `tests/unit/test_gitignore.py` impede a volta. Gravações de teste ficam em `amostras/`, fora do Git.
 - Desenvolvimento em Python 3.12; mínimo suportado 3.11. O `ruff` usa `target-version = "py311"` e rejeita sintaxe exclusiva do 3.12. APIs da biblioteca padrão novas no 3.12 **não** são detectadas: um teste real em 3.11 (CI) continua pendente.

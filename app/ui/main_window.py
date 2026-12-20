@@ -48,6 +48,7 @@ from app.application.use_cases import (
 from app.domain.export.plan import RenderError
 from app.domain.media import MediaSource
 from app.domain.preferences import AppSettings
+from app.domain.project import Resolution
 from app.ui.dialogs import (
     NewProjectDialog,
     NewProjectRequest,
@@ -55,6 +56,7 @@ from app.ui.dialogs import (
     SettingsChoice,
     SettingsDialog,
 )
+from app.ui.dialogs.format_dialog import FormatChoice, FormatDialog
 from app.ui.highlights import HighlightsController
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.exact import ExactFrames
@@ -67,6 +69,7 @@ APP_TITLE = "AceClip"
 
 AskNewProject = Callable[[AppSettings, QWidget], NewProjectRequest | None]
 AskSettings = Callable[[AppSettings, QWidget], SettingsChoice | None]
+AskFormat = Callable[[Resolution, QWidget], FormatChoice | None]
 
 
 def ask_new_project_with_dialog(defaults: AppSettings, parent: QWidget) -> NewProjectRequest | None:
@@ -78,6 +81,13 @@ def ask_new_project_with_dialog(defaults: AppSettings, parent: QWidget) -> NewPr
 
 def ask_settings_with_dialog(current: AppSettings, parent: QWidget) -> SettingsChoice | None:
     dialog = SettingsDialog(current, parent)
+    if dialog.exec() != QDialog.DialogCode.Accepted:
+        return None
+    return dialog.choice()
+
+
+def ask_format_with_dialog(current: Resolution, parent: QWidget) -> FormatChoice | None:
+    dialog = FormatDialog(current, parent)
     if dialog.exec() != QDialog.DialogCode.Accepted:
         return None
     return dialog.choice()
@@ -104,6 +114,7 @@ class MainWindow(QMainWindow):
         prompts: UserPrompts | None = None,
         ask_new_project: AskNewProject = ask_new_project_with_dialog,
         ask_settings: AskSettings = ask_settings_with_dialog,
+        ask_format: AskFormat = ask_format_with_dialog,
         thumbnails: ThumbnailProvider | None = None,
         thumbnail_tasks: TaskManager | None = None,
         waveforms: WaveformProvider | None = None,
@@ -126,6 +137,7 @@ class MainWindow(QMainWindow):
         self._prompts = prompts or QtUserPrompts(self)
         self._ask_new_project = ask_new_project
         self._ask_settings = ask_settings
+        self._ask_format = ask_format
         self._runner = TaskRunner(tasks, self)
         self._recent_request = 0
         self._importer = media_import
@@ -406,6 +418,7 @@ class MainWindow(QMainWindow):
         self.close_project_action = action("&Fechar projeto", self.workspace.close_project)
         self.import_action = action("&Importar mídia…", self.import_media, QKeySequence("Ctrl+I"))
         self.export_action = action("&Exportar vídeo…", self.export_video, QKeySequence("Ctrl+E"))
+        self.format_action = action("&Formato do projeto…", self.change_format)
         self.settings_action = action("Confi&gurações…", self.edit_settings, QKeySequence("Ctrl+,"))
         self.quit_action = action("Sai&r", self.close, QKeySequence("Ctrl+Q"))
 
@@ -419,6 +432,7 @@ class MainWindow(QMainWindow):
         file_menu.addAction(self.import_action)
         file_menu.addAction(self.export_action)
         file_menu.addSeparator()
+        file_menu.addAction(self.format_action)
         file_menu.addAction(self.settings_action)
         file_menu.addSeparator()
         file_menu.addAction(self.quit_action)
@@ -581,6 +595,15 @@ class MainWindow(QMainWindow):
             return False
         return self.workspace.new_project(request.name, request.frame_rate, request.resolution)
 
+    def change_format(self) -> bool:
+        document = self.workspace.document
+        if document is None:
+            return False
+        choice = self._ask_format(document.project.resolution, self)
+        if choice is None or self.workspace.document is not document:
+            return False
+        return self.workspace.change_format(choice.resolution, choice.fill)
+
     def edit_settings(self) -> None:
         current = self._settings.current
         choice = self._ask_settings(current, self)
@@ -642,7 +665,12 @@ class MainWindow(QMainWindow):
     # --- estado ---
     def _on_document_changed(self, document: ProjectDocument | None) -> None:
         has_document = document is not None
-        for item in (self.save_action, self.save_as_action, self.close_project_action):
+        for item in (
+            self.save_action,
+            self.save_as_action,
+            self.close_project_action,
+            self.format_action,
+        ):
             item.setEnabled(has_document)
         panel = self.editor_screen.media_panel
         if document is not self._shown_document:

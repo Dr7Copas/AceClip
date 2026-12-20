@@ -26,6 +26,7 @@ from app.domain.project import (
     new_marker_id,
 )
 from app.domain.project.marker import DEFAULT_COLOR
+from app.domain.timeline import fill_canvas
 
 WorkspaceListener = Callable[[ProjectDocument | None], None]
 
@@ -159,6 +160,31 @@ class Workspace:
             return False
         if document.project.state() != before:
             self.history.record(command.label, before)
+        self._notify()
+        return True
+
+    # --- formato ---
+    def change_format(self, resolution: Resolution, fill: bool) -> bool:
+        """Troca a resolução do projeto (ex.: para vertical) num só passo de desfazer.
+
+        Com ``fill``, os clipes sem enquadramento próprio passam a cobrir a nova tela."""
+        document = self._document
+        if document is None:
+            return False
+        project = document.project
+        before = project.state()
+        old = (project.resolution.width, project.resolution.height)
+        try:
+            project.change_resolution(resolution)
+            if fill:
+                new = (resolution.width, resolution.height)
+                project.set_timeline(fill_canvas(project.timeline, project.media_by_id, old, new))
+        except DomainValidationError as error:
+            project.restore(before)
+            self._prompts.show_error("Formato do projeto", str(error))
+            return False
+        if project.state() != before:
+            self.history.record("mudar formato", before)
         self._notify()
         return True
 

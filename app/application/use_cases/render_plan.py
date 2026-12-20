@@ -150,8 +150,8 @@ def _segment(
 def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     """Plano de um quadro só, para o preview pausado mostrar o que a exportação fará.
 
-    None quando o quadro não precisa disso: sem transição, cor, fade ou enquadramento, o
-    player já mostra certo."""
+    None quando o quadro não precisa disso: sem transição, cor, fade ou enquadramento, e
+    com a mesma proporção da tela, o player já mostra certo."""
 
     def plan(segment, frames: int, index: int) -> RenderPlan:
         size = project.resolution
@@ -168,7 +168,12 @@ def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     offset = frame - clip.start
     colored = any(v.base or v.keyframes for v in (clip.brightness, clip.contrast, clip.saturation))
     fading = offset < clip.fade_in or clip.duration - offset <= clip.fade_out
-    if not (colored or fading or clip.framed):
+    video = project.media_by_id[clip.media_id].info.video
+    width, height = video.display_size if video is not None else (0, 1)
+    size = project.resolution
+    # proporção diferente da tela: o player não mostra as bordas pretas da exportação
+    other_shape = width * size.height != height * size.width
+    if not (colored or fading or clip.framed or other_shape):
         return None
     source = project.media_by_id[clip.media_id]
     return plan(_segment(source, clip, frame, 1, project.frame_rate), 1, 0)

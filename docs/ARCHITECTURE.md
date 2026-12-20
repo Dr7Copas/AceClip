@@ -230,6 +230,7 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Comandos: `SetFraming` ("ajustar enquadramento") e `SetAnimation`. Formato v4 (`schema_v4.py`, migração `_v3_to_v4`).
 - Exportação: `VideoSegment` leva o enquadramento; `render.py::_framed_chain` faz escala + sobreposição numa tela preta. `build_still_plan` gera o quadro exato também para clipes enquadrados.
 - Interface: `ui/screens/framing_section.py` (seção do inspetor, só exibe e emite sinais): Zoom, Foco horizontal e Foco vertical com ◆, **Preencher a tela** (zoom de cobertura, mantém o foco) e **Redefinir**. Losangos dos keyframes na timeline.
+- Formato do projeto (4.5): `domain/timeline/canvas.py::fill_canvas` (puro) dá o zoom de cobertura da nova tela aos clipes de vídeo com zoom 100% ou de cobertura da tela antiga, sem animação; zoom escolhido à mão ou animado, foco e trilhas travadas ficam como estão. `Workspace.change_format(resolução, preencher)` troca a resolução e aplica isso num passo de desfazer ("mudar formato"). Interface: `ui/dialogs/format_dialog.py` (Arquivo → Formato do projeto…). `build_still_plan` também gera o quadro exato quando a proporção da gravação difere da tela.
 - Limitações: tocando, o player mostra o vídeo original (sem enquadramento, como a cor); o enquadramento aparece com o vídeo pausado (quadro exato) e na exportação. Sem arrastar a imagem no preview e sem acompanhamento automático (fora da Fase 4). Presets verticais na 4.5.
 
 ## Regras

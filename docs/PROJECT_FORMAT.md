@@ -23,6 +23,8 @@ Exemplo completo: `tests/fixtures/projects/v4_reference.aceclip` (um teste garan
 - O foco é medido na imagem original (já girada), não na tela: o mesmo valor serve para qualquer resolução do projeto. Não há limite que impeça bordas pretas: com o foco perto da borda, ou zoom abaixo do de cobertura, aparece preto.
 - Não existe um retângulo de corte separado: escolher a área visível é zoom + foco.
 
+Trocar o formato do projeto (Etapa 4.5) só muda `resolution`, que existe desde a v1: não há versão nova.
+
 Migração v3→v4: acrescenta o enquadramento neutro (nada muda no vídeo); um arquivo v3 que já tenha esses campos é recusado. Antes de regravar um v3, o original é copiado para `<nome>.v3-backup.aceclip`.
 
 ## Versão 3 (antiga, só leitura)

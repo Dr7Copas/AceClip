@@ -25,7 +25,7 @@ RESOLUTION_CHOICES: tuple[tuple[str, Resolution], ...] = (
     ("HD 720p", Resolution.HD_720),
     ("QHD 1440p", Resolution.QHD),
     ("4K UHD", Resolution.UHD_4K),
-    ("Vertical 1080×1920", Resolution.VERTICAL_FULL_HD),
+    ("Vertical — Shorts, TikTok, Reels", Resolution.VERTICAL_FULL_HD),
     ("Quadrado 1080×1080", Resolution.SQUARE_1080),
 )
 

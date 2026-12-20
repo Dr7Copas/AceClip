@@ -1,0 +1,37 @@
+"""Troca do formato da tela (ex.: 16:9 → 9:16): o que acontece com o enquadramento."""
+
+from collections.abc import Mapping
+from dataclasses import replace
+
+from app.domain.media import MediaSource
+from app.domain.timeline.adjustments import FIT_ZOOM, AnimatedValue, cover_zoom
+from app.domain.timeline.model import Timeline, TrackKind
+
+Size = tuple[int, int]
+
+
+def fill_canvas(
+    timeline: Timeline, media: Mapping[str, MediaSource], old: Size, new: Size
+) -> Timeline:
+    """ "Preencher a tela" ao trocar o formato: cada clipe de vídeo que mostrava a imagem
+    inteira (zoom 100%) ou cobrindo a tela antiga passa a cobrir a nova.
+
+    Zoom animado ou escolhido à mão fica como está (o % é sobre o encaixe, então muda de
+    efeito com a proporção). O foco é mantido. Trilhas travadas não mudam."""
+    tracks = []
+    for track in timeline.tracks:
+        if track.kind is not TrackKind.VIDEO or track.locked:
+            tracks.append(track)
+            continue
+        clips = []
+        for clip in track.clips:
+            video = media[clip.media_id].info.video
+            if video is None or clip.zoom.animated:
+                clips.append(clip)
+                continue
+            size = video.display_size
+            if clip.zoom.base in (FIT_ZOOM.base, cover_zoom(*size, *old)):
+                clip = replace(clip, zoom=AnimatedValue(cover_zoom(*size, *new)))
+            clips.append(clip)
+        tracks.append(replace(track, clips=tuple(clips)))
+    return Timeline(tuple(tracks))

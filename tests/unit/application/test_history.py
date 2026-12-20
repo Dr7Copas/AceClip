@@ -215,3 +215,27 @@ def test_highlights_go_to_the_end_in_source_order_as_one_step(imported, prompts)
     assert not imported.run_timeline(late)
     assert not imported.run_timeline(AddHighlights(media_id, ()))
     assert clips(imported) == [] and len(prompts.errors) == 2
+
+
+def test_change_format_fills_and_undoes_in_one_step(imported, prompts):
+    media_id = project(imported).media[0].media_id
+    imported.run_timeline(AddMediaToTimeline(media_id, duration=100))
+
+    assert imported.change_format(Resolution.VERTICAL_FULL_HD, fill=True)
+
+    video = next(c for c in clips(imported) if c.kind == "video")
+    assert project(imported).resolution == Resolution.VERTICAL_FULL_HD
+    assert video.zoom.base == 317 and imported.history.undo_label == "mudar formato"
+    imported.undo()
+    video = next(c for c in clips(imported) if c.kind == "video")
+    assert project(imported).resolution == Resolution.FULL_HD and not video.framed
+    imported.redo()
+    assert project(imported).resolution == Resolution.VERTICAL_FULL_HD
+
+
+def test_change_format_without_fill_keeps_the_clips(imported):
+    media_id = project(imported).media[0].media_id
+    imported.run_timeline(AddMediaToTimeline(media_id, duration=100))
+    imported.change_format(Resolution.SQUARE_1080, fill=False)
+    assert project(imported).resolution == Resolution.SQUARE_1080
+    assert not any(c.framed for c in clips(imported))

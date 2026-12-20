@@ -9,6 +9,7 @@ from tests.unit.domain.test_adjustments import add, media, project, video
 from app.application.commands.timeline import SetAnimation, SetFraming, SplitClip, execute
 from app.application.use_cases import build_render_plan, build_still_plan
 from app.domain.errors import DomainValidationError
+from app.domain.project import Resolution
 from app.domain.timeline import (
     CENTER_FOCUS,
     FIT_ZOOM,
@@ -126,4 +127,11 @@ def test_plan_carries_framing_and_still_plan_needs_it():
     (segment,) = build_render_plan(target).video
     assert (segment.zoom, segment.focus_y) == (317, 400)
     assert segment.focus_x_keys == pan.keyframes and segment.framed
+    assert build_still_plan(target, 10) is not None
+
+
+def test_still_plan_when_the_source_shape_differs_from_the_canvas():
+    target = setup()  # 1920x1080 num projeto Full HD: o player já mostra certo
+    assert build_still_plan(target, 10) is None
+    target.change_resolution(Resolution.VERTICAL_FULL_HD)  # bordas pretas na exportação
     assert build_still_plan(target, 10) is not None

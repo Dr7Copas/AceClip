@@ -18,6 +18,7 @@ from app.domain.timeline.adjustments import (
     cover_zoom,
     validate_speed,
 )
+from app.domain.timeline.canvas import fill_canvas
 from app.domain.timeline.model import (
     Clip,
     Timeline,
@@ -72,6 +73,7 @@ __all__ = [
     "cover_zoom",
     "delete_clip",
     "drop_invalid_transitions",
+    "fill_canvas",
     "max_duration_frames",
     "move_clip",
     "new_id",

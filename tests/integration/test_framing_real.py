@@ -24,6 +24,7 @@ from app.domain.timeline import (
     Transition,
     TransitionKind,
     cover_zoom,
+    fill_canvas,
 )
 from app.infrastructure.ffmpeg import FFmpegRenderer
 
@@ -172,3 +173,21 @@ def test_animated_zoom_grows_smoothly_from_fit_to_cover(binaries, red_blue, tmp_
     assert edges[0] == pytest.approx(270, abs=2)  # 540 - 1080 x 25%
     assert edges[-1] == 0
     assert all(later <= earlier for earlier, later in pairwise(edges))
+
+
+def test_wide_project_converted_to_vertical_fills_the_screen(binaries, red_blue, tmp_path):
+    project = project_with(
+        binaries, [(red_blue, 30)], rate=FrameRate.FPS_30, resolution=Resolution.HD_720
+    )
+    old = (project.resolution.width, project.resolution.height)
+    project.change_resolution(Resolution.VERTICAL_FULL_HD)
+    project.set_timeline(fill_canvas(project.timeline, project.media_by_id, old, (1080, 1920)))
+
+    output = export(binaries, project, tmp_path / "vertical.mp4")
+
+    streams, _ = probe(binaries, output)
+    assert (streams["video"]["width"], streams["video"]["height"]) == (1080, 1920)
+    # foco no centro: o meio da gravação, vermelho à esquerda e azul à direita, sem bordas
+    for x, y, expected in ((100, 956, "vermelho"), (980, 956, "azul"), (0, 0, "vermelho"),
+                           (1072, 1912, "azul")):  # fmt: skip
+        assert color_name(rgb_at(binaries, output, 10, x, y)) == expected

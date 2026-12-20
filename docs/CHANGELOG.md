@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 4 — Etapa 4.5 (saída vertical)
+- **Arquivo → Formato do projeto…** troca a resolução de um projeto aberto (ex.: de 16:9 para a predefinição vertical Shorts, TikTok e Reels, 1080×1920) num só passo de desfazer. **Preencher a tela** (marcado quando a proporção muda) faz os clipes sem enquadramento próprio cobrirem a nova tela.
+- O preview pausado mostra o quadro exato quando a gravação tem outra proporção que a tela (antes aparecia sem as bordas pretas da exportação).
+- 14 novos testes.
+
 ### Fase 4 — Etapa 4.4 (enquadrar)
 - Zoom e ponto de foco por clipe de vídeo, animáveis com keyframes: **Preencher a tela** calcula o zoom que cobre um projeto de outra proporção (ex.: 16:9 num vertical). Aplicados na exportação e no quadro exato do preview pausado.
 - Formato do projeto na versão 4; projetos v3 abrem sem mudança visível (cópia `.v3-backup` antes de regravar).

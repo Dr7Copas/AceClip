@@ -2,12 +2,19 @@
 
 ## Não lançado
 
+### Fase 4 — Etapa 4.9 (legendas na tela)
+- As legendas são gravadas no vídeo exportado: letras brancas com contorno, a palavra que está sendo dita em laranja dourado, tamanho e posição ajustados para vídeo deitado ou em pé.
+- No preview: pausado, o quadro mostra a legenda exatamente como sai; tocando, ela aparece numa faixa logo abaixo do vídeo.
+- Fonte Anton (licença livre SIL OFL 1.1) incluída no app, com a licença em `resources/subtitles/fonts/OFL.txt`.
+- Texto digitado sai literal: chaves e barras não viram comandos de formatação.
+- 29 novos testes, incluindo a exportação pelo serviço montado na abertura do app e exportações reais que conferem a legenda quadro a quadro (29,97 e 30 quadros/s, deitado e em pé).
+
 ### Fase 4 — Etapa 4.8 (legendas no projeto)
 - Aba **Legendas**: **Gerar da fala** cria legendas curtas para os trechos das gravações que estão na timeline (numa gravação já analisada nos Destaques sai na hora). Dá para ir até cada legenda, editar o texto (com quebra de linha), ajustar início e fim e remover; tudo com desfazer.
 - As legendas acompanham os clipes: cortar, mover ou acelerar depois não as desalinha.
 - Formato do projeto na versão 5; projetos v4 abrem sem mudança (cópia `.v4-backup` antes de regravar).
 - Legendas de trechos que saíram da timeline ficam avisadas na aba, com um botão para removê-las.
-- Ainda não aparecem no preview nem na exportação (Etapa 4.9).
+- Ainda não apareciam no preview nem na exportação (passaram a aparecer na Etapa 4.9).
 - 37 novos testes, incluindo legendas geradas pelo Whisper real num clipe cortado e movido.
 
 ### Fase 4 — Etapa 4.7 (transcrição)

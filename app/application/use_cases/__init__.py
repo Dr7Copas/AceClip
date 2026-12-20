@@ -2,6 +2,7 @@ from app.application.use_cases.captions import (
     CaptionGenerator,
     CaptionRequest,
     caption_requests,
+    placed_captions,
 )
 from app.application.use_cases.export import ExportService
 from app.application.use_cases.highlights import HighlightFinder, locate_in_timeline
@@ -24,7 +25,11 @@ from app.application.use_cases.projects import (
     ProjectUseCases,
     SaveResult,
 )
-from app.application.use_cases.render_plan import build_render_plan, build_still_plan
+from app.application.use_cases.render_plan import (
+    build_render_plan,
+    build_still_plan,
+    caption_cues,
+)
 from app.application.use_cases.workspace import Workspace, WorkspaceListener, safe_file_name
 
 __all__ = [
@@ -50,9 +55,11 @@ __all__ = [
     "WorkspaceListener",
     "build_render_plan",
     "build_still_plan",
+    "caption_cues",
     "caption_requests",
     "locate_in_timeline",
     "next_boundary",
+    "placed_captions",
     "preview_at",
     "safe_file_name",
 ]

@@ -7,6 +7,7 @@ expostos via ``AppContext``, em vez de instanciados por widgets.
 
 import logging
 import os
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -100,6 +101,12 @@ def model_manager(environ: Mapping[str, str], paths: AppPaths) -> ModelManager:
     return manager
 
 
+def fonts_folder() -> Path:
+    """Fontes empacotadas (legendas): ao lado do código, ou na pasta do executável."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
+    return base / "resources" / "subtitles" / "fonts"
+
+
 def _highlights(binaries, models: ModelManager, paths: AppPaths) -> HighlightFinder:
     if not has_filter(binaries.ffmpeg, "whisper"):
         _logger.warning("FFmpeg sem o filtro whisper: destaques desabilitados")
@@ -140,7 +147,13 @@ def _media_services(
     return _MediaServices(
         MediaImporter(FFprobeMediaProber(binaries.ffprobe)),
         FFmpegThumbnailer(binaries.ffmpeg, paths.cache_dir),
-        ExportService(FFmpegRenderer(binaries.ffmpeg)),
+        ExportService(
+            FFmpegRenderer(
+                binaries.ffmpeg,
+                fonts=fonts_folder(),
+                captions_supported=has_filter(binaries.ffmpeg, "ass"),
+            )
+        ),
         FFmpegWaveforms(binaries.ffmpeg, paths.cache_dir),
         _highlights(binaries, models, paths),
     )

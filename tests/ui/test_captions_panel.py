@@ -62,6 +62,9 @@ def test_generate_edit_retime_remove_and_undo(qtbot, make_window, prompts):
     panel.seek_button.click()
     view = window.editor_screen.timeline_panel.view
     assert view.playhead == 50 + 75  # 3 s a 25 fps
+    preview = window.editor_screen.preview_panel  # faixa do preview mostra a legenda
+    qtbot.waitUntil(lambda: preview.caption_label.text() == "Nossa, pessoal!", timeout=WAIT_MS)
+    assert not preview.caption_label.isHidden()
 
     panel.text_edit.setPlainText("Nossa,\nque jogada!")
     panel.end_spin.setValue(6.5)

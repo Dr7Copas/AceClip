@@ -64,6 +64,7 @@ from app.ui.dialogs.format_dialog import FormatChoice, FormatDialog
 from app.ui.highlights import HighlightsController
 from app.ui.models import ModelsController, ModelsDialog
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
+from app.ui.preview.captions import LiveCaptions
 from app.ui.preview.exact import ExactFrames
 from app.ui.screens import EditorScreen, StartScreen
 from app.ui.style import WINDOW_STYLESHEET
@@ -231,6 +232,10 @@ class MainWindow(QMainWindow):
         self.preview.frame_changed.connect(view.set_playhead)
         self.preview.playing_changed.connect(panel.set_playing)
         self.preview.message_changed.connect(panel.show_message)
+        self.live_captions = LiveCaptions(self)
+        self.preview.state_changed.connect(self.live_captions.update)
+        self.live_captions.text_changed.connect(panel.show_caption)
+        self.live_captions.available_changed.connect(panel.set_captions_available)
 
     # --- exportação ---
     def _create_status_bar(self) -> None:

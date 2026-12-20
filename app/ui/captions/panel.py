@@ -28,8 +28,8 @@ from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
 HINT = (
     "Gere as legendas da fala das gravações que estão na timeline. Elas ficam presas ao que "
-    "foi dito: cortar, mover ou acelerar o clipe não as desalinha. Ainda não aparecem no "
-    "preview nem no vídeo exportado (próxima etapa)."
+    "foi dito: cortar, mover ou acelerar o clipe não as desalinha. Na exportação elas são "
+    "gravadas sobre o vídeo; pause o preview para ver exatamente como ficam."
 )
 
 

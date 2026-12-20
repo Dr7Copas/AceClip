@@ -4,11 +4,15 @@ A regra de qual vídeo aparece é a mesma do preview (``clip_at``), para os dois
 discordarem. Todos os clipes de áudio são misturados.
 """
 
+from bisect import bisect_right
 from itertools import pairwise
 
+from app.application.use_cases.captions import placed_captions
 from app.application.use_cases.preview import clip_at
 from app.domain.export.plan import (
     AudioPiece,
+    CaptionCue,
+    CueWord,
     RenderError,
     RenderPlan,
     TransitionSegment,
@@ -47,8 +51,42 @@ def build_render_plan(project: AceClipProject) -> RenderPlan:
         for clip in track.clips
     )
     return RenderPlan(
-        rate, project.resolution.width, project.resolution.height, total, video, audio
+        rate,
+        project.resolution.width,
+        project.resolution.height,
+        total,
+        video,
+        audio,
+        captions=caption_cues(project),
     )
+
+
+_cues_cache: list = [None, ()]  # posições de origem, resultado
+
+
+def caption_cues(project: AceClipProject) -> tuple[CaptionCue, ...]:
+    """Legendas do projeto como aparecem na timeline, em quadros, na ordem de entrada
+    (guardadas para o último estado, como ``placed_captions``)."""
+    placed = placed_captions(project)
+    if _cues_cache[0] is placed:
+        return _cues_cache[1]
+    cues = _cues(placed, project.timeline.duration)
+    _cues_cache[:] = [placed, cues]
+    return cues
+
+
+def _cues(placed, total: int) -> tuple[CaptionCue, ...]:
+    cues = []
+    for item in sorted(placed, key=lambda p: (p.start, p.end)):
+        cue = CaptionCue(
+            item.start,
+            item.end,
+            item.caption.text,
+            tuple(CueWord(w.start, w.end, w.text) for w in item.words),
+        ).shifted(0, total)
+        if cue is not None:
+            cues.append(cue)
+    return tuple(cues)
 
 
 def video_segments(
@@ -150,21 +188,33 @@ def _segment(
 def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     """Plano de um quadro só, para o preview pausado mostrar o que a exportação fará.
 
-    None quando o quadro não precisa disso: sem transição, cor, fade ou enquadramento, e
-    com a mesma proporção da tela, o player já mostra certo."""
+    None quando o quadro não precisa disso: sem transição, cor, fade, enquadramento nem
+    legenda, e com a mesma proporção da tela, o player já mostra certo."""
+    cues = caption_cues(project)
+    last = bisect_right([c.start for c in cues], frame) if cues else 0
+    showing = tuple(c for c in cues[:last] if frame < c.end)
 
     def plan(segment, frames: int, index: int) -> RenderPlan:
         size = project.resolution
+        origin = frame - index
+        cues = (cue.shifted(origin, frames) for cue in showing)
         return RenderPlan(
-            project.frame_rate, size.width, size.height, frames, (segment,), (), index
+            project.frame_rate,
+            size.width,
+            size.height,
+            frames,
+            (segment,),
+            (),
+            index,
+            tuple(cue for cue in cues if cue is not None),
         )
 
     for start, segment in video_segments(project) if project.timeline.has_clips else ():
         if isinstance(segment, TransitionSegment) and start <= frame < start + segment.frames:
             return plan(segment, segment.frames, frame - start)
     clip = clip_at(project.timeline, TrackKind.VIDEO, frame, topmost=True)
-    if clip is None:
-        return None
+    if clip is None:  # legenda de um clipe só de áudio aparece sobre a tela preta
+        return plan(VideoSegment(1), 1, 0) if showing else None
     offset = frame - clip.start
     colored = any(v.base or v.keyframes for v in (clip.brightness, clip.contrast, clip.saturation))
     fading = offset < clip.fade_in or clip.duration - offset <= clip.fade_out
@@ -173,7 +223,7 @@ def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     size = project.resolution
     # proporção diferente da tela: o player não mostra as bordas pretas da exportação
     other_shape = width * size.height != height * size.width
-    if not (colored or fading or clip.framed or other_shape):
+    if not (colored or fading or clip.framed or other_shape or showing):
         return None
     source = project.media_by_id[clip.media_id]
     return plan(_segment(source, clip, frame, 1, project.frame_rate), 1, 0)

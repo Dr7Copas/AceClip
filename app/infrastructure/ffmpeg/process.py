@@ -35,7 +35,10 @@ _CREATION_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == 
 
 
 def run_command(
-    args: Sequence[str], timeout: float, check_cancelled: CancelCheck | None = None
+    args: Sequence[str],
+    timeout: float,
+    check_cancelled: CancelCheck | None = None,
+    cwd: Path | None = None,
 ) -> CommandResult:
     """Executa ``args`` (lista de argumentos, nunca string de shell) e captura a saída.
 
@@ -52,6 +55,7 @@ def run_command(
             encoding="utf-8",
             errors="replace",
             creationflags=_CREATION_FLAGS,
+            cwd=cwd,
         )
     except OSError as error:
         raise CommandError(f"Não foi possível executar {args[0]}: {error}") from error

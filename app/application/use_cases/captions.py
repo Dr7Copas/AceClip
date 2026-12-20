@@ -9,7 +9,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
-from app.domain.captions import Caption, CaptionParams, captions_from_transcript
+from app.domain.captions import (
+    Caption,
+    CaptionParams,
+    PlacedCaption,
+    captions_from_transcript,
+    captions_on_timeline,
+)
 from app.domain.highlights import AnalysisError
 from app.domain.media import MediaSource
 from app.domain.project import AceClipProject
@@ -112,3 +118,19 @@ def _merged(spans: list[tuple[float, float]]) -> tuple[tuple[float, float], ...]
         else:
             result.append((start, end))
     return tuple(result)
+
+
+_placed_cache: list = [None, None, None, ()]  # timeline, legendas, taxa, resultado
+
+
+def placed_captions(project: AceClipProject) -> tuple[PlacedCaption, ...]:
+    """``captions_on_timeline`` do projeto, guardado para o último estado: a aba, o preview
+    e o quadro exato pedem o mesmo resultado a cada passo do cursor, e numa live inteira
+    ele custa dezenas de milissegundos. Timeline e legendas são trocadas a cada edição
+    (nunca alteradas), então a identidade basta como chave."""
+    timeline, captions, rate, placed = _placed_cache
+    if timeline is project.timeline and captions is project.captions and rate is project.frame_rate:
+        return placed
+    placed = tuple(captions_on_timeline(project.timeline, project.captions, project.frame_rate))
+    _placed_cache[:] = [project.timeline, project.captions, project.frame_rate, placed]
+    return placed

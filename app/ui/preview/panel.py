@@ -51,8 +51,27 @@ class PreviewPanel(QWidget):
         self._still: QPixmap | None = None
         self._video: QWidget | None = None
         self._showing_video = False
+        # Legenda com o vídeo tocando, numa faixa abaixo dele: no Windows o vídeo do Qt é uma
+        # janela nativa e nada desenhado por cima aparece. Pausado, o quadro exato já vem com
+        # a legenda gravada, como na exportação.
+        self.caption_label = QLabel()
+        self.caption_label.setObjectName("liveCaption")
+        self.caption_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.caption_label.setWordWrap(True)
+        self.caption_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.caption_label.setStyleSheet(
+            "background: #000000; color: #ffffff; font-size: 15px; font-weight: 800;"
+            "padding: 2px 8px;"
+        )
+        self.caption_label.setToolTip(
+            "Legenda do momento. Na exportação ela é gravada sobre o vídeo; pause para ver "
+            "exatamente como fica."
+        )
+        self.caption_label.hide()
+        self._caption = ""
         self.stack.setMinimumHeight(120)
         layout.addWidget(self.stack, 1)
+        layout.addWidget(self.caption_label)
 
         bar = QHBoxLayout()
         self.time_label = QLabel()
@@ -99,6 +118,17 @@ class PreviewPanel(QWidget):
         self._still = None
         self._refresh()
 
+    def set_captions_available(self, available: bool) -> None:
+        """Reserva a faixa só em projetos com legendas (o vídeo não pula a cada frase)."""
+        if available:
+            metrics = self.caption_label.fontMetrics()
+            self.caption_label.setFixedHeight(metrics.lineSpacing() * 2 + 8)
+        self.caption_label.setVisible(available)
+
+    def show_caption(self, text: str) -> None:
+        self._caption = text
+        self._refresh()
+
     def _refresh(self) -> None:
         if not self._showing_video:
             self.stack.setCurrentWidget(self.message_label)
@@ -107,6 +137,8 @@ class PreviewPanel(QWidget):
             self._fit_still()
         else:
             self.stack.setCurrentWidget(self._video)
+        # pausado com o quadro exato, a legenda já está na imagem
+        self.caption_label.setText(self._caption if self._still is None else "")
 
     def _fit_still(self) -> None:
         if self._still is not None:

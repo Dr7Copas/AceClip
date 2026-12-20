@@ -7,8 +7,13 @@ from PySide6.QtCore import QObject
 
 from app.application.ports import UserPrompts
 from app.application.task_manager import TaskContext, TaskHandle
-from app.application.use_cases import CaptionGenerator, Workspace, caption_requests
-from app.domain.captions import Caption, PlacedCaption, captions_on_timeline
+from app.application.use_cases import (
+    CaptionGenerator,
+    Workspace,
+    caption_requests,
+    placed_captions,
+)
+from app.domain.captions import Caption, PlacedCaption
 from app.domain.errors import DomainValidationError
 from app.ui.captions.panel import HINT, CaptionsPanel
 from app.ui.tasks import TaskRunner
@@ -59,7 +64,7 @@ class CaptionsController(QObject):
             self.panel.set_outside(0)
         else:
             project = document.project
-            placed = captions_on_timeline(project.timeline, project.captions, project.frame_rate)
+            placed = placed_captions(project)
             self.panel.show_captions(placed, project.frame_rate)
             shown = {p.caption.caption_id for p in placed}
             self._outside = tuple(

@@ -9,6 +9,7 @@ import contextlib
 import hashlib
 import logging
 import os
+import shutil
 import tempfile
 import uuid
 from collections.abc import Callable
@@ -24,6 +25,7 @@ from app.domain.export.plan import (
     VideoSegment,
 )
 from app.domain.timeline.adjustments import AnimatedValue, Interpolation
+from app.infrastructure.ffmpeg.captions_ass import FONT_FILE, ass_document
 from app.infrastructure.ffmpeg.process import (
     CancelCheck,
     CommandError,
@@ -41,6 +43,12 @@ VIDEO_PRESET = "medium"
 AUDIO_BITRATE = "192k"
 MAX_COMMAND_CHARS = 30_000
 _SEEK_MARGIN = Fraction(1)  # lê um pouco além do trecho; os filtros cortam no quadro exato
+# Nomes relativos à pasta de trabalho (o FFmpeg roda nela): um caminho do Windows, com
+# "C:", precisaria de escapes frágeis dentro do grafo.
+CAPTIONS_FILE = "legendas.ass"
+FONTS_FOLDER = "fontes"
+NO_CAPTIONS = "Este FFmpeg não grava legendas (falta o filtro ass, do libass)."
+NO_FONT = "A fonte das legendas não foi encontrada na instalação do AceClip."
 
 _logger = logging.getLogger(__name__)
 
@@ -51,11 +59,29 @@ class FFmpegRenderer:
         ffmpeg: Path,
         runner: CommandRunner = run_command,
         streamer: Callable = run_streaming,
+        *,
+        fonts: Path | None = None,
+        captions_supported: bool = True,
     ) -> None:
         self._ffmpeg = ffmpeg
         self._runner = runner
         self._streamer = streamer
         self._checked = False
+        self._fonts = fonts
+        self._captions_supported = captions_supported
+
+    def _captions(self, plan: RenderPlan, work: Path) -> str:
+        """Escreve o ASS e a fonte na pasta de trabalho; devolve o texto (para o cache)."""
+        if not self._captions_supported:
+            raise RenderError(NO_CAPTIONS)
+        font = None if self._fonts is None else self._fonts / FONT_FILE
+        if font is None or not font.is_file():
+            raise RenderError(NO_FONT)
+        document = ass_document(plan)
+        (work / CAPTIONS_FILE).write_text(document, encoding="utf-8")
+        (work / FONTS_FOLDER).mkdir(exist_ok=True)
+        shutil.copyfile(font, work / FONTS_FOLDER / FONT_FILE)
+        return document
 
     def check_encoder(self, check_cancelled: CancelCheck | None = None) -> None:
         """Codifica de verdade uma fração de segundo, como a exportação faz (grafo lido de
@@ -103,7 +129,9 @@ class FFmpegRenderer:
             stats = [s.path.stat() for s in plan.media_sources()]
         except OSError as error:
             raise RenderError("Arquivo de mídia inacessível.") from error
-        identity = (inputs, filters, [(st.st_size, st.st_mtime_ns) for st in stats])
+        # o grafo só cita o arquivo de legendas: o conteúdo entra na chave
+        captions = ass_document(plan) if plan.captions else ""
+        identity = (inputs, filters, [(st.st_size, st.st_mtime_ns) for st in stats], captions)
         key = hashlib.sha256(repr(identity).encode("utf-8")).hexdigest()[:32]
         target = folder / f"{key}.png"
         if target.is_file():
@@ -115,6 +143,10 @@ class FFmpegRenderer:
             with tempfile.TemporaryDirectory(prefix="aceclip-still-") as work:
                 graph = Path(work) / "filtros.txt"
                 graph.write_text(filters, encoding="utf-8")
+                extra = {}
+                if plan.captions:
+                    self._captions(plan, Path(work))
+                    extra["cwd"] = Path(work)
                 args = [str(self._ffmpeg), "-v", "error", "-nostdin", "-y"]
                 for one in inputs:
                     args += one
@@ -122,7 +154,7 @@ class FFmpegRenderer:
                     "-/filter_complex", str(graph), "-map", "[still]",
                     "-frames:v", "1", "-f", "image2", "-update", "1", str(temporary),
                 ]  # fmt: skip
-                result = self._runner(args, STILL_TIMEOUT_SECONDS, check_cancelled)
+                result = self._runner(args, STILL_TIMEOUT_SECONDS, check_cancelled, **extra)
             if result.returncode != 0 or not temporary.is_file():
                 _logger.warning("Quadro do preview falhou: %s", result.stderr.strip()[-400:])
                 raise RenderError("Não foi possível gerar o quadro do preview.")
@@ -147,6 +179,10 @@ class FFmpegRenderer:
             graph = Path(folder) / "filtros.txt"
             inputs, filters, has_audio = build_graph(plan)
             graph.write_text(filters, encoding="utf-8")
+            extra = {}
+            if plan.captions:
+                self._captions(plan, Path(folder))
+                extra["cwd"] = Path(folder)
             args = build_args(self._ffmpeg, plan, inputs, graph, has_audio, temporary)
             if sum(len(arg) + 3 for arg in args) > MAX_COMMAND_CHARS:
                 raise RenderError(
@@ -160,7 +196,7 @@ class FFmpegRenderer:
                     on_progress(min(int(value), plan.total_frames))
 
             try:
-                result = self._streamer(args, on_line, check_cancelled)
+                result = self._streamer(args, on_line, check_cancelled, **extra)
                 if result.returncode != 0:
                     _logger.error("Exportação falhou: %s", result.stderr[-4000:])
                     detail = result.stderr.strip().splitlines()[-1:] or ["sem detalhes"]
@@ -214,7 +250,10 @@ def build_graph(plan: RenderPlan) -> tuple[list[list[str]], str, bool]:
         else:
             chains.append(_video_chain(plan, segment, rate, add_input) + f"[{label}]")
         video_labels.append(f"[{label}]")
-    chains.append(f"{''.join(video_labels)}concat=n={len(video_labels)}:v=1:a=0[video]")
+    joined = "[base]" if plan.captions else "[video]"
+    chains.append(f"{''.join(video_labels)}concat=n={len(video_labels)}:v=1:a=0{joined}")
+    if plan.captions:
+        chains.append(f"[base]ass=filename={CAPTIONS_FILE}:fontsdir={FONTS_FOLDER}[video]")
 
     audio_labels = []
     for number, piece in enumerate(plan.audio):

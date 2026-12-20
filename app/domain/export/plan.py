@@ -78,6 +78,35 @@ class AudioPiece:
 
 
 @dataclass(frozen=True)
+class CueWord:
+    start: int  # quadros do plano
+    end: int
+    text: str
+
+
+@dataclass(frozen=True)
+class CaptionCue:
+    """Legenda na tela nos quadros [start, end) do plano; ``words`` (pode ser vazio) dá o
+    tempo de cada palavra, na ordem do texto, para destacar a que está sendo dita."""
+
+    start: int
+    end: int
+    text: str
+    words: tuple[CueWord, ...] = ()
+
+    def shifted(self, origin: int, frames: int) -> "CaptionCue | None":
+        """A mesma legenda num plano que começa no quadro ``origin`` e tem ``frames`` quadros."""
+        start, end = max(0, self.start - origin), min(frames, self.end - origin)
+        if end <= start:
+            return None
+        words = []
+        for word in self.words:
+            first = min(end, max(start, word.start - origin))
+            words.append(CueWord(first, max(first, min(end, word.end - origin)), word.text))
+        return CaptionCue(start, end, self.text, tuple(words))
+
+
+@dataclass(frozen=True)
 class RenderPlan:
     frame_rate: FrameRate
     width: int
@@ -86,6 +115,7 @@ class RenderPlan:
     video: tuple[VideoSegment | TransitionSegment, ...]
     audio: tuple[AudioPiece, ...]
     still_index: int = 0  # quadro escolhido num plano de imagem parada
+    captions: tuple[CaptionCue, ...] = ()  # gravadas sobre a imagem, por cima de tudo
 
     def media_sources(self) -> tuple[MediaSource, ...]:
         """Arquivos usados, sem repetição."""

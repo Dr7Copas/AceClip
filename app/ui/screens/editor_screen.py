@@ -2,10 +2,11 @@
 timeline embaixo."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QSplitter, QTabWidget, QVBoxLayout, QWidget
 
 from app.application.use_cases import ProjectDocument
 from app.domain.project import AceClipProject
+from app.ui.highlights import HighlightsPanel
 from app.ui.preview.panel import PreviewPanel
 from app.ui.screens.inspector import Inspector
 from app.ui.screens.media_panel import MediaPanel
@@ -19,16 +20,21 @@ class EditorScreen(QWidget):
         layout.setContentsMargins(6, 6, 6, 0)
 
         self.media_panel = MediaPanel()
+        self.highlights_panel = HighlightsPanel()
+        self.left_tabs = QTabWidget()
+        self.left_tabs.addTab(self.media_panel, "Mídia")
+        self.left_tabs.addTab(self.highlights_panel, "Destaques")
+        self.left_tabs.setDocumentMode(True)
         self.preview_panel = PreviewPanel()
         self.inspector = Inspector()
         self.timeline_panel = TimelinePanel()
-        self.media_panel.setMinimumWidth(250)
+        self.left_tabs.setMinimumWidth(250)
         self.preview_panel.setMinimumWidth(320)
         self.inspector.setMinimumWidth(220)
 
         top = QSplitter(Qt.Orientation.Horizontal)
         for widget, stretch in (
-            (self.media_panel, 2),
+            (self.left_tabs, 2),
             (self.preview_panel, 5),
             (self.inspector, 2),
         ):

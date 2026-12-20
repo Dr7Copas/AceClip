@@ -1,5 +1,5 @@
 from app.application.use_cases.export import ExportService
-from app.application.use_cases.highlights import HighlightFinder
+from app.application.use_cases.highlights import HighlightFinder, locate_in_timeline
 from app.application.use_cases.media_import import (
     ImportBatch,
     ImportFailure,
@@ -40,6 +40,7 @@ __all__ = [
     "WorkspaceListener",
     "build_render_plan",
     "build_still_plan",
+    "locate_in_timeline",
     "next_boundary",
     "preview_at",
     "safe_file_name",

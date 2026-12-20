@@ -32,6 +32,7 @@ from app.application.ports import ThumbnailProvider, UserPrompts, WaveformProvid
 from app.application.task_manager import TaskContext, TaskHandle, TaskManager, TaskProgress
 from app.application.use_cases import (
     ExportService,
+    HighlightFinder,
     ImportBatch,
     MediaImporter,
     PreferencesOperationError,
@@ -53,6 +54,7 @@ from app.ui.dialogs import (
     SettingsChoice,
     SettingsDialog,
 )
+from app.ui.highlights import HighlightsController
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.exact import ExactFrames
 from app.ui.screens import EditorScreen, StartScreen
@@ -108,6 +110,8 @@ class MainWindow(QMainWindow):
         preview_player: PreviewPlayer | None = None,
         export: ExportService | None = None,
         export_tasks: TaskManager | None = None,
+        highlights: HighlightFinder | None = None,
+        analysis_tasks: TaskManager | None = None,
         stills_folder: Path | None = None,
     ) -> None:
         super().__init__()
@@ -154,6 +158,19 @@ class MainWindow(QMainWindow):
         )
         self._connect_preview()
         self.editor_screen.timeline_panel.view.set_visuals(self.clip_visuals)
+        self.highlights = HighlightsController(
+            self.editor_screen.highlights_panel,
+            highlights or HighlightFinder(None, "Análise indisponível."),
+            TaskRunner(analysis_tasks or tasks, self),
+            self.workspace,
+            self.editor_screen.timeline_panel.view,
+            self,
+        )
+        self.editor_screen.media_panel.media_list.currentItemChanged.connect(
+            lambda *_: self.highlights.select_media(
+                self.editor_screen.media_panel.selected_media_id()
+            )
+        )
         self._connect_exact_frames(stills_folder)
         self._create_status_bar()
         self._create_actions()
@@ -626,6 +643,7 @@ class MainWindow(QMainWindow):
             self.cancel_import()
             self._reset_thumbnails()
             self.clip_visuals.reset()
+            self.highlights.reset()
             self.preview.clear()
             self._media_check_request += 1  # respostas do projeto anterior não valem mais
             self.editor_screen.timeline_panel.reset()
@@ -636,6 +654,7 @@ class MainWindow(QMainWindow):
         self._update_import_controls()
         self._update_export_action()
         self._update_history_actions()
+        self.highlights.refresh()
         if document is None:
             self.setWindowTitle(APP_TITLE)
             self.setWindowModified(False)

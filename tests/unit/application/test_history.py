@@ -189,3 +189,29 @@ def test_restore_refuses_a_state_that_breaks_the_rules(imported):
         current.restore(broken, clock=lambda: datetime(2030, 1, 1, tzinfo=UTC))
 
     assert current.media and current.modified_at == stamp
+
+
+def test_highlights_go_to_the_end_in_source_order_as_one_step(imported, prompts):
+    from fractions import Fraction
+
+    from app.application.commands.timeline import AddHighlights
+    from app.domain.timeline import TrackKind
+
+    media_id = project(imported).media[0].media_id
+    ranges = ((Fraction(40), Fraction(50)), (Fraction(10), Fraction(31, 2)))
+    assert imported.run_timeline(AddHighlights(media_id, ranges))
+
+    video = [c for c in clips(imported) if c.kind is TrackKind.VIDEO]
+    assert [(c.start, c.duration, c.source_in) for c in video] == [
+        (0, 165, Fraction(10)),
+        (165, 300, Fraction(40)),
+    ]
+    assert len(clips(imported)) == 4  # cada trecho com seu áudio vinculado
+    assert imported.history.undo_label == "adicionar destaques"
+    imported.undo()
+    assert clips(imported) == []
+
+    late = AddHighlights(media_id, ((Fraction(70), Fraction(80)),))  # passa do fim (75 s)
+    assert not imported.run_timeline(late)
+    assert not imported.run_timeline(AddHighlights(media_id, ()))
+    assert clips(imported) == [] and len(prompts.errors) == 2

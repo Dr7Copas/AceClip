@@ -77,6 +77,14 @@ QSplitter::handle {{ background: {BACKGROUND}; }}
 QSplitter::handle:horizontal {{ width: 6px; }}
 QSplitter::handle:vertical {{ height: 6px; }}
 QScrollArea {{ border: 0; }}
+QTabWidget::pane {{ border: 0; }}
+QTabBar::tab {{
+    background: {PANEL}; color: {MUTED}; padding: 6px 14px; margin-right: 2px;
+    border-top-left-radius: 6px; border-top-right-radius: 6px;
+    border-bottom: 2px solid transparent;
+}}
+QTabBar::tab:hover {{ color: {TEXT}; }}
+QTabBar::tab:selected {{ color: {TEXT}; border-bottom-color: {ACCENT}; }}
 QScrollBar:horizontal {{ background: {PANEL}; height: 12px; }}
 QScrollBar:vertical {{ background: {PANEL}; width: 12px; }}
 QScrollBar::handle {{ background: {HOVER}; border-radius: 5px; min-width: 30px; min-height: 30px; }}

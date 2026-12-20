@@ -49,3 +49,38 @@ def test_unavailable_without_ffmpeg_and_cancel_after_measuring():
 
     with pytest.raises(Cancelled):
         HighlightFinder(FakeAnalyzer()).find(media(), check_cancelled=cancel)
+
+
+def test_locate_follows_speed_and_skips_other_media(prober):
+    from fractions import Fraction
+    from pathlib import Path as P
+
+    from app.application.commands.timeline import AddMediaToTimeline, SetSpeed
+    from app.application.use_cases import (
+        MediaImporter,
+        ProjectUseCases,
+        Workspace,
+        locate_in_timeline,
+    )  # fmt: skip
+    from app.domain.project import FrameRate, Resolution
+    from app.infrastructure.project_files import JsonProjectRepository
+
+    class Prompts:
+        def show_error(self, *a):
+            raise AssertionError(a)
+
+    ws = Workspace(ProjectUseCases(JsonProjectRepository()), Prompts())
+    ws.new_project("P", FrameRate.PAL_25, Resolution.HD_720)
+    ws.add_media(ws.document, MediaImporter(prober).read([P("C:/a.mp4"), P("C:/b.mp4")]).sources)
+    a, b = (m.media_id for m in ws.document.project.media)
+    ws.run_timeline(AddMediaToTimeline(b, duration=250))
+    ws.run_timeline(AddMediaToTimeline(a, source_in=Fraction(20), duration=250))
+    project = ws.document.project
+    clip_a = next(c for c in project.timeline.tracks[0].clips if c.media_id == a)
+    assert locate_in_timeline(project, a, Fraction(24)) == (clip_a.clip_id, 250 + 100)
+    assert locate_in_timeline(project, a, Fraction(31)) is None  # depois do trecho
+    assert locate_in_timeline(project, a, Fraction(5)) is None  # antes
+    ws.run_timeline(SetSpeed(clip_a.clip_id, Fraction(2)))
+    project = ws.document.project
+    clip_a = next(c for c in project.timeline.tracks[0].clips if c.media_id == a)
+    assert locate_in_timeline(project, a, Fraction(24)) == (clip_a.clip_id, 250 + 50)

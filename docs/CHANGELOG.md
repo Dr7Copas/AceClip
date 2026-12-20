@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 4 — Etapa 4.3 (painel de sugestões)
+- Aba Destaques ao lado de Mídia: analisar a mídia selecionada (com progresso e cancelamento), lista com nota e motivos, marcar e adicionar à timeline (um passo de desfazer), ver o trecho na timeline, criar marcador no pico e descartar.
+- A pontuação da 4.2 foi reprovada na conferência com a live de teste (nenhum dos 5 primeiros trechos era destaque).
+- 15 novos testes.
+
 ### Fase 4 — Etapa 4.2 (pontuação de destaques)
 - Análise de volume, silêncios e trocas de cena numa passada (68 s para 100 min, com cache) e sugestões de destaques com nota e motivos; ainda sem interface (Etapa 4.3).
 - Pastas temporárias dos testes só ficam no disco quando o teste falha (`tmp_path_retention_policy`).

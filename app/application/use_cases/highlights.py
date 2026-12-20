@@ -1,10 +1,28 @@
 """Sugere destaques de uma mídia: mede os sinais (porta) e pontua (domínio)."""
 
 from collections.abc import Callable
+from fractions import Fraction
 
 from app.application.ports.media_analysis import MediaAnalyzer
 from app.domain.highlights import AnalysisError, Highlight, HighlightParams, score_highlights
 from app.domain.media import MediaSource
+from app.domain.project import AceClipProject
+from app.domain.timeline import TrackKind
+
+
+def locate_in_timeline(
+    project: AceClipProject, media_id: str, seconds: Fraction
+) -> tuple[str, int] | None:
+    """Clipe (vídeo antes de áudio) e quadro da timeline onde ``seconds`` da mídia aparece."""
+    rate = project.frame_rate
+    clips = [c for c in project.timeline.clips() if c.media_id == media_id]
+    clips.sort(key=lambda c: (c.kind is not TrackKind.VIDEO, c.start))
+    for clip in clips:
+        end = clip.source_in + clip.source_seconds(clip.duration, rate)
+        if clip.source_in <= seconds < end:
+            offset = (seconds - clip.source_in) / clip.speed
+            return clip.clip_id, clip.start + int(offset * rate.as_fraction())
+    return None
 
 
 class HighlightFinder:

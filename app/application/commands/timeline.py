@@ -5,13 +5,13 @@ timeline é imutável, um histórico de desfazer (Fase 3) só precisa guardar a 
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from fractions import Fraction
 from typing import ClassVar, Protocol
 
 from app.domain.media import MediaSource
-from app.domain.project import AceClipProject
+from app.domain.project import AceClipProject, FrameRate
 from app.domain.project.project import utc_now
 from app.domain.timeline import (
     AnimatedValue,
@@ -37,6 +37,7 @@ from app.domain.timeline import (
     trim_end,
     trim_start,
 )
+from app.domain.timing import Rounding, seconds_to_frames
 
 
 class TimelineCommand(Protocol):
@@ -103,6 +104,35 @@ class AddMediaToTimeline:
         if duration < 1 or duration > available:
             raise TimelineError(f"Não há mídia suficiente em {source.display_name}")
         return duration
+
+
+@dataclass(frozen=True)
+class _Draft:
+    """O que ``AddMediaToTimeline`` lê do projeto, com a timeline ainda em montagem."""
+
+    timeline: Timeline
+    media_by_id: dict[str, MediaSource]
+    frame_rate: FrameRate
+
+
+@dataclass(frozen=True)
+class AddHighlights:
+    """Coloca trechos de uma mídia no fim da timeline, em ordem: um só passo de desfazer."""
+
+    label: ClassVar[str] = "adicionar destaques"
+
+    media_id: str
+    ranges: tuple[tuple[Fraction, Fraction], ...]  # (início, fim) em segundos da mídia
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        if not self.ranges:
+            raise TimelineError("Nenhum destaque marcado")
+        draft = _Draft(project.timeline, project.media_by_id, project.frame_rate)
+        for start, end in sorted(self.ranges):
+            frames = seconds_to_frames(end - start, project.frame_rate, Rounding.NEAREST)
+            command = AddMediaToTimeline(self.media_id, source_in=start, duration=max(1, frames))
+            draft = replace(draft, timeline=command.apply(draft))
+        return draft.timeline
 
 
 @dataclass(frozen=True)

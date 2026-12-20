@@ -83,15 +83,19 @@ class CaptionsController(QObject):
         self.panel.set_status(HINT)
         self.refresh()
 
-    def generate(self) -> None:
+    def generate(self, on_finished: Callable[[], None] | None = None) -> bool:
+        """Devolve se a geração começou. ``on_finished`` roda quando ela termina com sucesso
+        ou erro, com o mesmo projeto aberto (o fluxo Gameplay Clips segue para a
+        exportação); cancelar não o chama."""
+        finish = on_finished or (lambda: None)
         document = self._workspace.document
         if document is None or self._task is not None or not self._generator.available:
-            return
+            return False
         project = document.project
         requests = caption_requests(project)
         if not requests:
             self.panel.set_status("Coloque na timeline uma gravação com fala antes de gerar.")
-            return
+            return False
         media_ids = {r.source.media_id for r in requests}
         existing = sum(1 for c in project.captions if c.media_id in media_ids)
         if existing and not self._prompts.confirm(
@@ -99,7 +103,7 @@ class CaptionsController(QObject):
             f"Substituir as {existing} legendas atuais dessas gravações pelas geradas da fala? "
             "Dá para desfazer.",
         ):
-            return
+            return False
         generator = self._generator
 
         def work(context: TaskContext) -> tuple[Caption, ...]:
@@ -119,10 +123,13 @@ class CaptionsController(QObject):
                     if captions
                     else "Nenhuma fala encontrada nos trechos da timeline."
                 )
+            finish()
 
         def failed(message: str) -> None:
             self._end()
             self.panel.set_status(f"Não foi possível gerar: {message}")
+            if self._workspace.document is document:
+                finish()
 
         def cancelled() -> None:
             self._end()
@@ -137,6 +144,7 @@ class CaptionsController(QObject):
             on_cancel=cancelled,
             on_progress=lambda progress: self.panel.set_status(progress.message),
         )
+        return True
 
     def cancel(self) -> None:
         if self._task is not None:

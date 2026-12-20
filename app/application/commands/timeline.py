@@ -22,6 +22,7 @@ from app.domain.timeline import (
     TrackKind,
     Transition,
     add_clips,
+    cover_clips,
     delete_clip,
     max_duration_frames,
     move_clip,
@@ -124,6 +125,7 @@ class AddHighlights:
 
     media_id: str
     ranges: tuple[tuple[Fraction, Fraction], ...]  # (início, fim) em segundos da mídia
+    fill: bool = False  # os clipes de vídeo novos cobrem a tela (ex.: gravação 16:9 em 9:16)
 
     def apply(self, project: AceClipProject) -> Timeline:
         if not self.ranges:
@@ -133,7 +135,12 @@ class AddHighlights:
             frames = seconds_to_frames(end - start, project.frame_rate, Rounding.NEAREST)
             command = AddMediaToTimeline(self.media_id, source_in=start, duration=max(1, frames))
             draft = replace(draft, timeline=command.apply(draft))
-        return draft.timeline
+        if not self.fill:
+            return draft.timeline
+        before = {clip.clip_id for clip in project.timeline.clips()}
+        added = {clip.clip_id for clip in draft.timeline.clips()} - before
+        size = (project.resolution.width, project.resolution.height)
+        return cover_clips(draft.timeline, project.media_by_id, size, added)
 
 
 @dataclass(frozen=True)

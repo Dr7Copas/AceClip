@@ -39,6 +39,7 @@ class HighlightsPanel(QWidget):
     analyze_requested = Signal()
     cancel_requested = Signal()
     add_requested = Signal(list)  # [Highlight] marcados
+    clip_requested = Signal(list)  # [Highlight] marcados: clipe pronto para exportar
     show_requested = Signal(object)  # Highlight
     mark_requested = Signal(object)  # Highlight
     discard_requested = Signal(object)  # Highlight
@@ -88,6 +89,15 @@ class HighlightsPanel(QWidget):
         self.list.currentItemChanged.connect(lambda *_: self._update_buttons())
         self.list.itemChanged.connect(lambda _item: self._update_buttons())
         layout.addWidget(self.list, 1)
+
+        self.clip_button = QPushButton("Criar clipe com os marcados")
+        self.clip_button.setObjectName("primary")
+        self.clip_button.setToolTip(
+            "Põe os marcados no fim da timeline preenchendo a tela, gera as legendas da fala e "
+            "abre a exportação"
+        )
+        self.clip_button.clicked.connect(lambda: self.clip_requested.emit(self.checked()))
+        layout.addWidget(self.clip_button)
 
         actions = QHBoxLayout()
         self.add_button = QPushButton("Adicionar à timeline")
@@ -175,6 +185,7 @@ class HighlightsPanel(QWidget):
     def _update_buttons(self) -> None:
         current = self.list.currentItem()
         self.add_button.setEnabled(bool(self.checked()))
+        self.clip_button.setEnabled(bool(self.checked()))
         self.discard_button.setEnabled(current is not None)
         located = current is not None and self._can_show(self._of(current))
         self.show_button.setEnabled(located)

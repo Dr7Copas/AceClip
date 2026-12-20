@@ -45,6 +45,7 @@ from app.application.use_cases import (
     RecentProjectsUseCases,
     SettingsUseCases,
     Workspace,
+    gameplay_clips,
     safe_file_name,
 )
 from app.domain.export.plan import RenderError
@@ -61,6 +62,7 @@ from app.ui.dialogs import (
     SettingsDialog,
 )
 from app.ui.dialogs.format_dialog import FormatChoice, FormatDialog
+from app.ui.gameplay import GameplayFlow
 from app.ui.highlights import HighlightsController
 from app.ui.models import ModelsController, ModelsDialog
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
@@ -202,6 +204,25 @@ class MainWindow(QMainWindow):
             model_missing=lambda: models is not None and models.can_install and finder.needs_model,
         )
         self.editor_screen.captions_panel.models_requested.connect(self.show_models)
+        self.gameplay = GameplayFlow(
+            self.start_screen,
+            self._prompts,
+            self.workspace,
+            self.highlights,
+            self.captions,
+            frame_rate=lambda: self._settings.current.new_project_frame_rate,
+            import_paths=self.import_paths,
+            open_highlights=self._open_highlights,
+            export=self.export_video,
+            unavailable=lambda: gameplay_clips.unavailable_reason(
+                None if self._importer.available else self._importer.unavailable_reason,
+                finder.unavailable_reason,
+                None if self._export.available else self._export.unavailable_reason,
+            ),
+            model_missing=lambda: models is not None and models.can_install and finder.needs_model,
+            parent=self,
+        )
+        self.start_screen.models_requested.connect(self.show_models)
         self._models = models
         self._model_runner = TaskRunner(model_tasks or tasks, self)
         self.models_controller: ModelsController | None = None
@@ -259,19 +280,21 @@ class MainWindow(QMainWindow):
         def failed(message: str) -> None:
             self._export.disable(message)
             self._update_export_action()
+            self.gameplay.refresh()
             self.statusBar().showMessage(f"Exportação desabilitada: {message}")
 
         self._export_runner.run_with_context(
             "Verificar exportação", check, lambda _result: None, failed
         )
 
-    def export_video(self) -> None:
+    def export_video(self, suggested: Path | None = None) -> None:
         document = self.workspace.document
         if document is None or self._export_task is not None or not self._export.available:
             return
-        name = f"{safe_file_name(document.display_name)}.mp4"
-        folder = document.path.parent if document.path else Path.home()
-        output = self._prompts.choose_export_path(folder / name)
+        if suggested is None:
+            name = f"{safe_file_name(document.display_name)}.mp4"
+            suggested = (document.path.parent if document.path else Path.home()) / name
+        output = self._prompts.choose_export_path(suggested)
         if output is None or self.workspace.document is not document:
             return
         try:
@@ -501,6 +524,16 @@ class MainWindow(QMainWindow):
         paths = self._prompts.choose_media_files(self._last_media_dir or project_dir)
         if not paths or self.workspace.document is not document:
             return
+        self.import_paths(paths)
+
+    def import_paths(
+        self, paths: list[Path], on_done: Callable[[ImportBatch], None] | None = None
+    ) -> bool:
+        """Lê ``paths`` em background e adiciona ao projeto aberto. ``on_done`` roda depois,
+        se o projeto ainda for o mesmo. Devolve se a leitura começou."""
+        document = self.workspace.document
+        if document is None or self._import_task is not None or not self._importer.available:
+            return False
         self._last_media_dir = paths[0].parent
         panel = self.editor_screen.media_panel
 
@@ -518,6 +551,8 @@ class MainWindow(QMainWindow):
                 if batch.failures:
                     details = "\n".join(f"{f.path.name}: {f.message}" for f in batch.failures)
                     self._prompts.show_error("Importar mídia", details)
+                if on_done is not None:
+                    on_done(batch)
 
         def failed(message: str) -> None:
             self._end_import()
@@ -538,6 +573,7 @@ class MainWindow(QMainWindow):
             on_progress=lambda progress: panel.set_status(progress.message),
         )
         self._update_import_controls()
+        return True
 
     def cancel_import(self) -> None:
         if self._import_task is not None:
@@ -650,6 +686,16 @@ class MainWindow(QMainWindow):
     def _models_changed(self) -> None:
         self.highlights.select_media(self.editor_screen.media_panel.selected_media_id())
         self.captions.update_availability()
+        self.gameplay.refresh()
+
+    def _open_highlights(self, media_id: str) -> None:
+        """Seleciona a mídia na lista (o painel de destaques segue a seleção) e abre a aba."""
+        media_list = self.editor_screen.media_panel.media_list
+        for row in range(media_list.count()):
+            if media_list.item(row).data(Qt.ItemDataRole.UserRole) == media_id:
+                media_list.setCurrentRow(row)
+                break
+        self.editor_screen.left_tabs.setCurrentWidget(self.editor_screen.highlights_panel)
 
     def change_format(self) -> bool:
         document = self.workspace.document

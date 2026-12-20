@@ -1,3 +1,4 @@
+from app.application.use_cases import gameplay_clips
 from app.application.use_cases.captions import (
     CaptionGenerator,
     CaptionRequest,
@@ -57,6 +58,7 @@ __all__ = [
     "build_still_plan",
     "caption_cues",
     "caption_requests",
+    "gameplay_clips",
     "locate_in_timeline",
     "next_boundary",
     "placed_captions",

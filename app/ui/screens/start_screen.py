@@ -1,4 +1,4 @@
-"""Tela inicial: novo projeto, abrir projeto e projetos recentes.
+"""Tela inicial: novo projeto, abrir projeto, o fluxo Gameplay Clips e projetos recentes.
 
 Só exibe e emite sinais; quem carrega a lista e decide o que fazer é a ``MainWindow``.
 """
@@ -27,6 +27,8 @@ class StartScreen(QWidget):
     recent_activated = Signal(object)  # RecentProjectEntry
     recent_remove_requested = Signal(object)  # RecentProjectEntry
     clear_recent_requested = Signal()
+    gameplay_requested = Signal()  # começar o fluxo Gameplay Clips
+    models_requested = Signal()  # instalar o modelo de transcrição
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -48,6 +50,7 @@ class StartScreen(QWidget):
         actions.addWidget(self.open_button)
         actions.addStretch()
         layout.addLayout(actions)
+        layout.addWidget(self._gameplay_card())
 
         recent_header = QHBoxLayout()
         recent_title = QLabel("Projetos recentes")
@@ -73,6 +76,48 @@ class StartScreen(QWidget):
         layout.addWidget(self.recent_list, 1)
 
         self.set_loading()
+
+    def _gameplay_card(self) -> QWidget:
+        card = QWidget()
+        card.setObjectName("panel")
+        card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        box = QVBoxLayout(card)
+        box.setContentsMargins(16, 12, 16, 12)
+        title = QLabel("Gameplay Clips")
+        title.setStyleSheet(HEADING_STYLE)
+        box.addWidget(title)
+        about = QLabel(
+            "De uma gravação longa a um clipe vertical: o AceClip transcreve a fala e sugere os "
+            "momentos com reação; você escolhe, e o clipe sai preenchendo a tela 9:16, com "
+            "legendas, pronto para exportar."
+        )
+        about.setWordWrap(True)
+        about.setStyleSheet(MUTED_STYLE)
+        box.addWidget(about)
+        row = QHBoxLayout()
+        self.gameplay_button = QPushButton("Começar com uma gravação…")
+        self.gameplay_button.setObjectName("primary")
+        self.gameplay_button.clicked.connect(self.gameplay_requested)
+        self.gameplay_models_button = QPushButton("Instalar modelo…")
+        self.gameplay_models_button.clicked.connect(self.models_requested)
+        self.gameplay_models_button.hide()
+        row.addWidget(self.gameplay_button)
+        row.addWidget(self.gameplay_models_button)
+        row.addStretch()
+        box.addLayout(row)
+        self.gameplay_reason = QLabel()
+        self.gameplay_reason.setWordWrap(True)
+        self.gameplay_reason.setStyleSheet(MUTED_STYLE)
+        self.gameplay_reason.hide()
+        box.addWidget(self.gameplay_reason)
+        return card
+
+    def set_gameplay(self, unavailable: str | None, offer_install: bool = False) -> None:
+        """Indisponível: botão desligado com o motivo (e, se for só o modelo, instalar)."""
+        self.gameplay_button.setEnabled(unavailable is None)
+        self.gameplay_reason.setText(unavailable or "")
+        self.gameplay_reason.setVisible(unavailable is not None)
+        self.gameplay_models_button.setVisible(unavailable is not None and offer_install)
 
     # --- estado exibido ---
     def set_loading(self) -> None:

@@ -197,13 +197,19 @@ def test_starts_on_start_screen_without_recent_projects(window):
     assert window.new_action.isEnabled()
 
 
-def test_module_cards_removed_from_start_screen(window):
-    # Gameplay Clips/Music Edits/Manual Editor voltam quando existirem de verdade.
+def test_only_the_working_module_card_is_on_the_start_screen(window):
+    # Gameplay Clips voltou na 4.10 (o fluxo funciona); Music Edits e Manual Editor, não.
     texts = [
         b.text() for b in window.start_screen.findChildren(type(window.start_screen.new_button))
     ]
     assert "Em desenvolvimento" not in texts
-    assert texts == ["Novo projeto", "Abrir projeto…", "Limpar lista"]
+    assert texts == [
+        "Novo projeto",
+        "Abrir projeto…",
+        "Começar com uma gravação…",
+        "Instalar modelo…",
+        "Limpar lista",
+    ]
 
 
 def test_new_project_opens_editor(window, new_requests):

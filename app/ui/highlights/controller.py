@@ -6,11 +6,16 @@ para o ``.aceclip``. Aceitar vira clipes por comando (com desfazer).
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, Signal
 
 from app.application.commands.timeline import AddHighlights
 from app.application.task_manager import TaskContext, TaskHandle
-from app.application.use_cases import HighlightFinder, Workspace, locate_in_timeline
+from app.application.use_cases import (
+    HighlightFinder,
+    Workspace,
+    gameplay_clips,
+    locate_in_timeline,
+)
 from app.domain.highlights import Highlight
 from app.domain.media import MediaSource
 from app.ui.highlights.panel import HighlightsPanel
@@ -19,6 +24,8 @@ from app.ui.timeline.widget import TimelineWidget
 
 
 class HighlightsController(QObject):
+    clip_created = Signal(str)  # media_id: os marcados viraram o clipe (falta legendar e exportar)
+
     def __init__(
         self,
         panel: HighlightsPanel,
@@ -44,6 +51,7 @@ class HighlightsController(QObject):
         panel.analyze_requested.connect(self.analyze)
         panel.cancel_requested.connect(self.cancel)
         panel.add_requested.connect(self.add)
+        panel.clip_requested.connect(self.make_clip)
         panel.show_requested.connect(self.show)
         panel.mark_requested.connect(self.mark)
         panel.discard_requested.connect(self.discard)
@@ -138,6 +146,19 @@ class HighlightsController(QObject):
             self._view.set_playhead(first_frame)
             self.panel.set_status(f"{len(highlights)} destaque(s) no fim da timeline.")
             self.refresh()
+
+    def make_clip(self, highlights: list[Highlight]) -> None:
+        """Os marcados, em ordem, cobrindo a tela: o resto (legendas, exportação) segue."""
+        document = self._workspace.document
+        if document is None or self._media_id is None or not highlights:
+            return
+        first_frame = document.project.timeline.duration
+        media_id = self._media_id
+        if self._workspace.run_timeline(gameplay_clips.clip_command(media_id, highlights)):
+            self._view.set_playhead(first_frame)
+            self.panel.set_status(f"Clipe com {len(highlights)} destaque(s) no fim da timeline.")
+            self.refresh()
+            self.clip_created.emit(media_id)
 
     def locate(self, highlight: Highlight) -> bool:
         return self._frame_of(highlight) is not None

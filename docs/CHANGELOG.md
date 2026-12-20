@@ -2,6 +2,12 @@
 
 ## Não lançado
 
+### Fase 4 — Etapa 4.10 (fluxo Gameplay Clips)
+- Cartão **Gameplay Clips** de volta na tela inicial: **Começar com uma gravação…** cria um projeto vertical (1080×1920) com o nome do arquivo, importa a gravação e já começa a análise dos destaques. Sem FFmpeg, modelo ou exportação, o cartão fica desligado com o motivo (e **Instalar modelo…** quando falta só o modelo).
+- **Criar clipe com os marcados** (aba Destaques): põe os destaques escolhidos na timeline preenchendo a tela, gera as legendas da fala e abre a exportação com o nome `<gravação> - clipe.mp4`. Tudo continua editável e com desfazer.
+- Se o clipe sair sem legendas novas (sem modelo, sem fala nos trechos ou recusando substituir as atuais), a aba Destaques avisa antes de abrir a exportação.
+- 14 novos testes, incluindo o cartão clicado na janela com os serviços reais do app (FFprobe, Whisper e FFmpeg): gravação 16:9 com fala → clipe 1080×1920 legendado.
+
 ### Fase 4 — Etapa 4.9 (legendas na tela)
 - As legendas são gravadas no vídeo exportado: letras brancas com contorno, a palavra que está sendo dita em laranja dourado, tamanho e posição ajustados para vídeo deitado ou em pé.
 - No preview: pausado, o quadro mostra a legenda exatamente como sai; tocando, ela aparece numa faixa logo abaixo do vídeo.

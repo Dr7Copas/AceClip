@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
+from app.domain.captions import Caption, sorted_captions
 from app.domain.errors import DomainValidationError
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
@@ -47,6 +48,7 @@ class AceClipProject:
     media: tuple[MediaSource, ...] = ()
     timeline: Timeline = field(default_factory=Timeline)
     markers: tuple[Marker, ...] = ()
+    captions: tuple[Caption, ...] = ()
 
     def __post_init__(self) -> None:
         self.project_id = validate_project_id(self.project_id)
@@ -64,6 +66,7 @@ class AceClipProject:
             raise DomainValidationError("Mídias repetidas no projeto")
         validate_against_media(self.timeline, self.media_by_id, self.frame_rate)
         self.markers = sorted_markers(tuple(self.markers))
+        self.captions = _checked_captions(tuple(self.captions), self.media_by_id)
 
     @classmethod
     def create(
@@ -128,6 +131,7 @@ class AceClipProject:
             self.media,
             self.timeline,
             self.markers,
+            self.captions,
         )
 
     def restore(self, state: ProjectState, *, clock: Clock = utc_now) -> None:
@@ -138,8 +142,12 @@ class AceClipProject:
             state.timeline, {source.media_id: source for source in media}, state.frame_rate
         )
         markers = sorted_markers(tuple(state.markers))
+        captions = _checked_captions(
+            tuple(state.captions), {source.media_id: source for source in media}
+        )
         modified_at = self._next_modified_at(clock)
         self.markers = markers
+        self.captions = captions
         self.name = name
         self.frame_rate = state.frame_rate
         self.resolution = state.resolution
@@ -163,6 +171,7 @@ class AceClipProject:
             )
         modified_at = self._next_modified_at(clock)
         self.media = tuple(s for s in self.media if s.media_id != media_id)
+        self.captions = tuple(c for c in self.captions if c.media_id != media_id)  # junto
         self.modified_at = modified_at
 
     def set_timeline(self, timeline: Timeline, *, clock: Clock = utc_now) -> None:
@@ -172,6 +181,42 @@ class AceClipProject:
         validate_against_media(timeline, self.media_by_id, self.frame_rate)
         modified_at = self._next_modified_at(clock)
         self.timeline = timeline
+        self.modified_at = modified_at
+
+    def replace_captions(
+        self, media_ids: set[str], captions: tuple[Caption, ...], *, clock: Clock = utc_now
+    ) -> None:
+        """Troca as legendas dessas mídias pelas novas (ex.: gerar de novo da fala)."""
+        if any(c.media_id not in media_ids for c in captions):
+            raise DomainValidationError("Legenda de uma mídia fora da troca")
+        kept = tuple(c for c in self.captions if c.media_id not in media_ids)
+        self._set_captions((*kept, *captions), clock)
+
+    def update_caption(self, caption: Caption, *, clock: Clock = utc_now) -> None:
+        """Substitui a legenda de mesmo id (texto ou tempos editados)."""
+        if all(c.caption_id != caption.caption_id for c in self.captions):
+            raise DomainValidationError("Legenda não encontrada")
+        others = tuple(c for c in self.captions if c.caption_id != caption.caption_id)
+        self._set_captions((*others, caption), clock)
+
+    def remove_caption(self, caption_id: str, *, clock: Clock = utc_now) -> None:
+        captions = tuple(c for c in self.captions if c.caption_id != caption_id)
+        if len(captions) == len(self.captions):
+            raise DomainValidationError("Legenda não encontrada")
+        self._set_captions(captions, clock)
+
+    def remove_captions(self, caption_ids: set[str], *, clock: Clock = utc_now) -> None:
+        if not caption_ids <= {c.caption_id for c in self.captions}:
+            raise DomainValidationError("Legenda não encontrada")
+        kept = tuple(c for c in self.captions if c.caption_id not in caption_ids)
+        self._set_captions(kept, clock)
+
+    def _set_captions(self, captions: tuple[Caption, ...], clock: Clock) -> None:
+        checked = _checked_captions(captions, self.media_by_id)
+        if checked == self.captions:
+            return
+        modified_at = self._next_modified_at(clock)
+        self.captions = checked
         self.modified_at = modified_at
 
     def change_resolution(self, resolution: Resolution, *, clock: Clock = utc_now) -> None:
@@ -218,6 +263,16 @@ def validate_project_name(value: str) -> str:
     if any(unicodedata.category(char) == "Cc" for char in name):
         raise DomainValidationError("Nome do projeto contém caracteres de controle")
     return name
+
+
+def _checked_captions(
+    captions: tuple[Caption, ...], media: dict[str, MediaSource]
+) -> tuple[Caption, ...]:
+    if any(not isinstance(c, Caption) for c in captions):
+        raise DomainValidationError("Legendas inválidas")
+    if any(c.media_id not in media for c in captions):
+        raise DomainValidationError("Legenda de uma mídia que não está no projeto")
+    return sorted_captions(captions)
 
 
 def _require_aware(field_name: str, value: datetime) -> None:

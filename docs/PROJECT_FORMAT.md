@@ -8,9 +8,28 @@ Documento JSON UTF-8 com extensão `.aceclip`. Campos obrigatórios: `format_nam
 - **Migrações (Etapa 1.3):** `app/infrastructure/project_files/migrations.py`. Versões maiores que a atual são recusadas com pedido de atualização do app.
 - **Versão 2 (Etapa 2.4):** mídia e timeline.
 - **Versão 3 (Etapa 3.4):** velocidade, ajustes, transições, opções de trilha e marcadores.
-- **Versão 4 (Etapa 4.4, atual):** enquadramento dos clipes de vídeo (zoom e ponto de foco).
+- **Versão 4 (Etapa 4.4):** enquadramento dos clipes de vídeo (zoom e ponto de foco).
+- **Versão 5 (Etapa 4.8, atual):** legendas.
 
-## Versão 4 (atual)
+## Versão 5 (atual)
+
+Exemplo completo: `tests/fixtures/projects/v5_reference.aceclip` (um teste garante que o AceClip gera exatamente esse conteúdo). Acrescenta à v4 a lista obrigatória `captions` (pode ser vazia). Cada legenda:
+
+| Campo | Significado e limites |
+|---|---|
+| `caption_id` | UUID |
+| `media_id` | a gravação a que pertence (precisa estar em `media`) |
+| `start_ms`, `end_ms` | milissegundos **da gravação**, inteiros; `end_ms > start_ms` |
+| `text` | 1 a 200 caracteres, NFC, sem caracteres de controle além da quebra de linha (`\n`) |
+| `words` | lista de `{start_ms, end_ms, text}` dentro da legenda e em ordem; vazia quando o texto foi editado |
+
+- As legendas ficam presas ao tempo da gravação, não à timeline: aparecem onde aquele trecho estiver na timeline (passando pelo corte, pela posição e pela velocidade de cada clipe). Clipes vinculados (vídeo e áudio) mostram a legenda uma vez; dois usos separados do mesmo trecho mostram duas.
+- Duas legendas da mesma gravação não podem se sobrepor.
+- Remover uma mídia remove as legendas dela no mesmo passo (desfazer traz de volta).
+
+Migração v4→v5: acrescenta `captions: []`; um arquivo v4 que já tenha o campo é recusado. Antes de regravar um v4, o original é copiado para `<nome>.v4-backup.aceclip`.
+
+## Versão 4 (antiga, só leitura)
 
 Exemplo completo: `tests/fixtures/projects/v4_reference.aceclip` (um teste garante que o AceClip gera exatamente esse conteúdo). Acrescenta à v3, em **todo** clipe (obrigatórios):
 

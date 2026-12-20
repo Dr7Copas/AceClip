@@ -14,6 +14,7 @@ from app.application.ports import CloseDecision, UserPrompts
 from app.application.use_cases.history import History
 from app.application.use_cases.project_document import ProjectDocument
 from app.application.use_cases.projects import ProjectOperationError, ProjectUseCases
+from app.domain.captions import Caption, edit_text, retime
 from app.domain.errors import DomainValidationError
 from app.domain.media import MediaSource
 from app.domain.preferences import path_key
@@ -219,15 +220,53 @@ class Workspace:
 
         return self._edit_markers("editar marcador", change)
 
+    # --- legendas ---
+    def replace_captions(self, media_ids: set[str], captions: tuple[Caption, ...]) -> bool:
+        """Legendas geradas da fala: trocam as dessas mídias num só passo de desfazer."""
+        return self._edit(
+            "gerar legendas",
+            lambda project: project.replace_captions(media_ids, captions),
+            "Legendas",
+        )
+
+    def edit_caption_text(self, caption_id: str, text: str) -> bool:
+        return self._edit(
+            "editar legenda",
+            lambda project: project.update_caption(edit_text(_caption(project, caption_id), text)),
+            "Legendas",
+        )
+
+    def retime_caption(self, caption_id: str, start_ms: int, end_ms: int) -> bool:
+        return self._edit(
+            "ajustar tempo da legenda",
+            lambda project: project.update_caption(
+                retime(_caption(project, caption_id), start_ms, end_ms)
+            ),
+            "Legendas",
+        )
+
+    def remove_caption(self, caption_id: str) -> bool:
+        return self._edit(
+            "remover legenda", lambda project: project.remove_caption(caption_id), "Legendas"
+        )
+
+    def remove_captions(self, caption_ids: set[str]) -> bool:
+        return self._edit(
+            "remover legendas", lambda project: project.remove_captions(caption_ids), "Legendas"
+        )
+
     def _edit_markers(self, label: str, change: Callable[[AceClipProject], None]) -> bool:
+        return self._edit(label, change, "Marcador")
+
+    def _edit(self, label: str, change: Callable[[AceClipProject], None], title: str) -> bool:
         document = self._document
         if document is None:
             return False
         before = document.project.state()
         try:
             change(document.project)
-        except DomainValidationError as error:
-            self._prompts.show_error("Marcador", str(error))
+        except DomainValidationError as error:  # o projeto valida antes de mudar
+            self._prompts.show_error(title, str(error))
             return False
         if document.project.state() != before:
             self.history.record(label, before)
@@ -289,6 +328,13 @@ _FORBIDDEN_IN_FILE_NAMES = '<>:"/\\|?*'
 _RESERVED_DEVICE_NAMES = frozenset(
     ["CON", "PRN", "AUX", "NUL"] + [f"{p}{n}" for p in ("COM", "LPT") for n in range(1, 10)]
 )
+
+
+def _caption(project: AceClipProject, caption_id: str) -> Caption:
+    for caption in project.captions:
+        if caption.caption_id == caption_id:
+            return caption
+    raise DomainValidationError("Legenda não encontrada")
 
 
 def safe_file_name(name: str) -> str:

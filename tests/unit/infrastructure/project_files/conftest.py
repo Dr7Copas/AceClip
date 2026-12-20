@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from app.domain.captions import Caption, CaptionWord
 from app.domain.media import (
     AudioStreamInfo,
     MediaFingerprint,
@@ -32,7 +33,7 @@ REFERENCE_V1 = FIXTURES / "v1_reference.aceclip"
 
 VALID_DOCUMENT = {
     "format_name": "AceClip",
-    "format_version": 4,
+    "format_version": 5,
     "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
     "name": "Projeto",
     "created_at": "2026-12-05T12:00:00Z",
@@ -42,6 +43,7 @@ VALID_DOCUMENT = {
     "media": [],
     "timeline": {"tracks": []},
     "markers": [],
+    "captions": [],
 }
 
 
@@ -54,6 +56,7 @@ def valid_document():
 def v1_document(valid_document):
     """Documento como o AceClip gravava na versão 1."""
     del valid_document["media"], valid_document["timeline"], valid_document["markers"]
+    del valid_document["captions"]
     valid_document["format_version"] = 1
     return valid_document
 
@@ -61,6 +64,7 @@ def v1_document(valid_document):
 REFERENCE_V2 = FIXTURES / "v2_reference.aceclip"
 REFERENCE_V3 = FIXTURES / "v3_reference.aceclip"
 REFERENCE_V4 = FIXTURES / "v4_reference.aceclip"
+REFERENCE_V5 = FIXTURES / "v5_reference.aceclip"
 PROJECT_DIR = Path(r"C:\Projetos\AceClip")
 
 
@@ -207,6 +211,25 @@ def reference_v4_project(reference_v3_project):
 @pytest.fixture
 def reference_v4_path():
     return REFERENCE_V4
+
+
+@pytest.fixture
+def reference_v5_project(reference_v4_project):
+    """A referência v4 com legendas (texto inventado): uma com palavras, outra editada."""
+    project = reference_v4_project
+    game = project.timeline.tracks[0].clips[0].media_id
+    words = (CaptionWord(20000, 20400, "Que"), CaptionWord(20400, 21100, "jogada!"))
+    captions = (
+        Caption("aaaa0000-0000-4000-8000-000000000001", game, 20000, 21100, "Que jogada!", words),
+        Caption("aaaa0000-0000-4000-8000-000000000002", game, 21500, 23250,
+                "Vamos nessa —\n2º round"),
+    )  # fmt: skip
+    return replace(project, captions=captions)
+
+
+@pytest.fixture
+def reference_v5_path():
+    return REFERENCE_V5
 
 
 @pytest.fixture

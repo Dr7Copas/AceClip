@@ -1,3 +1,8 @@
+from app.application.use_cases.captions import (
+    CaptionGenerator,
+    CaptionRequest,
+    caption_requests,
+)
 from app.application.use_cases.export import ExportService
 from app.application.use_cases.highlights import HighlightFinder, locate_in_timeline
 from app.application.use_cases.media_import import (
@@ -23,6 +28,8 @@ from app.application.use_cases.render_plan import build_render_plan, build_still
 from app.application.use_cases.workspace import Workspace, WorkspaceListener, safe_file_name
 
 __all__ = [
+    "CaptionGenerator",
+    "CaptionRequest",
     "ExportService",
     "HighlightFinder",
     "ImportBatch",
@@ -43,6 +50,7 @@ __all__ = [
     "WorkspaceListener",
     "build_render_plan",
     "build_still_plan",
+    "caption_requests",
     "locate_in_timeline",
     "next_boundary",
     "preview_at",

@@ -6,6 +6,7 @@ voltar ao conteúdo salvo conta como salvo, mesmo que o relógio tenha avançado
 
 from dataclasses import dataclass
 
+from app.domain.captions import Caption
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
 from app.domain.project.marker import Marker
@@ -21,3 +22,4 @@ class ProjectState:
     media: tuple[MediaSource, ...]
     timeline: Timeline
     markers: tuple[Marker, ...] = ()
+    captions: tuple[Caption, ...] = ()

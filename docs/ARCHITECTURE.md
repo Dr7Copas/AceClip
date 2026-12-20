@@ -240,5 +240,17 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Interface: `ui/models/` (`ModelsDialog` só exibe; `ModelsController` pede o consentimento, roda as tarefas e mostra erros). Janela não modal: o download segue com ela fechada e é cancelado ao sair do app.
 - Testes de download contra um servidor HTTP local (127.0.0.1), sem internet.
 
+## Legendas no projeto (Fase 4.8)
+- Domínio `domain/captions/`: `Caption` e `CaptionWord` em milissegundos inteiros **da gravação** (como os keyframes, que também ficam no tempo da fonte), guardadas em `AceClipProject.captions` e em `ProjectState` (desfazer). `sorted_captions` recusa ids repetidos e sobreposição na mesma gravação.
+- `build.py`: `captions_from_transcript` monta legendas curtas (até 32 caracteres e 3,5 s, quebrando em pausas de 0,7 s e no fim de frase) só com as palavras dentro dos trechos pedidos; `edit_text` mantém o tempo por palavra só se as palavras continuarem as mesmas; `retime` corta as palavras ao novo intervalo (ou as descarta).
+- `placement.py::captions_on_timeline`: passa cada legenda pelos clipes da gravação (`Clip.frame_at`, também usado por `locate_in_timeline`), com a velocidade, cortando nas bordas; pedaços de menos de 0,3 s somem; vínculos vídeo/áudio contam uma vez. Será a entrada da queima na tela (4.9).
+- Aplicação: `use_cases/captions.py` (`caption_requests`: gravações com áudio na timeline e os trechos usados, unidos; `CaptionGenerator`, que usa a transcrição dos destaques via `HighlightFinder.transcribe`). `Workspace.replace_captions/edit_caption_text/retime_caption/remove_caption`, cada um um passo de desfazer.
+- Interface: aba **Legendas** (`ui/captions/`): `CaptionsPanel` só exibe; `CaptionsController` gera em segundo plano na mesma fila dos destaques (`analysis_tasks`: nunca duas transcrições ao mesmo tempo), pergunta antes de substituir, converte os tempos de tela para os da gravação pelo clipe onde a legenda aparece.
+- Formato v5 (`schema_v5.py`, migração `_v4_to_v5`).
+- Desempenho (medido com uma live de 6.800 s inteira na timeline, 3.000 legendas e 100 clipes): posicionar 40 ms e refazer a lista 40 ms por edição (busca binária por clipe e contas inteiras em `_Mapper`; a lista não é refeita se nada mudou); salvar e abrir ~0,1–0,2 s; arquivo de 2,1 MB.
+- Legendas de trechos que saíram da timeline continuam no projeto (guardam texto da conversa): a aba avisa quantas são e oferece **Remover** (`Workspace.remove_captions`).
+- Limitações: ainda não aparecem no preview nem na exportação (4.9); só os trechos que estavam na timeline ao gerar têm legenda (estender um corte depois mostra um trecho sem legenda até gerar de novo); com a live inteira na timeline, a conversa inteira vai para o `.aceclip`; clipes de música ou outro áudio na timeline também são transcritos; não há trilha de legendas desenhada na timeline, a lista da aba é a forma de ver e editar.
+- Para a 4.9: a quebra de linha manual existe só em `caption.text` (as palavras com tempo não a guardam): montar as linhas pelo texto. Dois usos sobrepostos do mesmo trecho em trilhas diferentes mostram duas legendas ao mesmo tempo.
+
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

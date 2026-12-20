@@ -122,6 +122,15 @@ class Clip:
         """Quanto do arquivo ``frames`` quadros da timeline percorrem (com a velocidade)."""
         return frames_to_seconds(frames, frame_rate) * self.speed
 
+    def frame_at(self, seconds: Fraction, frame_rate: FrameRate) -> Fraction:
+        """Posição exata (em quadros da timeline) onde ``seconds`` do arquivo aparece.
+        Pode cair fora do clipe: quem chama confere."""
+        return self.start + (seconds - self.source_in) / self.speed * frame_rate.as_fraction()
+
+    def source_at(self, frame: Fraction, frame_rate: FrameRate) -> Fraction:
+        """Inverso de ``frame_at``: o segundo do arquivo mostrado no quadro ``frame``."""
+        return self.source_in + (frame - self.start) / frame_rate.as_fraction() * self.speed
+
 
 @dataclass(frozen=True)
 class Track:

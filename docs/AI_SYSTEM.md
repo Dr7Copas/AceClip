@@ -33,7 +33,7 @@ Medido em 2026-12-19 (Etapa 4.1) com uma live real de 100 min (1080p ~60 fps, um
 - Numa live, trocas de cena são raras (26 em 100 min); picos de volume são frequentes (51 acima do percentil 99, separados por 20 s). `freezedetect` dispara demais em gameplay (127 em 5 min): descartado.
 
 ## Uso no app (Etapa 4.3b)
-- Transcrição pelo filtro `whisper` do FFmpeg com `ggml-large-v3-turbo-q5_0.bin`, em trechos cortados nos pontos mais baixos do som (Etapa 4.7), palavra por palavra, com a GPU e recuo para o processador. Por enquanto só alimenta os destaques. As frases e palavras com tempo são a base das legendas (4.8–4.9); ainda não há tela de transcrição.
+- Transcrição pelo filtro `whisper` do FFmpeg com `ggml-large-v3-turbo-q5_0.bin`, em trechos cortados nos pontos mais baixos do som (Etapa 4.7), palavra por palavra, com a GPU e recuo para o processador. Alimenta os destaques e, desde a 4.8, as legendas (aba Legendas → Gerar da fala). A transcrição em cache é a mesma: uma gravação já analisada gera legendas na hora.
 - O whisper.cpp não abre caminho de modelo com acento no Windows (testado; o nome curto 8.3 não estava disponível nesta máquina): o FFmpeg roda na pasta do modelo e recebe só o nome do arquivo.
 - YAMNet (detecção de risada) foi testado na live e não entrou: ver `DECISIONS.md`.
 

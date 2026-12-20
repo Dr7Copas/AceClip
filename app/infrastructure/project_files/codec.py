@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from app.domain.captions import Caption, CaptionWord
 from app.domain.errors import DomainValidationError
 from app.domain.project import AceClipProject, FrameRate, Marker, Resolution
 from app.infrastructure.project_files.codec_media import (
@@ -19,9 +20,9 @@ from app.infrastructure.project_files.errors import (
     UnsupportedProjectVersionError,
 )
 from app.infrastructure.project_files.schema_v1 import FORMAT_NAME
-from app.infrastructure.project_files.schema_v4 import FORMAT_VERSION_4, ProjectDocumentV4
+from app.infrastructure.project_files.schema_v5 import FORMAT_VERSION_5, ProjectDocumentV5
 
-CURRENT_FORMAT_VERSION = FORMAT_VERSION_4
+CURRENT_FORMAT_VERSION = FORMAT_VERSION_5
 MAX_ERRORS_IN_MESSAGE = 5
 
 
@@ -55,6 +56,20 @@ def project_to_document(project: AceClipProject, base_dir: Path | None = None) -
                 "color": marker.color,
             }
             for marker in project.markers
+        ],
+        "captions": [
+            {
+                "caption_id": caption.caption_id,
+                "media_id": caption.media_id,
+                "start_ms": caption.start_ms,
+                "end_ms": caption.end_ms,
+                "text": caption.text,
+                "words": [
+                    {"start_ms": w.start_ms, "end_ms": w.end_ms, "text": w.text}
+                    for w in caption.words
+                ],
+            }
+            for caption in project.captions
         ],
     }
 
@@ -97,7 +112,7 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
         )
 
     try:
-        document = ProjectDocumentV4.model_validate(data)
+        document = ProjectDocumentV5.model_validate(data)
     except ValidationError as error:
         raise ProjectFormatError(_describe_validation_error(error), path) from error
 
@@ -113,7 +128,14 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
             media=tuple(document_to_media(item, base_dir) for item in document.media),
             timeline=document_to_timeline(document.timeline),
             markers=tuple(Marker(m.marker_id, m.frame, m.label, m.color) for m in document.markers),
-        )
+            captions=tuple(
+                Caption(
+                    c.caption_id, c.media_id, c.start_ms, c.end_ms, c.text,
+                    tuple(CaptionWord(w.start_ms, w.end_ms, w.text) for w in c.words),
+                )
+                for c in document.captions
+            ),
+        )  # fmt: skip
     except DomainValidationError as error:
         raise ProjectFormatError(f"Projeto inválido: {error}", path) from error
 

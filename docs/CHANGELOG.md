@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+### Fase 4 — Etapa 4.8 (legendas no projeto)
+- Aba **Legendas**: **Gerar da fala** cria legendas curtas para os trechos das gravações que estão na timeline (numa gravação já analisada nos Destaques sai na hora). Dá para ir até cada legenda, editar o texto (com quebra de linha), ajustar início e fim e remover; tudo com desfazer.
+- As legendas acompanham os clipes: cortar, mover ou acelerar depois não as desalinha.
+- Formato do projeto na versão 5; projetos v4 abrem sem mudança (cópia `.v4-backup` antes de regravar).
+- Legendas de trechos que saíram da timeline ficam avisadas na aba, com um botão para removê-las.
+- Ainda não aparecem no preview nem na exportação (Etapa 4.9).
+- 37 novos testes, incluindo legendas geradas pelo Whisper real num clipe cortado e movido.
+
 ### Fase 4 — Etapa 4.7 (transcrição)
 - A transcrição corta o áudio nos pontos mais baixos do som, em trechos de até 28 s, e pula o silêncio. Os cortes caem nas pausas, em vez de a cada 3 s fixos, e a fala depois de um silêncio longo não se perde mais. Uma live de 114 min passou de 339 s para 145 s na placa de vídeo.
 - Cada frase guarda suas palavras com início e fim (base das legendas).

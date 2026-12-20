@@ -32,6 +32,7 @@ from app.application.commands.timeline import (
 from app.application.ports import ThumbnailProvider, UserPrompts, WaveformProvider
 from app.application.task_manager import TaskContext, TaskHandle, TaskManager, TaskProgress
 from app.application.use_cases import (
+    CaptionGenerator,
     ExportService,
     HighlightFinder,
     ImportBatch,
@@ -51,6 +52,7 @@ from app.domain.media import MediaSource
 from app.domain.models import CATALOG
 from app.domain.preferences import AppSettings
 from app.domain.project import Resolution
+from app.ui.captions import CaptionsController
 from app.ui.dialogs import (
     NewProjectDialog,
     NewProjectRequest,
@@ -177,15 +179,28 @@ class MainWindow(QMainWindow):
         self._connect_preview()
         self.editor_screen.timeline_panel.view.set_visuals(self.clip_visuals)
         finder = highlights or HighlightFinder(None, "Análise indisponível.")
+        # destaques e legendas transcrevem: uma fila só, nunca duas transcrições ao mesmo tempo
+        self._analysis_runner = TaskRunner(analysis_tasks or tasks, self)
         self.highlights = HighlightsController(
             self.editor_screen.highlights_panel,
             finder,
-            TaskRunner(analysis_tasks or tasks, self),
+            self._analysis_runner,
             self.workspace,
             self.editor_screen.timeline_panel.view,
             self,
             model_missing=lambda: models is not None and models.can_install and finder.needs_model,
         )
+        self.captions = CaptionsController(
+            self.editor_screen.captions_panel,
+            CaptionGenerator(finder),
+            self._analysis_runner,
+            self.workspace,
+            self.editor_screen.timeline_panel.view,
+            self._prompts,
+            self,
+            model_missing=lambda: models is not None and models.can_install and finder.needs_model,
+        )
+        self.editor_screen.captions_panel.models_requested.connect(self.show_models)
         self._models = models
         self._model_runner = TaskRunner(model_tasks or tasks, self)
         self.models_controller: ModelsController | None = None
@@ -618,16 +633,18 @@ class MainWindow(QMainWindow):
                 manager,
                 self._model_runner,
                 self._prompts,
-                on_changed=lambda: self.highlights.select_media(
-                    self.editor_screen.media_panel.selected_media_id()
-                ),
-                in_use=lambda: self.highlights.busy,
+                on_changed=self._models_changed,
+                in_use=lambda: self.highlights.busy or self.captions.busy,
             )
         self.models_controller.refresh()
         dialog = self.models_controller.dialog
         dialog.show()
         dialog.raise_()
         dialog.activateWindow()
+
+    def _models_changed(self) -> None:
+        self.highlights.select_media(self.editor_screen.media_panel.selected_media_id())
+        self.captions.update_availability()
 
     def change_format(self) -> bool:
         document = self.workspace.document
@@ -713,6 +730,7 @@ class MainWindow(QMainWindow):
             self._reset_thumbnails()
             self.clip_visuals.reset()
             self.highlights.reset()
+            self.captions.reset()
             self.preview.clear()
             self._media_check_request += 1  # respostas do projeto anterior não valem mais
             self.editor_screen.timeline_panel.reset()
@@ -724,6 +742,7 @@ class MainWindow(QMainWindow):
         self._update_export_action()
         self._update_history_actions()
         self.highlights.refresh()
+        self.captions.refresh()
         if document is None:
             self.setWindowTitle(APP_TITLE)
             self.setWindowModified(False)

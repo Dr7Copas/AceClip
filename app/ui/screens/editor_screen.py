@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QSplitter, QTabWidget, QVBoxLayout, QWidget
 
 from app.application.use_cases import ProjectDocument
 from app.domain.project import AceClipProject
+from app.ui.captions import CaptionsPanel
 from app.ui.highlights import HighlightsPanel
 from app.ui.preview.panel import PreviewPanel
 from app.ui.screens.inspector import Inspector
@@ -24,6 +25,8 @@ class EditorScreen(QWidget):
         self.left_tabs = QTabWidget()
         self.left_tabs.addTab(self.media_panel, "Mídia")
         self.left_tabs.addTab(self.highlights_panel, "Destaques")
+        self.captions_panel = CaptionsPanel()
+        self.left_tabs.addTab(self.captions_panel, "Legendas")
         self.left_tabs.setDocumentMode(True)
         self.preview_panel = PreviewPanel()
         self.inspector = Inspector()

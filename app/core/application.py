@@ -52,6 +52,7 @@ def create_main_window(context: AppContext) -> MainWindow:
 def shutdown_services(context: AppContext) -> None:
     """Cancela tarefas em andamento e espera um tempo limitado antes de sair."""
     managers = (
+        context.analysis_tasks,
         context.export_tasks,
         context.visual_tasks,
         context.thumbnail_tasks,

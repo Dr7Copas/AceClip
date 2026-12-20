@@ -141,3 +141,28 @@ def test_real_waveform_follows_silence_and_tone(frequency, make, prober, binarie
     assert abs(len(peaks) - 200) <= 5  # 100 por segundo
     assert max(peaks[10:90]) == 0  # silêncio
     assert min(peaks[120:190]) > 120  # tom a -18 dB bem visível na escala em dB
+
+
+def test_real_analysis_finds_the_loud_moment_and_the_cut(make, prober, binaries, tmp_path):
+    from app.application.use_cases import HighlightFinder
+    from app.infrastructure.ffmpeg import FFmpegMediaAnalyzer
+
+    # 90 s: tom baixo com uma rajada alta em 60 s; a imagem muda de cor em 58 s
+    path = make(
+        "jogo.mp4",
+        *lavfi("color=c=0x204060:size=320x180:rate=30:d=58"),
+        *lavfi("color=c=0xe0c040:size=320x180:rate=30:d=32"),
+        *lavfi("sine=frequency=220:duration=90"),
+        "-filter_complex",
+        "[0][1]concat=n=2:v=1:a=0[v];[2]volume='if(between(t,60,63),1,0.05)':eval=frame[a]",
+        "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-g", "30", "-pix_fmt", "yuv420p",
+        "-c:a", "aac",
+    )  # fmt: skip
+    source = prober.probe(path)
+    analyzer = FFmpegMediaAnalyzer(binaries.ffmpeg, binaries.ffprobe, tmp_path / "cache")
+
+    (best, *_rest) = HighlightFinder(analyzer).find(source)
+
+    assert 60 <= float(best.peak) <= 63
+    assert "Troca de cena" in best.reasons  # o corte em 58 s cai na janela
+    assert best.start >= 50 and best.end <= 70

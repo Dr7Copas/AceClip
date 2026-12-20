@@ -15,6 +15,7 @@ from app.application.ports import ThumbnailProvider, WaveformProvider
 from app.application.task_manager import TaskManager
 from app.application.use_cases import (
     ExportService,
+    HighlightFinder,
     MediaImporter,
     ProjectUseCases,
     RecentProjectsUseCases,
@@ -22,6 +23,7 @@ from app.application.use_cases import (
 )
 from app.core.logging_bootstrap import setup_logging
 from app.infrastructure.ffmpeg import (
+    FFmpegMediaAnalyzer,
     FFmpegNotFoundError,
     FFmpegRenderer,
     FFmpegThumbnailer,
@@ -52,27 +54,39 @@ class AppContext:
     visual_tasks: TaskManager
     export: ExportService
     export_tasks: TaskManager
+    highlights: HighlightFinder
+    analysis_tasks: TaskManager
 
 
-def _media_services(
-    environ: Mapping[str, str], cache_dir: Path
-) -> tuple[MediaImporter, ThumbnailProvider | None, ExportService, WaveformProvider | None]:
-    """Sem FFmpeg o app abre; só importação, miniaturas e exportação ficam desabilitadas."""
+@dataclass(frozen=True)
+class _MediaServices:
+    importer: MediaImporter
+    thumbnails: ThumbnailProvider | None
+    export: ExportService
+    waveforms: WaveformProvider | None
+    highlights: HighlightFinder
+
+
+def _media_services(environ: Mapping[str, str], cache_dir: Path) -> _MediaServices:
+    """Sem FFmpeg o app abre; só os serviços de mídia ficam desabilitados, com o motivo."""
     try:
         binaries = locate_ffmpeg(environ)
     except FFmpegNotFoundError as error:
         _logger.warning("Importação desabilitada: %s", error)
-        reason = f"Exportação desabilitada: {error}"
-        return (
+        return _MediaServices(
             MediaImporter(None, f"Importação desabilitada: {error}"),
             None,
-            ExportService(None, reason),
+            ExportService(None, f"Exportação desabilitada: {error}"),
             None,
+            HighlightFinder(None, f"Análise desabilitada: {error}"),
         )
-    importer = MediaImporter(FFprobeMediaProber(binaries.ffprobe))
-    export = ExportService(FFmpegRenderer(binaries.ffmpeg))
-    thumbnails = FFmpegThumbnailer(binaries.ffmpeg, cache_dir)
-    return importer, thumbnails, export, FFmpegWaveforms(binaries.ffmpeg, cache_dir)
+    return _MediaServices(
+        MediaImporter(FFprobeMediaProber(binaries.ffprobe)),
+        FFmpegThumbnailer(binaries.ffmpeg, cache_dir),
+        ExportService(FFmpegRenderer(binaries.ffmpeg)),
+        FFmpegWaveforms(binaries.ffmpeg, cache_dir),
+        HighlightFinder(FFmpegMediaAnalyzer(binaries.ffmpeg, binaries.ffprobe, cache_dir)),
+    )
 
 
 def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
@@ -96,7 +110,7 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         settings=lambda: settings.current,
         on_project_used=recent_projects.record,
     )
-    importer, thumbnails, export, waveforms = _media_services(environ, paths.cache_dir)
+    media = _media_services(environ, paths.cache_dir)
     return AppContext(
         paths=paths,
         log_file=log_file,
@@ -104,11 +118,13 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         recent_projects=recent_projects,
         projects=projects,
         tasks=TaskManager(),
-        media_import=importer,
-        thumbnails=thumbnails,
+        media_import=media.importer,
+        thumbnails=media.thumbnails,
         thumbnail_tasks=TaskManager(max_workers=1),  # não disputa com importação e recentes
-        waveforms=waveforms,
+        waveforms=media.waveforms,
         visual_tasks=TaskManager(max_workers=1),  # ondas e tiras: não atrasam miniaturas
-        export=export,
+        export=media.export,
+        highlights=media.highlights,
+        analysis_tasks=TaskManager(max_workers=1),  # longa (~1 min por hora de vídeo)
         export_tasks=TaskManager(max_workers=1),  # longa: não ocupa as demais
     )

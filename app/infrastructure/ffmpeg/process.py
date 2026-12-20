@@ -8,6 +8,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -90,6 +91,7 @@ def run_streaming(
     on_line: Callable[[str], None],
     check_cancelled: CancelCheck | None = None,
     stall_timeout: float = 120.0,
+    cwd: Path | None = None,
 ) -> CommandResult:
     """Para processos longos: entrega cada linha da saída enquanto ele roda.
 
@@ -107,6 +109,7 @@ def run_streaming(
             encoding="utf-8",
             errors="replace",
             creationflags=_CREATION_FLAGS,
+            cwd=cwd,
         )
     except OSError as error:
         raise CommandError(f"Não foi possível executar {args[0]}: {error}") from error

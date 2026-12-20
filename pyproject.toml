@@ -26,6 +26,9 @@ include = ["app*"]
 testpaths = ["tests"]
 addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
 qt_api = "pyside6"
+# pastas de teste só ficam no disco quando o teste falha (vídeos gerados ocupam espaço)
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 1
 markers = [
     "ui: testes que criam widgets Qt (executados em modo offscreen)",
     "integration: testes que dependem de ferramentas externas, como FFmpeg",

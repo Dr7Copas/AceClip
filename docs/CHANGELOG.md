@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 4 — Etapa 4.2 (pontuação de destaques)
+- Análise de volume, silêncios e trocas de cena numa passada (68 s para 100 min, com cache) e sugestões de destaques com nota e motivos; ainda sem interface (Etapa 4.3).
+- Pastas temporárias dos testes só ficam no disco quando o teste falha (`tmp_path_retention_policy`).
+- 30 novos testes.
+
 ### Fase 4 — Etapa 4.1 (medição de sinais e transcrição)
 - Medições com uma live real de 100 min: análise de áudio em 12 s, de vídeo em 82 s, transcrição local em 114 s pela placa de vídeo (ver `AI_SYSTEM.md`). Sem código novo no app.
 

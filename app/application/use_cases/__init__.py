@@ -1,4 +1,5 @@
 from app.application.use_cases.export import ExportService
+from app.application.use_cases.highlights import HighlightFinder
 from app.application.use_cases.media_import import (
     ImportBatch,
     ImportFailure,
@@ -22,6 +23,7 @@ from app.application.use_cases.workspace import Workspace, WorkspaceListener, sa
 
 __all__ = [
     "ExportService",
+    "HighlightFinder",
     "ImportBatch",
     "ImportFailure",
     "MediaImporter",

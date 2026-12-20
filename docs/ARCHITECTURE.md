@@ -191,7 +191,7 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Painel do clipe de vídeo: brilho, contraste e saturação (-100 a 100) e “Redefinir cor”; um passo de desfazer por ajuste. Selecionar o áudio não mostra cor (o comando `SetColor` sempre age nos clipes de vídeo do grupo).
 - Com o vídeo pausado, se o quadro tem cor ou está num fade, `ui/preview/exact.py` pede ao motor de exportação (`render_still`, mesmo grafo de filtros) a imagem e a mostra sobre o vídeo. Roda em background, com atraso de 150 ms, cache em `cache_dir/preview_frames` (100 imagens). Medido em 1080p: cerca de 0,4–0,5 s.
 - Tocando, o preview mostra o vídeo sem cor nem fade de imagem.
-- Limitações: ao mover o cursor pausado aparece primeiro a imagem sem cor e, cerca de meio segundo depois, a exata; o pedido divide a fila de uma thread com as miniaturas (depois de importar muitos arquivos, espera por elas); o cache pode chegar a cerca de 100 MB.
+- Limitações: ao mover o cursor pausado aparece primeiro a imagem sem cor e, cerca de meio segundo depois, a exata; o pedido divide a fila de uma thread com as miniaturas (formas de onda e tiras têm fila própria desde a 3.10) (depois de importar muitos arquivos, espera por elas); o cache pode chegar a cerca de 100 MB.
 
 ## Transições (implementadas na Fase 3.8)
 - Painel do clipe de vídeo: “Transição para o próximo” (nenhuma, esmaecer, limpar, deslizar), direção e duração. Exige um clipe encostado depois e sobra no arquivo; se não couber, o domínio explica (inclusive quantos quadros aparar) e o controle volta ao valor atual. Um passo de desfazer.
@@ -200,6 +200,13 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Só há transição se os dois clipes do corte forem os visíveis ali; coberto por uma trilha de cima, o corte fica seco. O áudio corta seco.
 - Fades no fim do primeiro clipe e no começo do segundo continuam valendo dentro da janela: a transição passa pelo preto. Edições depois (aparar, mover, dividir perto do corte, mudar a velocidade) podem remover a transição sem aviso; desfazer a traz de volta.
 - Preview pausado dentro da janela mostra o quadro exato (cerca de 0,6 s em 1080p); tocando, mostra o corte seco.
+
+## Formas de onda e tiras de miniaturas (implementadas na Fase 3.10)
+- `FFmpegWaveforms` (infra, porta `WaveformProvider`): mistura cada faixa em mono, retifica na taxa original (assim agudos não somem na reamostragem) e guarda 100 níveis por segundo, em decibéis (0 = abaixo de -48 dB, 255 = máximo; nível aproximado, ~4 dB abaixo do pico), em `cache/waveforms`. Chave: caminho, tamanho e data atuais e a faixa. Uma hora de áudio: ~5 s na primeira vez, ~350 kB, ~10 ms do cache.
+- `FFmpegThumbnailer.frame_at`: quadro 160×90 num segundo inteiro da origem, no mesmo cache das miniaturas (chave separada); segundos inteiros fazem o mesmo quadro servir em vários zooms.
+- `ClipVisuals` (UI): guarda em memória, pede em background numa fila própria (`visual_tasks`, uma thread, encerrada com as outras) e avisa a timeline para redesenhar. Falhas e arquivos ausentes não são repetidos; no máximo 48 pedidos pendentes e 400 quadros em memória (os mais antigos voltam do disco); troca de projeto cancela tudo.
+- O desenho nunca espera: sem dado, mostra o fundo do clipe. A onda segue o trecho, a velocidade, o zoom e o volume (inclusive keyframes); no vídeo, no máximo 12 quadros por clipe em qualquer zoom. O nome do clipe ganha um fundo escuro para continuar legível. Medido com gravações reais: ~3 ms por pintura da área visível, em qualquer zoom.
+- Limitações: a onda não mostra fades; com muitos clipes visíveis, os quadros chegam aos poucos; o cache em disco não tem limite de tamanho ainda.
 
 ## Keyframes (implementados na Fase 3.9)
 - Volume, brilho, contraste e saturação. Botão ◆ ao lado de cada controle: marca ou remove um keyframe no cursor (instante do arquivo de origem). Com o ajuste animado, mexer no controle grava o keyframe no cursor e o controle mostra o valor interpolado ao mover o cursor; fora do clipe, fica desabilitado. Um passo de desfazer por mudança.

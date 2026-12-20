@@ -5,9 +5,11 @@ próprio comando calculado sobre o projeto (sem alterá-lo), então o que aparec
 o domínio faria. Seleção e cursor são estado só da interface.
 """
 
+import math
 from dataclasses import dataclass
+from fractions import Fraction
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QLine, QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import (
     QColor,
     QContextMenuEvent,
@@ -29,6 +31,7 @@ from app.application.commands.timeline import (
     TrimClipEnd,
     TrimClipStart,
 )
+from app.application.ports import PEAKS_PER_SECOND
 from app.domain.project import AceClipProject, Marker
 from app.domain.timeline import Clip, Timeline, TimelineError, Track, TrackKind
 from app.ui.formatting import format_speed
@@ -52,11 +55,23 @@ from app.ui.timeline.geometry import (
     TimelineGeometry,
 )
 from app.ui.timeline.snapping import SNAP_PIXELS, snap, snap_candidates, snap_move
+from app.ui.timeline.visuals import ClipVisuals
 
 _COLORS = {TrackKind.VIDEO: QColor(VIDEO_CLIP), TrackKind.AUDIO: QColor(AUDIO_CLIP)}
 _SELECTED = QColor(ACCENT)
 _PLAYHEAD = QColor(ACCENT)
 _INVALID = QColor(224, 96, 63, 120)
+_WAVE = "#8fd3b6"
+
+
+def _db_shift(volume_percent: float) -> float:
+    """Picos estão em dB (0–255 = -48 a 0 dB): o volume desloca em vez de multiplicar."""
+    if volume_percent <= 0:
+        return -255.0
+    return 255 * 20 * math.log10(volume_percent / 100) / 48
+
+
+MAX_STRIP_FRAMES = 12
 MARKER_COLORS = (
     ("Dourado", "#f2a81d"),
     ("Vermelho", "#e0603f"),
@@ -99,10 +114,15 @@ class TimelineWidget(QWidget):
         self._preview: Timeline | None = None
         self._invalid_rect: QRect | None = None
         self._scrubbing = False
+        self.visuals: ClipVisuals | None = None
         self.snapping_enabled = True
         self._snap_point: int | None = None  # linha-guia durante o arraste
 
     # --- estado ---
+    def set_visuals(self, visuals: ClipVisuals) -> None:
+        self.visuals = visuals
+        visuals.changed.connect(self.update)
+
     def set_project(self, project: AceClipProject | None) -> None:
         self._project = project
         self._cancel_drag()
@@ -401,6 +421,72 @@ class TimelineWidget(QWidget):
         self._paint_markers(painter)
         self._paint_headers(painter)
 
+    def _source_map(self, clip: Clip) -> tuple[float, float]:
+        """(segundo da origem na borda esquerda do clipe, segundos por pixel), em float:
+        aproximação só para desenho, recalculada a cada pintura."""
+        per_frame = float(self._project.frame_rate.frame_duration * clip.speed)
+        return float(clip.source_in), per_frame / self.geometry_model.pixels_per_frame
+
+    def _paint_contents(self, painter: QPainter, clip: Clip, rect: QRect, area: QRect) -> None:
+        if self.visuals is None:
+            return
+        source = self._project.media_by_id[clip.media_id]
+        visible = rect.intersected(area)
+        if visible.isEmpty():
+            return
+        painter.save()
+        painter.setClipRect(rect.adjusted(1, 1, -1, -1))
+        if clip.kind is TrackKind.AUDIO:
+            self._paint_waveform(painter, clip, source, rect, visible)
+        else:
+            self._paint_strip(painter, clip, source, rect, visible)
+        painter.restore()
+
+    def _paint_waveform(self, painter, clip: Clip, source, rect: QRect, visible: QRect) -> None:
+        peaks = self.visuals.peaks(source, clip.stream_index)
+        if not peaks:
+            return
+        painter.setPen(QPen(QColor(_WAVE), 1))
+        middle, half = rect.center().y(), rect.height() / 2 - 3
+        origin, per_pixel = self._source_map(clip)
+        left = rect.left()
+        step = 2
+        animated = clip.volume.animated
+        shift = _db_shift(float(clip.volume.base))
+        lines = []
+        for x in range(visible.left(), visible.right() + 1, step):
+            start = origin + (x - left) * per_pixel
+            first = max(0, int(start * PEAKS_PER_SECOND))
+            last = max(first + 1, int((start + step * per_pixel) * PEAKS_PER_SECOND))
+            if first >= len(peaks):
+                break
+            # a onda acompanha o volume (e os keyframes) que vai para a exportação
+            if animated:
+                shift = _db_shift(float(clip.volume.value_at(Fraction(start))))
+            level = min(255.0, max(0.0, max(peaks[first:last]) + shift))
+            height = level / 255 * half
+            lines.append(QLine(x, int(middle - height), x, int(middle + height)))
+        painter.drawLines(lines)
+
+    def _paint_strip(self, painter, clip: Clip, source, rect: QRect, visible: QRect) -> None:
+        """Quadros lado a lado; no máximo ``MAX_STRIP_FRAMES`` por clipe em qualquer zoom."""
+        height = rect.height() - 2
+        width = max(8, round(height * 16 / 9))
+        count = max(1, min(MAX_STRIP_FRAMES, rect.width() // width))
+        spacing = rect.width() / count
+        last_second = max(0, int(source.info.duration) - 1)
+        origin, per_pixel = self._source_map(clip)
+        for index in range(count):
+            left = rect.left() + round(index * spacing)
+            tile = QRect(left, rect.top() + 1, width, height)
+            if not tile.intersects(visible):
+                continue
+            # segundos inteiros: o mesmo quadro serve em vários zooms (cache)
+            second = min(last_second, round(origin + (left + width / 2 - rect.left()) * per_pixel))
+            pixmap = self.visuals.frame(source, max(0, second))
+            if pixmap is not None:
+                painter.drawPixmap(tile, pixmap)
+
     def _paint_keyframes(self, painter: QPainter, clip: Clip, rect: QRect) -> None:
         """Losangos pequenos onde o clipe tem keyframes (só os dentro do trecho visível)."""
         values = (
@@ -604,6 +690,7 @@ class TimelineWidget(QWidget):
                 if not rect.intersects(area):
                     continue
                 painter.fillRect(rect, _COLORS[clip.kind])
+                self._paint_contents(painter, clip, rect, area)
                 self._paint_fades(painter, clip, rect)
                 painter.setPen(QPen(_SELECTED if clip.clip_id in linked else QColor(BACKGROUND), 2))
                 painter.drawRect(rect.adjusted(0, 0, -1, -1))
@@ -616,8 +703,12 @@ class TimelineWidget(QWidget):
                     text = f"{title} — {text}"
                 if clip.speed != 1:
                     text = f"{format_speed(clip.speed)} · {text}"
+                label = rect.adjusted(4, 3, -4, 0)
+                label.setHeight(self.fontMetrics().height() + 2)
+                label.setWidth(min(label.width(), self.fontMetrics().horizontalAdvance(text) + 6))
+                painter.fillRect(label, QColor(0, 0, 0, 120))  # legível sobre quadros e ondas
                 painter.setPen(QColor(TEXT))
-                painter.drawText(rect.adjusted(6, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter, text)
+                painter.drawText(label.adjusted(3, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, text)
             for clip in track.clips:
                 self._paint_keyframes(painter, clip, self._rect(row, clip))
                 if clip.transition_out is not None:

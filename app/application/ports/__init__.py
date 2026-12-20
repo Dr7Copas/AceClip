@@ -7,8 +7,10 @@ from app.application.ports.project_store import LoadedProjectFile, ProjectStore
 from app.application.ports.render_engine import RenderEngine
 from app.application.ports.thumbnails import ThumbnailProvider
 from app.application.ports.user_prompts import CloseDecision, UserPrompts
+from app.application.ports.waveforms import PEAKS_PER_SECOND, WaveformProvider
 
 __all__ = [
+    "PEAKS_PER_SECOND",
     "CloseDecision",
     "LoadedProjectFile",
     "MediaProber",
@@ -18,4 +20,5 @@ __all__ = [
     "SettingsStore",
     "ThumbnailProvider",
     "UserPrompts",
+    "WaveformProvider",
 ]

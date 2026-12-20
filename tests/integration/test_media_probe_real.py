@@ -123,3 +123,21 @@ def test_corrupt_file(prober, tmp_path):
 
     with pytest.raises(MediaProbeError, match="corrompido"):
         prober.probe(path)
+
+
+@pytest.mark.parametrize("frequency", [300, 4000])  # agudos não podem sumir na reamostragem
+def test_real_waveform_follows_silence_and_tone(frequency, make, prober, binaries, tmp_path):
+    from app.infrastructure.ffmpeg import FFmpegWaveforms
+
+    path = make(
+        "onda.m4a", *lavfi("anullsrc=r=48000:cl=stereo"), *lavfi(f"sine=frequency={frequency}"),
+        "-filter_complex", "[0]atrim=0:1[a];[1]atrim=0:1[b];[a][b]concat=n=2:v=0:a=1",
+        "-c:a", "aac",
+    )  # fmt: skip
+    source = prober.probe(path)
+
+    peaks = FFmpegWaveforms(binaries.ffmpeg, tmp_path / "cache").peaks(source, 0)
+
+    assert abs(len(peaks) - 200) <= 5  # 100 por segundo
+    assert max(peaks[10:90]) == 0  # silêncio
+    assert min(peaks[120:190]) > 120  # tom a -18 dB bem visível na escala em dB

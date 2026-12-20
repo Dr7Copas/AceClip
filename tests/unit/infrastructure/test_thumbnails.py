@@ -123,3 +123,17 @@ def test_audio_only_and_missing_file_have_no_thumbnail(tmp_path, media_file):
     assert provider.thumbnail(source(media_file, video=False)) is None
     assert provider.thumbnail(source(tmp_path / "sumiu.mp4")) is None
     assert runner.calls == []
+
+
+def test_frame_at_uses_the_requested_instant_and_small_size(tmp_path, media_file):
+    runner = FakeFFmpeg()
+    provider = thumbnailer(tmp_path, runner)
+    item = source(media_file)
+
+    first = provider.frame_at(item, Fraction(3))
+    assert provider.frame_at(item, Fraction(3)) == first and len(runner.calls) == 1
+    assert provider.frame_at(item, Fraction(4)) != first
+    args = runner.calls[0]
+    assert args[args.index("-ss") + 1] == "3.000"
+    assert "w=160:h=90" in args[args.index("-vf") + 1]
+    assert provider.frame_at(source(media_file, video=False), Fraction(1)) is None

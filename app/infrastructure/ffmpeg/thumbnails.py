@@ -24,6 +24,8 @@ from app.infrastructure.ffmpeg.process import (
 
 MAX_WIDTH = 320
 MAX_HEIGHT = 180
+STRIP_WIDTH = 160
+STRIP_HEIGHT = 90
 THUMBNAIL_TIMEOUT_SECONDS = 30.0
 _CACHE_VERSION = 1  # mudar se os argumentos de geração mudarem
 
@@ -42,6 +44,27 @@ class FFmpegThumbnailer:
         self._folder = cache_dir / "thumbnails"
         self._runner = runner
         self._timeout = timeout
+
+    def frame_at(
+        self, source: MediaSource, seconds: Fraction, check_cancelled: CancelCheck | None = None
+    ) -> Path | None:
+        """Um quadro pequeno no instante ``seconds`` (tira de miniaturas no clipe)."""
+        if source.info.video is None:
+            return None
+        try:
+            stat = source.path.stat()
+        except OSError:
+            return None
+        target = self._folder / f"{_cache_key(source.path, stat, seconds, 'tira')}.jpg"
+        if _is_ready(target):
+            return target
+        try:
+            self._folder.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            raise ThumbnailError(f"Cache indisponível: {error.strerror or error}") from error
+        if self._extract(source, seconds, target, check_cancelled, STRIP_WIDTH, STRIP_HEIGHT):
+            return target
+        raise ThumbnailError(f"Sem quadro em {float(seconds):.1f}s de {source.display_name}")
 
     def thumbnail(
         self, source: MediaSource, check_cancelled: CancelCheck | None = None
@@ -75,12 +98,13 @@ class FFmpegThumbnailer:
         seconds: Fraction,
         target: Path,
         check_cancelled: CancelCheck | None,
+        width: int = MAX_WIDTH,
+        height: int = MAX_HEIGHT,
     ) -> bool:
         # Grava num temporário e renomeia: nunca deixa miniatura pela metade no cache.
         temporary = target.with_name(f".{target.stem}.{uuid.uuid4().hex}.tmp.jpg")
         scale = (
-            f"scale=w={MAX_WIDTH}:h={MAX_HEIGHT}:"
-            "force_original_aspect_ratio=decrease:force_divisible_by=2"
+            f"scale=w={width}:h={height}:force_original_aspect_ratio=decrease:force_divisible_by=2"
         )
         args = [
             str(self._ffmpeg),
@@ -117,7 +141,7 @@ class FFmpegThumbnailer:
                 temporary.unlink(missing_ok=True)
 
 
-def _cache_key(path: Path, stat: os.stat_result, seconds: Fraction) -> str:
+def _cache_key(path: Path, stat: os.stat_result, seconds: Fraction, kind: str = "") -> str:
     identity = "|".join(
         [
             str(_CACHE_VERSION),
@@ -125,6 +149,7 @@ def _cache_key(path: Path, stat: os.stat_result, seconds: Fraction) -> str:
             str(stat.st_size),
             str(stat.st_mtime_ns),
             str(seconds),
+            kind,
         ]
     )
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()[:32]

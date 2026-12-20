@@ -39,6 +39,7 @@ class FakeThumbnails:
         self.gate = None
         self.broken = False
         self.requested = []
+        self.strip = []
 
     def thumbnail(self, source, check_cancelled=None):
         self.requested.append(source.display_name)
@@ -52,6 +53,14 @@ class FakeThumbnails:
         image = QImage(32, 18, QImage.Format.Format_RGB32)
         image.fill(Qt.GlobalColor.red)
         path = self.folder / f"{source.media_id}.png"
+        image.save(str(path))
+        return path
+
+    def frame_at(self, source, seconds, check_cancelled=None):
+        self.strip.append(int(seconds))
+        image = QImage(32, 18, QImage.Format.Format_RGB32)
+        image.fill(Qt.GlobalColor.blue)
+        path = self.folder / f"{source.media_id}-{int(seconds)}.png"
         image.save(str(path))
         return path
 

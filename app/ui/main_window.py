@@ -28,7 +28,7 @@ from app.application.commands.timeline import (
     SetTransition,
     SetVolume,
 )
-from app.application.ports import ThumbnailProvider, UserPrompts
+from app.application.ports import ThumbnailProvider, UserPrompts, WaveformProvider
 from app.application.task_manager import TaskContext, TaskHandle, TaskManager, TaskProgress
 from app.application.use_cases import (
     ExportService,
@@ -58,6 +58,7 @@ from app.ui.preview.exact import ExactFrames
 from app.ui.screens import EditorScreen, StartScreen
 from app.ui.style import WINDOW_STYLESHEET
 from app.ui.tasks import TaskRunner
+from app.ui.timeline.visuals import ClipVisuals
 
 APP_TITLE = "AceClip"
 
@@ -102,6 +103,8 @@ class MainWindow(QMainWindow):
         ask_settings: AskSettings = ask_settings_with_dialog,
         thumbnails: ThumbnailProvider | None = None,
         thumbnail_tasks: TaskManager | None = None,
+        waveforms: WaveformProvider | None = None,
+        visual_tasks: TaskManager | None = None,
         preview_player: PreviewPlayer | None = None,
         export: ExportService | None = None,
         export_tasks: TaskManager | None = None,
@@ -131,6 +134,9 @@ class MainWindow(QMainWindow):
         self._export_task: TaskHandle | None = None
         self._thumbnail_runner = TaskRunner(thumbnail_tasks or tasks, self)
         self._thumbnail_tasks: dict[str, TaskHandle] = {}
+        self.clip_visuals = ClipVisuals(
+            thumbnails, waveforms, TaskRunner(visual_tasks or tasks, self), self
+        )
         self._thumbnails_done: set[str] = set()  # prontas ou sem miniatura: não repetir
         self.workspace = Workspace(projects, self._prompts)
         self._shown_document: ProjectDocument | None = None
@@ -147,6 +153,7 @@ class MainWindow(QMainWindow):
             self._preview_player, self.editor_screen.media_panel.is_missing, self
         )
         self._connect_preview()
+        self.editor_screen.timeline_panel.view.set_visuals(self.clip_visuals)
         self._connect_exact_frames(stills_folder)
         self._create_status_bar()
         self._create_actions()
@@ -618,6 +625,7 @@ class MainWindow(QMainWindow):
             # Outro projeto (ou nenhum): a leitura em andamento não interessa mais.
             self.cancel_import()
             self._reset_thumbnails()
+            self.clip_visuals.reset()
             self.preview.clear()
             self._media_check_request += 1  # respostas do projeto anterior não valem mais
             self.editor_screen.timeline_panel.reset()

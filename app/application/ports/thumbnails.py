@@ -1,6 +1,7 @@
 """Porta de miniaturas (implementada por ``FFmpegThumbnailer``)."""
 
 from collections.abc import Callable
+from fractions import Fraction
 from pathlib import Path
 from typing import Protocol
 
@@ -8,6 +9,16 @@ from app.domain.media import MediaSource
 
 
 class ThumbnailProvider(Protocol):
+    def frame_at(
+        self,
+        source: MediaSource,
+        seconds: Fraction,
+        check_cancelled: Callable[[], None] | None = None,
+    ) -> Path | None:
+        """Quadro pequeno no instante ``seconds`` da origem (tira no clipe). Como
+        ``thumbnail``: None sem vídeo ou arquivo; ``ThumbnailError`` se falhar."""
+        ...
+
     def thumbnail(
         self, source: MediaSource, check_cancelled: Callable[[], None] | None = None
     ) -> Path | None:

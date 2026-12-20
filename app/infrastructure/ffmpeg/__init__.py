@@ -19,6 +19,7 @@ from app.infrastructure.ffmpeg.process import (
 )
 from app.infrastructure.ffmpeg.render import FFmpegRenderer
 from app.infrastructure.ffmpeg.thumbnails import FFmpegThumbnailer
+from app.infrastructure.ffmpeg.waveforms import FFmpegWaveforms
 
 __all__ = [
     "FFMPEG_DIR_ENV",
@@ -32,6 +33,7 @@ __all__ = [
     "FFmpegProbeError",
     "FFmpegRenderer",
     "FFmpegThumbnailer",
+    "FFmpegWaveforms",
     "FFprobeMediaProber",
     "find_ffmpeg",
     "locate_ffmpeg",

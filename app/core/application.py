@@ -41,6 +41,8 @@ def create_main_window(context: AppContext) -> MainWindow:
         media_import=context.media_import,
         thumbnails=context.thumbnails,
         thumbnail_tasks=context.thumbnail_tasks,
+        waveforms=context.waveforms,
+        visual_tasks=context.visual_tasks,
         export=context.export,
         export_tasks=context.export_tasks,
         stills_folder=context.paths.cache_dir / "preview_frames",
@@ -49,7 +51,12 @@ def create_main_window(context: AppContext) -> MainWindow:
 
 def shutdown_services(context: AppContext) -> None:
     """Cancela tarefas em andamento e espera um tempo limitado antes de sair."""
-    managers = (context.export_tasks, context.thumbnail_tasks, context.tasks)
+    managers = (
+        context.export_tasks,
+        context.visual_tasks,
+        context.thumbnail_tasks,
+        context.tasks,
+    )
     # Cancelar os dois antes de esperar: cada um encerra o próprio processo externo.
     for manager in managers:
         manager.shutdown(wait=False)

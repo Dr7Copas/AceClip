@@ -2,6 +2,10 @@
 
 ## Não lançado
 
+### Fase 3 — Etapa 3.10 (formas de onda e tiras de miniaturas)
+- Clipes de áudio mostram a forma de onda (acompanhando volume e keyframes) e clipes de vídeo, quadros do trecho; tudo gerado em background e guardado em cache.
+- 13 novos testes.
+
 ### Fase 3 — Etapa 3.9 (keyframes)
 - Keyframes de volume e cor no painel (botão ◆), na timeline, no preview e na exportação; a exportação passa a aplicar todos os ajustes do formato.
 - 11 novos testes; 2 testes da recusa de exportação removidos.

@@ -43,6 +43,7 @@ class MediaPanel(QWidget):
     cancel_music_requested = Signal()
     adjust_beats_requested = Signal(str)  # media_id
     montage_requested = Signal(str)  # media_id da música
+    variation_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -112,6 +113,10 @@ class MediaPanel(QWidget):
         self.montage_action = QAction("Montar nas batidas…", self.media_list)
         self.montage_action.triggered.connect(self._on_montage_selected)
         self.media_list.addAction(self.montage_action)
+        self.variation_action = QAction("Nova variação da montagem", self.media_list)
+        self.variation_action.setEnabled(False)
+        self.variation_action.triggered.connect(self.variation_requested)
+        self.media_list.addAction(self.variation_action)
         remove_action = QAction("Remover do projeto", self.media_list)
         remove_action.triggered.connect(self._on_remove_selected)
         self.media_list.addAction(remove_action)

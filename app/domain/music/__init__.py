@@ -32,6 +32,13 @@ from app.domain.music.montage import (
     cut_points,
 )
 from app.domain.music.music_map import ANALYSIS_VERSION, MusicMap, analyze_levels
+from app.domain.music.styles import (
+    STYLE_NAMES,
+    MontageStyle,
+    fade_fits,
+    pulse,
+    strong_cuts,
+)
 
 __all__ = [
     "ANALYSIS_VERSION",
@@ -43,10 +50,12 @@ __all__ = [
     "MIN_BPM_MILLI",
     "MIN_SHOT_FRAMES",
     "SAMPLE_RATE",
+    "STYLE_NAMES",
     "BandLevels",
     "BeatCorrection",
     "ClipRange",
     "MontageError",
+    "MontageStyle",
     "MusicAnalysisError",
     "MusicMap",
     "Shot",
@@ -57,9 +66,12 @@ __all__ = [
     "current_bpm",
     "cut_points",
     "detected_tempo",
+    "fade_fits",
     "half_beat",
+    "pulse",
     "scaled_tempo",
     "shifted",
     "sorted_corrections",
+    "strong_cuts",
     "with_tempo",
 ]

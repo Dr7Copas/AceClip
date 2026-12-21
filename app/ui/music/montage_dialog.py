@@ -16,14 +16,16 @@ from PySide6.QtWidgets import (
 )
 
 from app.application.use_cases import MontageRequest
+from app.domain.music import STYLE_NAMES, MontageStyle
 from app.ui.style import MUTED_STYLE
 
 BEATS_CHOICES = (1, 2, 4)
 HINT = (
     "Os cortes cobrem a música inteira na timeline: para um Short, apare a música antes. "
     "Os trechos dos clipes se revezam e se espalham por cada clipe (o conteúdo não é "
-    "analisado). Tudo fica editável e Desfazer volta num passo só: para montar de novo com "
-    "outras opções, desfaça antes (uma montagem nova vai por cima da anterior)."
+    "analisado). Montar de novo troca a montagem anterior, se ela estiver inteira na "
+    "timeline. Zoom e fades aparecem com o preview pausado e na exportação. Tudo fica "
+    "editável e Desfazer volta num passo só."
 )
 
 
@@ -49,6 +51,9 @@ class MontageDialog(QDialog):
         for beats in BEATS_CHOICES:
             self.beats_combo.addItem("1 batida" if beats == 1 else f"{beats} batidas", beats)
         self.beats_combo.setCurrentIndex(BEATS_CHOICES.index(2))
+        self.style_combo = QComboBox()
+        for style in MontageStyle:
+            self.style_combo.addItem(STYLE_NAMES[style], style)
         self.volume_spin = QSpinBox()
         self.volume_spin.setRange(0, 100)
         self.volume_spin.setValue(25)
@@ -61,6 +66,7 @@ class MontageDialog(QDialog):
         form = QFormLayout(self)
         form.addRow("Clipes", self.clip_list)
         form.addRow("Cortar a cada", self.beats_combo)
+        form.addRow("Estilo", self.style_combo)
         form.addRow("Som dos clipes", self.volume_spin)
         form.addRow(self.fill_check)
         form.addRow(hint)
@@ -92,6 +98,7 @@ class MontageDialog(QDialog):
             beats_per_cut=self.beats_combo.currentData(),
             game_volume=self.volume_spin.value(),
             fill=self.fill_check.isChecked(),
+            style=MontageStyle(self.style_combo.currentData()),
         )
 
     def _update(self) -> None:

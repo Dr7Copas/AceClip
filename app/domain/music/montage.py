@@ -113,7 +113,9 @@ def assign_shots(
         chosen.append(pick)
         turn = pick + 1
 
-    # 2) onde, dentro do clipe: os usos se espalham pelo clipe inteiro
+    # 2) onde, dentro do clipe: os usos se espalham pelo clipe inteiro; a ``seed`` desloca
+    # cada trecho dentro do espaço dele e embaralha quem fica com qual trecho
+    shuffler = random.Random(seed)
     uses: dict[int, list[int]] = {}
     for shot_number, k in enumerate(chosen):
         uses.setdefault(k, []).append(shot_number)
@@ -123,8 +125,13 @@ def assign_shots(
         start, _ = spans[k]
         durations = [(bounds[n + 1] - bounds[n]) * per_frame for n in numbers]
         repeated = repeated or sum(durations) > lengths[k]
-        for index, (n, duration) in enumerate(zip(numbers, durations, strict=True)):
-            centre = start + (2 * index + 1) * lengths[k] / (2 * len(numbers))
+        slots = list(range(len(numbers)))
+        phase = Fraction(1, 2)
+        if seed:
+            shuffler.shuffle(slots)
+            phase = Fraction(shuffler.randrange(1, 20), 20)
+        for slot, n, duration in zip(slots, numbers, durations, strict=True):
+            centre = start + (slot + phase) * lengths[k] / len(numbers)
             source_in = min(max(centre - duration / 2, start), start + lengths[k] - duration)
             shots[n] = Shot(order[k].media_id, source_in, bounds[n], bounds[n + 1] - bounds[n])
     return tuple(shot for shot in shots if shot is not None), repeated

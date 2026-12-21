@@ -88,3 +88,73 @@ def test_dialog_needs_a_clip_checked(qtbot):
     dialog.beats_combo.setCurrentIndex(2)
     request = dialog.request("m")
     assert request.media_ids == ("b",) and request.beats_per_cut == 4 and request.fill
+
+
+def test_variation_replaces_and_undo_brings_the_previous_back(
+    make_window, qtbot, prompts, tmp_path
+):
+    from app.application.use_cases import MontageRequest
+
+    window, panel = window_with_song_and_clip(make_window, qtbot, prompts, tmp_path)
+    prompts.media_paths.append([tmp_path / "outro.mp4"])
+    window.import_media()
+    qtbot.waitUntil(lambda: panel.media_list.count() == 3, timeout=WAIT_MS)
+    panel.media_list.setCurrentRow(0)
+    window.montage._ask = lambda music, song, clips, fill, parent: MontageRequest(
+        music, tuple(c for c, _ in clips), 1
+    )
+    assert not panel.variation_action.isEnabled()
+    panel.montage_action.trigger()
+    assert panel.variation_action.isEnabled()
+
+    def state():
+        timeline = window.workspace.document.project.timeline
+        cuts = [c for t in timeline.tracks if t.kind is TrackKind.VIDEO for c in t.clips][1:]
+        return len(timeline.tracks), [(c.media_id, c.source_in) for c in cuts]
+
+    first = state()
+    panel.variation_action.trigger()
+    second = state()
+    assert second[0] == first[0] and second[1] != first[1]  # trocou, não empilhou
+    assert window.workspace.history.undo_label == "nova variação"
+    assert panel.status_label.text().startswith("Variação com")
+    panel.montage_action.trigger()  # montar de novo também troca a anterior
+    assert state()[0] == first[0]
+    window.workspace.undo()
+    window.workspace.undo()
+    assert state() == first and panel.variation_action.isEnabled()
+    window.workspace.undo()
+    assert not panel.variation_action.isEnabled()
+
+
+def test_dialog_offers_the_three_styles(qtbot):
+    from app.domain.music import MontageStyle
+
+    dialog = MontageDialog("musica.mp3", [("a", "a.mp4")], False)
+    qtbot.addWidget(dialog)
+    assert dialog.style_combo.count() == 3
+    assert dialog.request("m").style is MontageStyle.CUTS
+    dialog.style_combo.setCurrentIndex(2)
+    assert dialog.request("m").style is MontageStyle.IMPACT
+
+
+def test_a_montage_on_another_song_keeps_the_first(make_window, qtbot, prompts, tmp_path):
+    from app.application.use_cases import MontageRequest
+
+    window, panel = window_with_song_and_clip(make_window, qtbot, prompts, tmp_path)
+    window.montage._ask = lambda music, song, clips, fill, parent: MontageRequest(
+        music, tuple(c for c, _ in clips), 1
+    )
+    panel.montage_action.trigger()
+    first = {c.clip_id for c in window.workspace.document.project.timeline.clips()}
+    prompts.media_paths.append([tmp_path / "outra.mp3"])
+    window.import_media()
+    qtbot.waitUntil(lambda: panel.media_list.count() == 3, timeout=WAIT_MS)
+    panel.media_list.setCurrentRow(2)
+    panel.add_button.click()
+    panel.analyze_music_action.trigger()
+    qtbot.waitUntil(lambda: window.music.task is None, timeout=WAIT_MS)
+    panel.montage_action.trigger()
+    assert "Montagem com" in panel.status_label.text()
+    now = {c.clip_id for c in window.workspace.document.project.timeline.clips()}
+    assert first <= now  # a montagem da primeira música continua lá

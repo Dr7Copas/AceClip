@@ -2,6 +2,15 @@
 
 ## Não lançado
 
+### Fase 5 — Etapa 5.7 (estilos e variações)
+- Estilo da montagem no diálogo: cortes secos, pulso (o zoom sobe 8% em cada batida e volta em 6 quadros) ou impacto (pulso e um fade curto nas batidas mais fortes do trecho da música na timeline, no máximo um a cada 3 cortes). Cortar a cada 1, 2 ou 4 batidas continua uma opção à parte.
+- "Nova variação da montagem" (menu da lista de mídia): a mesma montagem com outra ordem dos clipes e outros trechos de cada clipe (mesmo com um clipe só), no lugar da anterior, num passo de desfazer. Edições feitas à mão nos clipes da montagem se perdem na variação (Desfazer as traz de volta). Montar de novo pelo diálogo também troca a anterior em vez de empilhar, se ela estiver inteira na timeline e for da mesma música; a montagem de outra música não é tocada.
+- O fade só entra onde há sobra no arquivo; onde não há, o corte fica seco. Com andamento fixo (sem volume medido das batidas), o impacto fica sem fades e o aviso diz isso.
+- No preview tocando, zoom e fades não aparecem (só pausado e na exportação), como já era com o enquadramento e as transições.
+- Medido (400 cortes, 1080p, música de 3:20): cortes secos 233 s, pulso 224 s (sem custo a mais), impacto 260 s (~12% a mais pelos fades).
+- "Nos drops" e "no começo do compasso" ficaram de fora: a análise da Etapa 5.1 não os conferiu com músicas reais.
+- 13 novos testes, incluindo uma exportação real no estilo impacto: a imagem cresce no pico de cada batida e volta, os fades têm quadros intermediários e os cortes secos trocam num quadro só.
+
 ### Fase 5 — Etapa 5.6 (montagem automática)
 - "Montar nas batidas…" no menu de uma música na lista de mídia: os clipes de vídeo do projeto (todos marcados; dá para desmarcar) viram cortes nas batidas da música, cobrindo o trecho dela na timeline. Opções: cortar a cada 1, 2 (padrão) ou 4 batidas, volume do som dos clipes (25% por padrão) e preencher a tela (ligado em projeto vertical).
 - Os cortes ficam numa trilha de vídeo acima de tudo o que houver no trecho e o som deles em trilhas próprias, nunca na trilha da música. Tudo é editável e Desfazer volta num passo só.

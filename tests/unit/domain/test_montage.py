@@ -68,3 +68,21 @@ def test_seed_changes_the_order_deterministically():
     a = assign_shots(bounds, pool(30, 30, 30, 30), FPS30, seed=7)[0]
     assert a == assign_shots(bounds, pool(30, 30, 30, 30), FPS30, seed=7)[0]
     assert [s.media_id for s in a] != [s.media_id for s in plain]
+
+
+def test_a_seed_changes_the_windows_even_with_one_clip():
+    bounds = cut_points(0, 300, BEATS, 2)
+    windows = [
+        {(s.media_id, s.source_in) for s in assign_shots(bounds, pool(40), FPS30, seed)[0]}
+        for seed in range(4)
+    ]
+    assert all(a != b for a, b in pairwise(windows))
+    two = [
+        {(s.media_id, s.source_in) for s in assign_shots(bounds, pool(30, 30), FPS30, seed)[0]}
+        for seed in range(4)
+    ]
+    assert all(a != b for a, b in pairwise(two))
+    for seed in range(4):
+        shots, _ = assign_shots(bounds, pool(40), FPS30, seed)
+        assert all(Fraction(3, 10) <= s.source_in for s in shots)
+        assert all(s.source_in + s.frames * Fraction(1, 30) <= Fraction(397, 10) for s in shots)

@@ -108,3 +108,83 @@ def test_short_clips_end_on_whole_frames():
     plan = plan_montage(target, request, song_map(song, seconds=4))
     rate = target.frame_rate.frame_duration
     assert all(s.source_in + s.frames * rate <= 30 * rate for s in plan.command.shots)
+
+
+def loud_map(song, seconds=20):
+    """120 BPM; uma batida em cada quatro bem mais alta."""
+    beats = tuple(range(500, seconds * 1000, 500))
+    levels = tuple(-3.0 if k % 4 == 0 else -15.0 for k in range(len(beats)))
+    return {song.media_id: MusicMap(seconds * 1000, 120.0, beats, levels, ())}
+
+
+def video_clips(target):
+    tracks = [t for t in target.timeline.tracks if t.kind is TrackKind.VIDEO]
+    return [c for t in tracks for c in t.clips]
+
+
+def test_pulse_on_top_of_fill_and_fades_on_strong_beats():
+    from app.domain.music import MontageStyle
+
+    target, song, _ = setup()
+    target.change_resolution(Resolution(1080, 1920))
+    request = MontageRequest(song.media_id, montage_clips(target), 1, fill=True,
+                             style=MontageStyle.IMPACT)  # fmt: skip
+    plan = plan_montage(target, request, loud_map(song))
+    execute(target, plan.command)
+    clips = video_clips(target)
+    assert not clips[0].zoom.keyframes  # antes da primeira batida não há pulso
+    assert all(c.zoom.keyframes and c.zoom.base > 100 for c in clips[1:])  # o pulso não sumiu
+    assert all(k.value in (c.zoom.base, round(c.zoom.base * 1.08)) for c in clips
+               for k in c.zoom.keyframes)  # fmt: skip
+    faded = [c for c in clips if c.transition_out is not None]
+    strong = plan.command.strong
+    assert faded and not plan.no_strength and len(strong) >= len(faded)
+    loud = {round(t * 30_000 / 1001 / 1000) for t in range(500, 20_000, 2000)}  # 1ª de cada 4
+    assert strong <= loud  # só nas batidas altas
+    assert all(c.end in strong for c in faded)
+
+
+def test_impact_without_measured_loudness_has_no_fades():
+    from app.domain.music import BeatCorrection, MontageStyle
+
+    target, song, _ = setup()
+    target.set_beat_correction(BeatCorrection(song.media_id, bpm_milli=120_000))
+    request = MontageRequest(song.media_id, montage_clips(target), style=MontageStyle.IMPACT)
+    plan = plan_montage(target, request, loud_map(song))
+    assert plan.no_strength and plan.command.strong == frozenset()
+
+
+def test_variation_replaces_the_montage_in_one_step():
+    target, song, _ = setup()
+    request = MontageRequest(song.media_id, montage_clips(target), 1)
+    first = plan_montage(target, request, song_map(song))
+    execute(target, first.command)
+    before = {c.clip_id for c in target.timeline.clips()}
+    order = [c.media_id for c in video_clips(target)]
+    tracks = len(target.timeline.tracks)
+    song_clip = {c.clip_id for c in target.timeline.clips() if c.media_id == song.media_id}
+    again = MontageRequest(song.media_id, montage_clips(target), 1, seed=1)
+    second = plan_montage(target, again, song_map(song), frozenset(before - song_clip))
+    execute(target, second.command)  # um comando só: um passo de desfazer
+    assert second.command.label == "nova variação"
+    assert len(target.timeline.tracks) == tracks
+    assert sum(1 for _ in target.timeline.clips()) == len(before)
+    assert [c.media_id for c in video_clips(target)] != order
+    assert not before - song_clip & {c.clip_id for c in target.timeline.clips()}
+
+
+def test_strong_beats_are_the_loudest_inside_the_trimmed_song():
+    from app.application.commands.timeline import TrimClipStart
+    from app.domain.music import MontageStyle
+
+    target, song, _ = setup()
+    beats = tuple(range(500, 20_000, 500))
+    # o trecho mais alto (0–10 s) fica fora: a música é aparada a partir de 10 s
+    levels = tuple(-3.0 if b < 10_000 else (-10.0 if k % 4 == 0 else -15.0)
+                   for k, b in enumerate(beats))  # fmt: skip
+    maps = {song.media_id: MusicMap(20_000, 120.0, beats, levels, ())}
+    song_clip = next(c for c in target.timeline.clips() if c.media_id == song.media_id)
+    execute(target, TrimClipStart(song_clip.clip_id, round(10 * 30_000 / 1001)))
+    request = MontageRequest(song.media_id, montage_clips(target), 1, style=MontageStyle.IMPACT)
+    plan = plan_montage(target, request, maps)
+    assert plan.command.strong  # sem isso, um Short aparado ficaria sem nenhum fade

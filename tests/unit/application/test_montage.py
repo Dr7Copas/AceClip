@@ -188,3 +188,32 @@ def test_strong_beats_are_the_loudest_inside_the_trimmed_song():
     request = MontageRequest(song.media_id, montage_clips(target), 1, style=MontageStyle.IMPACT)
     plan = plan_montage(target, request, maps)
     assert plan.command.strong  # sem isso, um Short aparado ficaria sem nenhum fade
+
+
+def test_avoiding_bad_stretches_keeps_dark_out_and_still_only_when_there_is_room():
+    from dataclasses import replace
+
+    from app.domain.footage import FootageMap
+
+    target, song, videos = setup(clips=2)  # clipes de 30 s, música de 20 s
+    maps = song_map(song)
+    first, second = videos[0].media_id, videos[1].media_id
+    footage = {
+        first: FootageMap(30.0, dark=((10.0, 14.0),), still=((14.0, 22.0),)),
+        second: FootageMap(30.0, still=((0.0, 30.0),)),  # tudo "parado": câmera fixa
+    }
+    request = MontageRequest(song.media_id, (first, second), 1)
+    plain = plan_montage(target, request, maps)
+    assert plain.dark_avoided == 0
+    plan = plan_montage(target, replace(request, avoid_bad=True), maps, footage=footage)
+    rate = target.frame_rate.frame_duration
+    used = {first: [], second: []}
+    for shot in plan.command.shots:
+        used[shot.media_id].append((shot.source_in, shot.source_in + shot.frames * rate))
+    assert all(end <= 10 or start >= 14 for start, end in used[first])  # escuro: nunca
+    assert all(end <= 14 or start >= 22 for start, end in used[first])  # parado: há espaço
+    assert used[second]  # o clipe todo parado continua na montagem
+    assert plan.dark_avoided == 1 and plan.still_avoided == 1
+    # sem a opção marcada, os mapas não mudam nada
+    unchanged = plan_montage(target, request, maps, footage=footage)
+    assert unchanged.command.shots == plain.command.shots

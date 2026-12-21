@@ -186,3 +186,121 @@ def test_flow_dialog_refuses_an_excerpt_that_ends_before_it_starts(qtbot):
     assert not dialog.apply_button.isEnabled()
     dialog.excerpt_end.setTime(QTime(0, 1, 30))
     assert dialog.apply_button.isEnabled()
+
+
+class FakeFootage:
+    """Leitura de trechos falsa: conta chamadas e pode ficar presa até ``gate``."""
+
+    def __init__(self, found, stored=None):
+        self.found, self.stored, self.calls, self.gate = found, stored, [], None
+
+    def analyze(self, source, on_progress=None, check_cancelled=None):
+        self.calls.append(source.display_name)
+        while self.gate is not None and not self.gate.is_set():
+            check_cancelled()
+            self.gate.wait(0.01)
+        if on_progress:
+            on_progress(1.0)
+        return self.found
+
+    def cached(self, source):
+        return self.stored
+
+
+def asking_with_avoid(qtbot, checked=True):
+    def ask(music, song, clips, fill, parent):
+        dialog = MontageDialog(song, clips, fill)
+        qtbot.addWidget(dialog)
+        dialog.beats_combo.setCurrentIndex(0)
+        dialog.avoid_check.setChecked(checked)
+        return dialog.request(music)
+
+    return ask
+
+
+def clip_windows(window, clip_id):
+    project = window.workspace.document.project
+    rate = project.frame_rate.frame_duration
+    return [
+        (c.source_in, c.source_in + c.duration * rate)
+        for c in project.timeline.clips()
+        if c.kind is TrackKind.VIDEO and c.media_id == clip_id
+    ]
+
+
+def test_dialog_option_to_avoid_dark_stretches_starts_off(qtbot):
+    dialog = MontageDialog("musica.mp3", [("a", "a.mp4")], True)
+    qtbot.addWidget(dialog)
+    assert not dialog.avoid_check.isChecked() and not dialog.request("m").avoid_bad
+    dialog.avoid_check.setChecked(True)
+    assert dialog.request("m").avoid_bad
+
+
+def test_ticked_option_reads_the_clips_first_and_keeps_dark_out(
+    make_window, qtbot, prompts, tmp_path
+):
+    from app.application.use_cases import FootageAnalysis
+    from app.domain.footage import FootageMap
+
+    window, panel = window_with_song_and_clip(make_window, qtbot, prompts, tmp_path)
+    clip_id = panel.media_list.item(1).data(0x0100)
+    fake = FakeFootage(FootageMap(10.0, dark=((2.0, 4.0),)))
+    window.montage._footage = FootageAnalysis(fake)
+    window.montage._ask = asking_with_avoid(qtbot)
+    panel.montage_action.trigger()
+    assert window.montage.reading is not None  # a montagem espera a leitura
+    qtbot.waitUntil(lambda: window.montage.reading is None, timeout=WAIT_MS)
+    windows = clip_windows(window, clip_id)
+    assert windows and all(end <= 2 or start >= 4 for start, end in windows)
+    assert "Evitados: 1 trecho escuro" in panel.status_label.text()
+    assert fake.calls == ["clipe.mp4"]
+    panel.variation_action.trigger()  # a variação usa o mapa já lido
+    assert window.montage.reading is None and fake.calls == ["clipe.mp4"]
+
+
+def test_unticked_option_reads_nothing(make_window, qtbot, prompts, tmp_path):
+    from app.application.use_cases import FootageAnalysis
+    from app.domain.footage import FootageMap
+
+    window, panel = window_with_song_and_clip(make_window, qtbot, prompts, tmp_path)
+    fake = FakeFootage(FootageMap(10.0, dark=((2.0, 4.0),)))
+    window.montage._footage = FootageAnalysis(fake)
+    window.montage._ask = asking_with_avoid(qtbot, checked=False)
+    panel.montage_action.trigger()
+    assert window.montage.reading is None and fake.calls == []
+    assert "Evitados" not in panel.status_label.text()
+
+
+def test_cancelling_the_reading_builds_nothing(make_window, qtbot, prompts, tmp_path):
+    import threading
+
+    from app.application.use_cases import FootageAnalysis
+    from app.domain.footage import FootageMap
+    from app.ui.music.montage import READ_CANCELLED
+
+    window, panel = window_with_song_and_clip(make_window, qtbot, prompts, tmp_path)
+    fake = FakeFootage(FootageMap(10.0))
+    fake.gate = threading.Event()
+    window.montage._footage = FootageAnalysis(fake)
+    window.montage._ask = asking_with_avoid(qtbot)
+    panel.montage_action.trigger()
+    assert panel.music_cancel_button.isVisibleTo(panel)
+    panel.music_cancel_button.click()
+    qtbot.waitUntil(lambda: window.montage.reading is None, timeout=WAIT_MS)
+    assert panel.status_label.text() == READ_CANCELLED
+    project = window.workspace.document.project
+    assert sum(1 for c in project.timeline.clips() if c.kind is TrackKind.VIDEO) == 1
+
+
+def test_a_map_already_in_the_cache_needs_no_reading(make_window, qtbot, prompts, tmp_path):
+    from app.application.use_cases import FootageAnalysis
+    from app.domain.footage import FootageMap
+
+    window, panel = window_with_song_and_clip(make_window, qtbot, prompts, tmp_path)
+    stored = FootageMap(10.0, dark=((1.0, 3.0),))
+    fake = FakeFootage(None, stored=stored)
+    window.montage._footage = FootageAnalysis(fake)
+    window.montage._ask = asking_with_avoid(qtbot)
+    panel.montage_action.trigger()
+    assert window.montage.reading is None and fake.calls == []
+    assert "Evitados: 1 trecho escuro" in panel.status_label.text()

@@ -4,10 +4,12 @@ corte.
 A escolha dos trechos é uma regra fixa, sem olhar o conteúdo dos clipes: os clipes se
 revezam (nunca o mesmo duas vezes seguidas, se houver outro) e os usos de cada clipe se
 espalham por ele inteiro, do começo ao fim. ``seed`` muda o revezamento (variações, 5.7).
+Trechos a evitar (6.2) saem do clipe: os usos se espalham pelo que sobra, e cada trecho
+cabe inteiro num pedaço bom, sem atravessar um trecho evitado.
 """
 
 import random
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from itertools import pairwise
@@ -16,6 +18,8 @@ from app.domain.frame_rate import FrameRate
 
 MIN_SHOT_FRAMES = 12  # a 170 BPM uma batida dura ~0,35 s: cortes menores se juntam
 EDGE = Fraction(3, 10)  # segundos ignorados no começo e no fim de cada clipe
+
+Span = tuple[Fraction, Fraction]  # segundos do arquivo
 
 
 class MontageError(Exception):
@@ -79,20 +83,60 @@ def _usable(clip: ClipRange) -> tuple[Fraction, Fraction]:
     return clip.start, clip.end
 
 
+def good_pieces(clip: ClipRange, avoid: Sequence[Span] = ()) -> tuple[Span, ...]:
+    """Pedaços do clipe (sem as pontas) fora dos trechos evitados, em ordem."""
+    pieces = [_usable(clip)]
+    for bad_start, bad_end in sorted(avoid):
+        cut: list[Span] = []
+        for start, end in pieces:
+            if bad_end <= start or bad_start >= end:
+                cut.append((start, end))
+                continue
+            if bad_start > start:
+                cut.append((start, bad_start))
+            if bad_end < end:
+                cut.append((bad_end, end))
+        pieces = cut
+    return tuple(pieces)
+
+
+def _place(pieces: Sequence[Span], at: Fraction, duration: Fraction) -> Fraction:
+    """Início do trecho de ``duration`` centrado em ``at`` (tempo aproveitável, os pedaços
+    emendados), dentro de um pedaço só: o que contém o centro ou o mais perto que caiba."""
+    passed = Fraction(0)
+    centre, home = pieces[0][0], 0
+    for index, (start, end) in enumerate(pieces):
+        if at <= passed + (end - start) or index == len(pieces) - 1:
+            centre, home = start + min(at - passed, end - start), index
+            break
+        passed += end - start
+    fitting = [i for i, (start, end) in enumerate(pieces) if end - start >= duration]
+    if home not in fitting:
+        home = min(
+            fitting, key=lambda i: min(abs(pieces[i][0] - centre), abs(pieces[i][1] - centre))
+        )
+    start, end = pieces[home]
+    return min(max(centre - duration / 2, start), end - duration)
+
+
 def assign_shots(
     bounds: Sequence[int],
     pool: Sequence[ClipRange],
     frame_rate: FrameRate,
     seed: int = 0,
+    avoid: Mapping[str, Sequence[Span]] | None = None,
 ) -> tuple[tuple[Shot, ...], bool]:
-    """Um trecho para cada corte. Devolve (cortes, se algum trecho se repete)."""
+    """Um trecho para cada corte. Devolve (cortes, se algum trecho se repete).
+    ``avoid``: por mídia, trechos (segundos do arquivo) que não podem entrar."""
     if not pool:
         raise MontageError("Escolha ao menos um clipe de vídeo para a montagem.")
     order = list(pool)
     if seed:
         random.Random(seed).shuffle(order)
-    spans = [_usable(clip) for clip in order]
-    lengths = [end - start for start, end in spans]
+    avoid = avoid or {}
+    pieces = [good_pieces(clip, avoid.get(clip.media_id, ())) for clip in order]
+    lengths = [sum((end - start for start, end in p), Fraction(0)) for p in pieces]
+    longest = [max((end - start for start, end in p), default=Fraction(0)) for p in pieces]
     per_frame = frame_rate.frame_duration
 
     # 1) que clipe entra em cada corte: revezamento, pulando os curtos demais
@@ -100,7 +144,7 @@ def assign_shots(
     turn = 0
     for first, last in pairwise(bounds):
         needed = (last - first) * per_frame
-        fits = [k for k in range(len(order)) if lengths[k] >= needed]
+        fits = [k for k in range(len(order)) if longest[k] >= needed]
         if not fits:
             raise MontageError(
                 f"Os clipes são mais curtos que um corte da música ({float(needed):.1f} s). "
@@ -122,7 +166,6 @@ def assign_shots(
     shots: list[Shot | None] = [None] * len(chosen)
     repeated = False
     for k, numbers in uses.items():
-        start, _ = spans[k]
         durations = [(bounds[n + 1] - bounds[n]) * per_frame for n in numbers]
         repeated = repeated or sum(durations) > lengths[k]
         slots = list(range(len(numbers)))
@@ -131,7 +174,7 @@ def assign_shots(
             shuffler.shuffle(slots)
             phase = Fraction(shuffler.randrange(1, 20), 20)
         for slot, n, duration in zip(slots, numbers, durations, strict=True):
-            centre = start + (slot + phase) * lengths[k] / len(numbers)
-            source_in = min(max(centre - duration / 2, start), start + lengths[k] - duration)
+            at = (slot + phase) * lengths[k] / len(numbers)
+            source_in = _place(pieces[k], at, duration)
             shots[n] = Shot(order[k].media_id, source_in, bounds[n], bounds[n + 1] - bounds[n])
     return tuple(shot for shot in shots if shot is not None), repeated

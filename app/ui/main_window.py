@@ -32,6 +32,7 @@ from app.application.ports import ThumbnailProvider, UserPrompts, WaveformProvid
 from app.application.task_manager import TaskHandle, TaskManager
 from app.application.use_cases import (
     ExportService,
+    FootageAnalysis,
     HighlightFinder,
     ImportBatch,
     MediaImporter,
@@ -126,6 +127,8 @@ class MainWindow(QMainWindow):
         music: MusicAnalysis | None = None,
         models: ModelManager | None = None,
         model_tasks: TaskManager | None = None,
+        footage: FootageAnalysis | None = None,
+        footage_tasks: TaskManager | None = None,
         stills_folder: Path | None = None,
     ) -> None:
         super().__init__()
@@ -248,6 +251,8 @@ class MainWindow(QMainWindow):
         tools = build_music_tools(
             music=self.music,
             analysis=music,
+            footage=footage or FootageAnalysis(None),
+            footage_runner=TaskRunner(footage_tasks or tasks, self),
             workspace=self.workspace,
             start_screen=self.start_screen,
             editor_screen=self.editor_screen,

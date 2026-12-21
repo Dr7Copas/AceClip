@@ -9,13 +9,20 @@ from pathlib import Path
 from PySide6.QtWidgets import QWidget
 
 from app.application.ports import UserPrompts
-from app.application.use_cases import ImportBatch, MusicAnalysis, Workspace, music_edits
+from app.application.use_cases import (
+    FootageAnalysis,
+    ImportBatch,
+    MusicAnalysis,
+    Workspace,
+    music_edits,
+)
 from app.domain.project import FrameRate
 from app.ui.music.beats import BeatsController
 from app.ui.music.controller import MusicController
 from app.ui.music.flow import MusicEditsFlow
 from app.ui.music.montage import MontageController
 from app.ui.screens import EditorScreen, StartScreen
+from app.ui.tasks import TaskRunner
 
 
 @dataclass(frozen=True)
@@ -29,6 +36,8 @@ def build_music_tools(
     *,
     music: MusicController,
     analysis: MusicAnalysis,
+    footage: FootageAnalysis,
+    footage_runner: TaskRunner,
     workspace: Workspace,
     start_screen: StartScreen,
     editor_screen: EditorScreen,
@@ -43,7 +52,9 @@ def build_music_tools(
     beats = BeatsController(
         music, analysis, workspace, panel, editor_screen.timeline_panel.view, parent=parent
     )
-    montage = MontageController(music, workspace, panel, parent=parent)
+    montage = MontageController(
+        music, workspace, panel, parent=parent, footage=footage, footage_runner=footage_runner
+    )
 
     def unavailable() -> str | None:
         importing, exporting = other_unavailable()

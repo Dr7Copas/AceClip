@@ -30,6 +30,7 @@ from app.domain.music.montage import (
     Shot,
     assign_shots,
     cut_points,
+    good_pieces,
 )
 from app.domain.music.music_map import ANALYSIS_VERSION, MusicMap, analyze_levels
 from app.domain.music.styles import (
@@ -67,6 +68,7 @@ __all__ = [
     "cut_points",
     "detected_tempo",
     "fade_fits",
+    "good_pieces",
     "half_beat",
     "pulse",
     "scaled_tempo",

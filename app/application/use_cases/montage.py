@@ -10,6 +10,7 @@ from fractions import Fraction
 
 from app.application.commands.montage import DEFAULT_GAME_VOLUME, BuildMontage, ReplaceMontage
 from app.application.use_cases.beats import beats_in_clip, clip_beats
+from app.domain.footage import FootageMap
 from app.domain.music import (
     ClipRange,
     MontageError,
@@ -17,6 +18,7 @@ from app.domain.music import (
     MusicMap,
     assign_shots,
     cut_points,
+    good_pieces,
     strong_cuts,
 )
 from app.domain.project import AceClipProject
@@ -38,6 +40,9 @@ class MontageRequest:
     fill: bool = False
     seed: int = 0
     style: MontageStyle = MontageStyle.CUTS
+    # evitar telas escuras sempre e, quando sobrar espaço no clipe, menus e telas paradas;
+    # precisa do mapa de trechos de cada clipe (lido só quando o usuário marca a opção)
+    avoid_bad: bool = False
 
 
 @dataclass(frozen=True)
@@ -46,6 +51,8 @@ class MontagePlan:
     repeated: bool  # os clipes não bastaram: algum trecho aparece mais de uma vez
     no_strength: bool = False  # impacto sem volume das batidas (andamento fixo): sem fades
     seed: int = 0  # a usada (uma variação pula seeds que repetiriam os mesmos trechos)
+    dark_avoided: int = 0  # trechos escuros fora da montagem (nos clipes escolhidos)
+    still_avoided: int = 0  # clipes em que menus e telas paradas também ficaram de fora
 
     @property
     def cuts(self) -> int:
@@ -105,14 +112,54 @@ def beat_loudness(
     return at, tuple(at.values())  # "forte" entre as batidas do trecho na timeline
 
 
+Spans = tuple[tuple[Fraction, Fraction], ...]
+
+
+def _spans(ranges) -> Spans:
+    return tuple(
+        (Fraction(a).limit_denominator(1000), Fraction(b).limit_denominator(1000))
+        for a, b in ranges
+    )
+
+
+def _avoid(
+    request: MontageRequest, pool: list[ClipRange], footage: Mapping[str, FootageMap]
+) -> tuple[dict[str, Spans], dict[str, Spans]]:
+    """(só escuros, escuros e parados) por mídia; vazios sem a opção ou sem mapa."""
+    dark: dict[str, Spans] = {}
+    strict: dict[str, Spans] = {}
+    if request.avoid_bad:
+        for clip in pool:
+            found = footage.get(clip.media_id)
+            if found is not None:
+                dark[clip.media_id] = _spans(found.dark)
+                strict[clip.media_id] = _spans(found.dark + found.still)
+    return dark, strict
+
+
+def _crowded(shots, pool: list[ClipRange], avoid: Mapping[str, Spans], rate) -> set[str]:
+    """Clipes que ficaram de fora ou cujos trechos não cabem no que sobrou deles."""
+    used: dict[str, Fraction] = {}
+    for shot in shots:
+        used[shot.media_id] = used.get(shot.media_id, Fraction(0)) + shot.frames * rate
+    out = set()
+    for clip in pool:
+        room = sum((b - a for a, b in good_pieces(clip, avoid.get(clip.media_id, ()))), Fraction(0))
+        if not 0 < used.get(clip.media_id, Fraction(0)) <= room:
+            out.add(clip.media_id)
+    return out
+
+
 def plan_montage(
     project: AceClipProject,
     request: MontageRequest,
     maps: Mapping[str, MusicMap],
     replaces: frozenset[str] = frozenset(),
+    footage: Mapping[str, FootageMap] | None = None,
 ) -> MontagePlan:
     """Levanta ``MontageError`` com mensagem pronta. Com ``replaces`` (os clipes da montagem
-    anterior), monta uma variação no lugar dela."""
+    anterior), monta uma variação no lugar dela. ``footage``: mapas de trechos dos clipes,
+    usados com ``request.avoid_bad``."""
     start, end, beats = song_beats(project, request.music_id, maps)
     bounds = cut_points(start, end, beats, request.beats_per_cut)
     media = project.media_by_id
@@ -129,8 +176,29 @@ def plan_montage(
         and media[media_id].info.video is not None
         and media_id != request.music_id
     ]
+    dark, strict = _avoid(request, pool, footage or {})
+    per_frame = rate.frame_duration
+    avoid: dict[str, Spans] = dict(strict)
+    # menus e telas paradas só saem onde sobra espaço: senão, só os escuros naquele clipe.
+    # Primeiro os clipes que ficariam de fora; depois os que ficariam apertados.
+    for _ in range(len(pool) + 1):
+        try:
+            shots, _ = assign_shots(bounds, pool, rate, request.seed, avoid)
+        except MontageError:
+            avoid = dict(dark)
+            break
+        crowded = {
+            m for m in _crowded(shots, pool, avoid, per_frame) if avoid.get(m) != dark.get(m)
+        }
+        unused = {c.media_id for c in pool} - {s.media_id for s in shots}
+        relax = (crowded & unused) or crowded
+        if not relax:
+            break
+        for media_id in relax:
+            avoid[media_id] = dark.get(media_id, ())
+
     seed = request.seed
-    shots, repeated = assign_shots(bounds, pool, project.frame_rate, seed)
+    shots, repeated = assign_shots(bounds, pool, rate, seed, avoid)
     if replaces:  # uma variação igual à anterior não é variação: tenta as próximas seeds
         old = {
             (c.media_id, c.source_in)
@@ -141,7 +209,7 @@ def plan_montage(
             if {(s.media_id, s.source_in) for s in shots} != old:
                 break
             seed += 1
-            shots, repeated = assign_shots(bounds, pool, project.frame_rate, seed)
+            shots, repeated = assign_shots(bounds, pool, rate, seed, avoid)
     strong: frozenset[int] = frozenset()
     no_strength = False
     if request.style is MontageStyle.IMPACT:
@@ -153,4 +221,11 @@ def plan_montage(
     command = kind(
         shots, request.game_volume, request.fill, request.style, tuple(beats), strong, replaces
     )
-    return MontagePlan(command, repeated, no_strength, seed)
+    dark_avoided = sum(
+        1
+        for clip in pool
+        for a, b in dark.get(clip.media_id, ())
+        if a < clip.end and b > clip.start
+    )
+    still_avoided = sum(1 for m in avoid if avoid[m] != dark.get(m, ()))
+    return MontagePlan(command, repeated, no_strength, seed, dark_avoided, still_avoided)

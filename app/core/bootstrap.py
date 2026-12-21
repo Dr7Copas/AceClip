@@ -16,6 +16,7 @@ from app.application.ports import ThumbnailProvider, WaveformProvider
 from app.application.task_manager import TaskManager
 from app.application.use_cases import (
     ExportService,
+    FootageAnalysis,
     HighlightFinder,
     MediaImporter,
     ModelManager,
@@ -27,6 +28,7 @@ from app.application.use_cases import (
 from app.core.logging_bootstrap import setup_logging
 from app.domain.models import CATALOG, WHISPER_TURBO, ModelSpec
 from app.infrastructure.ffmpeg import (
+    FFmpegFootageAnalyzer,
     FFmpegMusicAnalyzer,
     FFmpegNotFoundError,
     FFmpegRenderer,
@@ -66,6 +68,8 @@ class AppContext:
     music: MusicAnalysis
     models: ModelManager
     model_tasks: TaskManager
+    footage: FootageAnalysis
+    footage_tasks: TaskManager
 
 
 @dataclass(frozen=True)
@@ -76,6 +80,7 @@ class _MediaServices:
     waveforms: WaveformProvider | None
     highlights: HighlightFinder
     music: MusicAnalysis
+    footage: FootageAnalysis
 
 
 _SOURCE_ROOT = Path(__file__).resolve().parents[2]  # rodando do código-fonte
@@ -148,6 +153,7 @@ def _media_services(
             None,
             HighlightFinder(None, f"Destaques desabilitados: {error}"),
             MusicAnalysis(None, f"Análise de música desabilitada: {error}"),
+            FootageAnalysis(None, f"Leitura dos trechos desabilitada: {error}"),
         )
     return _MediaServices(
         MediaImporter(FFprobeMediaProber(binaries.ffprobe)),
@@ -162,6 +168,7 @@ def _media_services(
         FFmpegWaveforms(binaries.ffmpeg, paths.cache_dir),
         _highlights(binaries, models, paths),
         MusicAnalysis(FFmpegMusicAnalyzer(binaries.ffmpeg, paths.cache_dir)),
+        FootageAnalysis(FFmpegFootageAnalyzer(binaries.ffmpeg, paths.cache_dir)),
     )
 
 
@@ -207,4 +214,8 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         export_tasks=TaskManager(max_workers=1),  # longa: não ocupa as demais
         models=models,
         model_tasks=TaskManager(max_workers=1),  # download de centenas de MB
+        footage=media.footage,
+        # leitura dos trechos (~2 a 4 min por hora de vídeo): não atrasa importação, música
+        # nem transcrição
+        footage_tasks=TaskManager(max_workers=1),
     )

@@ -7,6 +7,7 @@ from app.application.use_cases.captions import (
     placed_captions,
 )
 from app.application.use_cases.export import ExportService
+from app.application.use_cases.footage import FootageAnalysis
 from app.application.use_cases.highlights import HighlightFinder, locate_in_timeline
 from app.application.use_cases.media_import import (
     ImportBatch,
@@ -53,6 +54,7 @@ __all__ = [
     "CaptionGenerator",
     "CaptionRequest",
     "ExportService",
+    "FootageAnalysis",
     "HighlightFinder",
     "ImportBatch",
     "ImportFailure",

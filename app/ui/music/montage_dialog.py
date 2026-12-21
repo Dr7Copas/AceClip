@@ -23,17 +23,23 @@ from app.domain.music import STYLE_NAMES, MontageStyle
 from app.ui.style import MUTED_STYLE
 
 BEATS_CHOICES = (1, 2, 4)
+AVOID_NOTE = (
+    "Lê a imagem de cada clipe escolhido uma vez (~2 a 4 min por hora de vídeo, em segundo "
+    "plano) e guarda o resultado. Telas escuras ficam sempre de fora; menus, mapas e telas "
+    "de carregamento só quando o clipe tem outros trechos bastantes (jogos de câmera fixa "
+    "também parecem parados). Nenhuma detecção é perfeita."
+)
 FLOW_HINT = (
     "Os cortes cobrem o trecho escolhido da música. Os trechos dos clipes se revezam e se "
-    "espalham por cada clipe (o conteúdo não é analisado). Zoom e fades aparecem com o "
-    "preview pausado e na exportação. Tudo fica editável depois."
+    "espalham por cada clipe (sem a opção acima, o conteúdo dos clipes não é analisado). "
+    "Zoom e fades aparecem com o preview pausado e na exportação. Tudo fica editável depois."
 )
 HINT = (
     "Os cortes cobrem a música inteira na timeline: para um Short, apare a música antes. "
-    "Os trechos dos clipes se revezam e se espalham por cada clipe (o conteúdo não é "
-    "analisado). Montar de novo troca a montagem anterior, se ela estiver inteira na "
-    "timeline. Zoom e fades aparecem com o preview pausado e na exportação. Tudo fica "
-    "editável e Desfazer volta num passo só."
+    "Os trechos dos clipes se revezam e se espalham por cada clipe (sem a opção acima, o "
+    "conteúdo dos clipes não é analisado). Montar de novo troca a montagem anterior, se ela "
+    "estiver inteira na timeline. Zoom e fades aparecem com o preview pausado e na "
+    "exportação. Tudo fica editável e Desfazer volta num passo só."
 )
 
 
@@ -69,6 +75,8 @@ class MontageDialog(QDialog):
         self.volume_spin.setSuffix(" %")
         self.fill_check = QCheckBox("Preencher a tela (sem bordas pretas)")
         self.fill_check.setChecked(fill)
+        self.avoid_check = QCheckBox("Evitar telas escuras (e, quando der, menus e telas paradas)")
+        self.avoid_check.setToolTip(AVOID_NOTE)
         hint = QLabel(HINT if song_ms is None else FLOW_HINT)
         hint.setStyleSheet(MUTED_STYLE)
         hint.setWordWrap(True)
@@ -100,6 +108,11 @@ class MontageDialog(QDialog):
         form.addRow("Estilo", self.style_combo)
         form.addRow("Som dos clipes", self.volume_spin)
         form.addRow(self.fill_check)
+        form.addRow(self.avoid_check)
+        avoid_note = QLabel(AVOID_NOTE)
+        avoid_note.setStyleSheet(MUTED_STYLE)
+        avoid_note.setWordWrap(True)
+        form.addRow(avoid_note)
         form.addRow(hint)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -130,6 +143,7 @@ class MontageDialog(QDialog):
             game_volume=self.volume_spin.value(),
             fill=self.fill_check.isChecked(),
             style=MontageStyle(self.style_combo.currentData()),
+            avoid_bad=self.avoid_check.isChecked(),
         )
 
     def excerpt(self) -> Excerpt | None:

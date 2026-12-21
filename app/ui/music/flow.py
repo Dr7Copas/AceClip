@@ -195,7 +195,9 @@ class MusicEditsFlow(QObject):
         excerpt = rules.snap_excerpt(wanted, music, duration_ms)
         if not self._workspace.run_timeline(rules.place_song(source, excerpt, project.frame_rate)):
             return False
-        if not self._montage.run(request):
-            return False
-        self._panel.set_status(f"{self._panel.status_label.text()} {READY}")
-        return True
+
+        def built(done: bool) -> None:
+            if done and self._workspace.document is document:
+                self._panel.set_status(f"{self._panel.status_label.text()} {READY}")
+
+        return self._montage.run(request, built)

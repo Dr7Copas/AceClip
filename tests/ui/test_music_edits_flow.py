@@ -239,3 +239,30 @@ def test_export_never_suggests_an_original_file(make_window, qtbot, prompts, tmp
     prompts.export_paths.append(None)
     window.export_video()
     assert prompts.suggested_export_paths == [tmp_path / "musica - edit (exportado).mp4"]
+
+
+def test_flow_with_the_option_ticked_waits_for_the_reading(make_window, qtbot, prompts, tmp_path):
+    from dataclasses import replace
+
+    from tests.ui.test_montage_ui import FakeFootage
+
+    from app.application.use_cases import FootageAnalysis
+    from app.domain.footage import FootageMap
+    from app.ui.music.flow import READY
+
+    window = make_window(MusicAnalysis(SongAnalyzer()))
+    fake = FakeFootage(FootageMap(10.0, dark=((2.0, 4.0),)))
+    window.montage._footage = FootageAnalysis(fake)
+    plain = answer([])
+
+    def ask(*args):
+        request, excerpt = plain(*args)
+        return replace(request, avoid_bad=True), excerpt
+
+    window.music_edits._ask = ask
+    choose(prompts, tmp_path)
+    window.start_screen.music_button.click()
+    panel = window.editor_screen.media_panel
+    qtbot.waitUntil(lambda: montage_done(window), timeout=WAIT_MS)
+    qtbot.waitUntil(lambda: READY in panel.status_label.text(), timeout=WAIT_MS)
+    assert "Evitados" in panel.status_label.text() and len(fake.calls) == 2

@@ -6,7 +6,9 @@ from dataclasses import replace
 
 from PySide6.QtCore import QObject
 
+from app.application.task_manager import TaskContext, TaskHandle, TaskProgress
 from app.application.use_cases import (
+    FootageAnalysis,
     MontageRequest,
     ProjectDocument,
     Workspace,
@@ -15,14 +17,31 @@ from app.application.use_cases import (
     plan_montage,
     song_beats,
 )
+from app.domain.footage import FootageMap
 from app.domain.music import MontageError
 from app.ui.music.controller import MusicController
 from app.ui.screens.media_panel import MediaPanel
+from app.ui.tasks import TaskRunner
 
 NO_CLIPS = "Importe clipes de vídeo para montar nas batidas."
 NO_AUDIO = "Escolha na lista uma música (um arquivo com som) para montar nas batidas."
 REPEATED = " Os clipes não bastaram: alguns trechos se repetem."
 NO_STRENGTH = " Sem fades: com andamento fixo não há volume medido das batidas."
+READING = "Lendo os clipes para evitar telas escuras…"
+READ_CANCELLED = "Leitura dos clipes cancelada: nada foi montado."
+NO_READING = " A leitura dos clipes não está disponível: nenhum trecho foi evitado."
+
+Done = Callable[[bool], None]  # a montagem foi feita (ou não)
+
+
+def avoided_message(dark: int, still: int) -> str:
+    parts = []
+    if dark:
+        parts.append(f"{dark} trecho{'s' if dark > 1 else ''} escuro{'s' if dark > 1 else ''}")
+    if still:
+        parts.append(f"menus e telas paradas em {still} clipe{'s' if still > 1 else ''}")
+    return f" Evitados: {' e '.join(parts)}." if parts else " Nenhuma tela escura nos clipes."
+
 
 # (music_id, nome da música, [(media_id, nome)], preencher, janela) -> pedido ou None
 AskMontage = Callable[[str, str, list[tuple[str, str]], bool, QObject], MontageRequest | None]
@@ -47,17 +66,24 @@ class MontageController(QObject):
         panel: MediaPanel,
         ask: AskMontage = ask_montage,
         parent: QObject | None = None,
+        footage: FootageAnalysis | None = None,
+        footage_runner: TaskRunner | None = None,
     ) -> None:
         super().__init__(parent)
         self._music = music
         self._workspace = workspace
         self._panel = panel
         self._ask = ask
+        self._footage = footage or FootageAnalysis(None)
+        self._footage_runner = footage_runner
+        self.footage_maps: dict[str, FootageMap] = {}  # mapas de trechos lidos nesta sessão
+        self.reading: TaskHandle | None = None
         # montagens desta sessão no documento aberto: (pedido, clipes que ela pôs na timeline)
         self._document: ProjectDocument | None = None
         self._montages: list[tuple[MontageRequest, frozenset[str]]] = []
         panel.montage_requested.connect(self.montage)
         panel.variation_requested.connect(self.variation)
+        panel.cancel_music_requested.connect(self.cancel_reading)
         workspace.subscribe(self._on_changed)
 
     def montage(self, music_id: str) -> bool:
@@ -85,10 +111,11 @@ class MontageController(QObject):
             return False
         return self._run(document, request, "Montagem")
 
-    def run(self, request: MontageRequest) -> bool:
-        """Monta um pedido pronto (o fluxo Music Edits já perguntou)."""
+    def run(self, request: MontageRequest, then: Done | None = None) -> bool:
+        """Monta um pedido pronto (o fluxo Music Edits já perguntou). ``then`` recebe se a
+        montagem foi feita, agora ou depois da leitura dos clipes."""
         document = self._workspace.document
-        return document is not None and self._run(document, request, "Montagem")
+        return document is not None and self._run(document, request, "Montagem", then)
 
     def variation(self) -> bool:
         """A mesma montagem com outra ordem dos clipes, no lugar da anterior."""
@@ -99,13 +126,117 @@ class MontageController(QObject):
         document = self._workspace.document
         return self._run(document, replace(request, seed=request.seed + 1), "Variação")
 
-    def _run(self, document: ProjectDocument, request: MontageRequest, what: str) -> bool:
+    def cancel_reading(self) -> None:
+        if self.reading is not None:
+            self.reading.cancel()
+
+    def _run(
+        self,
+        document: ProjectDocument,
+        request: MontageRequest,
+        what: str,
+        then: Done | None = None,
+    ) -> bool:
+        """Devolve se a montagem foi feita ou começou (a leitura dos clipes vem antes)."""
+        done = then or (lambda built: None)
+        if self.reading is not None:
+            self._panel.set_status("Espere a leitura dos clipes terminar.")
+            done(False)
+            return False
+        note = ""
+        if request.avoid_bad:
+            missing = self._missing(document, request)
+            if missing and self._footage.available and self._footage_runner is not None:
+                self._read(document, request, what, missing, done)
+                return True
+            if missing:
+                note = NO_READING
+        built = self._build(document, request, what, note)
+        done(built)
+        return built
+
+    def _missing(self, document: ProjectDocument, request: MontageRequest) -> list[str]:
+        """Clipes ainda sem mapa de trechos (os que estão no cache entram já)."""
+        media = document.project.media_by_id
+        missing = []
+        for media_id in request.media_ids:
+            if media_id in self.footage_maps or media_id not in media:
+                continue
+            found = self._footage.cached(media[media_id])
+            if found is None:
+                missing.append(media_id)
+            else:
+                self.footage_maps[media_id] = found
+        return missing
+
+    def _read(self, document, request, what: str, missing: list[str], done: Done) -> None:
+        sources = [document.project.media_by_id[m] for m in missing]
+        footage = self._footage
+
+        def run(context: TaskContext) -> dict[str, FootageMap]:
+            found: dict[str, FootageMap] = {}
+            for number, source in enumerate(sources):
+
+                def report(fraction: float, number: int = number) -> None:
+                    total = (number + fraction) / len(sources)
+                    context.report_progress(
+                        total,
+                        f"{READING} clipe {number + 1} de {len(sources)} · {round(total * 100)}%",
+                    )
+
+                found[source.media_id] = footage.analyze(source, report, context.raise_if_cancelled)
+            return found
+
+        def current() -> bool:
+            return self._workspace.document is document
+
+        def finished(found: dict[str, FootageMap]) -> None:
+            self._end_reading(None)
+            if not current():
+                done(False)
+                return
+            self.footage_maps.update(found)
+            built = self._build(document, request, what, "")
+            done(built)
+
+        def failed(message: str) -> None:
+            self._end_reading(f"A leitura dos clipes falhou: {message}" if current() else None)
+            done(False)
+
+        def cancelled() -> None:
+            self._end_reading(READ_CANCELLED if current() else None)
+            done(False)
+
+        def progress(value: TaskProgress) -> None:
+            if current():
+                self._panel.set_status(value.message)
+
+        assert self._footage_runner is not None
+        self._panel.set_music_busy(True, READING)
+        self.reading = self._footage_runner.run_with_context(
+            "Ler trechos dos clipes",
+            run,
+            finished,
+            failed,
+            on_cancel=cancelled,
+            on_progress=progress,
+        )
+
+    def _end_reading(self, message: str | None) -> None:
+        self.reading = None
+        self._panel.set_music_busy(False, message)
+
+    def _build(
+        self, document: ProjectDocument, request: MontageRequest, what: str, note: str
+    ) -> bool:
         last = self._intact()
         # só troca a montagem da mesma música: outra música é outra montagem
         same = last is not None and last[0].music_id == request.music_id
         replaces = last[1] if same else frozenset()
         try:
-            plan = plan_montage(document.project, request, self._music.maps, replaces)
+            plan = plan_montage(
+                document.project, request, self._music.maps, replaces, self.footage_maps
+            )
         except MontageError as error:
             self._panel.set_status(error.message)
             return False
@@ -120,7 +251,9 @@ class MontageController(QObject):
             message += REPEATED
         if plan.no_strength:
             message += NO_STRENGTH
-        self._panel.set_status(message)
+        if request.avoid_bad and not note:
+            message += avoided_message(plan.dark_avoided, plan.still_avoided)
+        self._panel.set_status(message + note)
         return True
 
     def _intact(self) -> tuple[MontageRequest, frozenset[str]] | None:
@@ -136,4 +269,6 @@ class MontageController(QObject):
         if document is not self._document:
             self._document = document
             self._montages.clear()
+            self.footage_maps.clear()
+            self.cancel_reading()
         self._panel.variation_action.setEnabled(self._intact() is not None)

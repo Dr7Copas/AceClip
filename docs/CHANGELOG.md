@@ -2,6 +2,12 @@
 
 ## Não lançado
 
+### Fase 6 — Etapa 6.2 (montagem que evita telas escuras)
+- Nova opção no diálogo "Montar nas batidas" (e no do fluxo Music Edits): **Evitar telas escuras (e, quando der, menus e telas paradas)**. Vem desmarcada; nada é analisado ao importar. Marcada, o AceClip lê a imagem de cada clipe escolhido uma vez, em segundo plano, com progresso e cancelamento (~2 a 4 min por hora de vídeo; depois, do cache, na hora), e a montagem deixa de fora os trechos escuros. Menus, mapas e telas de carregamento ficam de fora só quando o clipe tem outros trechos bastantes.
+- A linha de status diz o que foi evitado (por exemplo, "Evitados: 2 trechos escuros").
+- Conferido com o material do usuário (só números): na mesma montagem da 5.9 (20 s, corte a cada batida), sem a opção 2 de 31 planos caem em tela preta; com ela, nenhum. A primeira leitura das três gravações (uma live de 114 min) levou 222 s; a segunda, 0,4 s.
+- 18 novos testes, incluindo o diálogo de verdade com a opção marcada e a leitura pelo FFmpeg.
+
 ### Fase 6 — Etapa 6.1 (medição dos trechos inúteis)
 - Medido nas gravações do usuário, só com o FFmpeg, o que marca trechos que não servem para a montagem (ver `AI_SYSTEM.md`): tela escura é achada com segurança; imagem parada acha menus, saguões e telas de carregamento, mas também marca jogos com câmera fixa, então vai servir só como preferência. Nenhum modelo ou biblioteca nova é necessário. A leitura escolhida custa ~2 min por hora na live (até ~4 min, conforme a codificação do arquivo).
 - Removidas as pastas vazias criadas na Fase 0 (`app/ai`, `app/modules`, `app/plugins` e outras em `domain` e `infrastructure`) e as dependências opcionais nunca usadas (`media`: av, opencv, scenedetect; `audio`: librosa, soundfile). A arquitetura descrita agora corresponde ao código.

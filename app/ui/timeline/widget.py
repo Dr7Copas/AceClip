@@ -47,6 +47,7 @@ from app.ui.style import (
     TEXT,
     VIDEO_CLIP,
 )
+from app.ui.timeline.beats_layer import BeatLayer
 from app.ui.timeline.geometry import (
     EDGE_GRIP,
     HEADER_WIDTH,
@@ -117,6 +118,7 @@ class TimelineWidget(QWidget):
         self.visuals: ClipVisuals | None = None
         self.snapping_enabled = True
         self._snap_point: int | None = None  # linha-guia durante o arraste
+        self.beats = BeatLayer()
 
     # --- estado ---
     def set_visuals(self, visuals: ClipVisuals) -> None:
@@ -130,6 +132,11 @@ class TimelineWidget(QWidget):
             self.select(None)
         self.set_playhead(self.playhead)
         self._resize_to_content()
+
+    def set_beats(self, by_clip: dict[str, tuple[int, ...]]) -> None:
+        """Quadros das batidas por clipe de música (vêm da aplicação)."""
+        self.beats.replace_all(by_clip)
+        self.update()
 
     def reset(self) -> None:
         self.selected_id = None
@@ -305,8 +312,9 @@ class TimelineWidget(QWidget):
         timeline = self._project.timeline
         dragged = {member.clip_id for member in timeline.group(clip.clip_id)}
         threshold = int(SNAP_PIXELS / self.geometry_model.pixels_per_frame)
-        markers = [marker.frame for marker in self._project.markers]
-        return snap_candidates(timeline, dragged, self.playhead, markers), threshold
+        points = [marker.frame for marker in self._project.markers]
+        points += self.beats.snap_points(dragged, self.geometry_model.pixels_per_frame)
+        return snap_candidates(timeline, dragged, self.playhead, points), threshold
 
     def _update_drag(self, position: QPoint, modifiers=Qt.KeyboardModifier.NoModifier) -> None:
         drag = self._drag
@@ -405,6 +413,7 @@ class TimelineWidget(QWidget):
             return
         self._paint_ruler(painter, area)
         self._paint_tracks(painter, area)
+        self.beats.paint(painter, self.geometry_model, area, self.height())
         if self._invalid_rect is not None:
             painter.fillRect(self._invalid_rect, _INVALID)
         if self._snap_point is not None:

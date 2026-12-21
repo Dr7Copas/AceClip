@@ -63,23 +63,13 @@ class FFmpegMusicAnalyzer:
                 f"A análise de música aceita até {MAX_SECONDS // 60} minutos de áudio."
             )
         try:
-            stat = source.path.stat()
+            target = self._target(source)
         except OSError as error:
             raise MusicAnalysisError(f"Arquivo não encontrado: {source.path}") from error
         stream = source.info.audio[0].index
-        identity = "|".join(
-            str(part)
-            for part in (
-                ANALYSIS_VERSION,
-                path_key(source.path),
-                stat.st_size,
-                stat.st_mtime_ns,
-                stream,
-            )
-        )
-        target = self._folder / f"{hashlib.sha256(identity.encode()).hexdigest()[:32]}.json"
-        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
-            return from_json(json.loads(target.read_text(encoding="utf-8")))
+        music = self._read(target)
+        if music is not None:
+            return music
         cancel = check_cancelled or (lambda: None)
         levels = self._measure(source, stream, on_progress, cancel)
         music = analyze_levels(
@@ -95,6 +85,35 @@ class FFmpegMusicAnalyzer:
         except OSError as error:  # sem cache, mas com resultado
             _logger.warning("Análise musical não guardada em cache: %s", error)
         return music
+
+    def cached(self, source: MediaSource) -> MusicMap | None:
+        """Só o que já está em cache (rápido: nunca roda o FFmpeg). None sem mapa guardado."""
+        if not source.info.audio:
+            return None
+        try:
+            return self._read(self._target(source))
+        except OSError:
+            return None
+
+    def _target(self, source: MediaSource) -> Path:
+        stat = source.path.stat()
+        identity = "|".join(
+            str(part)
+            for part in (
+                ANALYSIS_VERSION,
+                path_key(source.path),
+                stat.st_size,
+                stat.st_mtime_ns,
+                source.info.audio[0].index,
+            )
+        )
+        return self._folder / f"{hashlib.sha256(identity.encode()).hexdigest()[:32]}.json"
+
+    @staticmethod
+    def _read(target: Path) -> MusicMap | None:
+        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+            return from_json(json.loads(target.read_text(encoding="utf-8")))
+        return None
 
     def _measure(self, source, stream: int, on_progress, cancel) -> BandLevels:
         duration = float(source.info.duration)

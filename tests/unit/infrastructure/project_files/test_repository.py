@@ -43,26 +43,34 @@ def test_save_and_load_round_trip(repo, tmp_path, reference_project):
 
 
 def test_saved_document_matches_reference_format(
-    reference_v5_project, reference_v5_path, project_dir
+    reference_v6_project, reference_v6_path, project_dir
 ):
-    """Protege o formato v5: mudar a saída exige nova versão e migração.
+    """Protege o formato v6: mudar a saída exige nova versão e migração.
 
     Usa uma pasta de projeto fixa para o caminho relativo não depender da máquina.
     """
-    data = encode_project(reference_v5_project, project_dir)
-    assert data == reference_v5_path.read_bytes().replace(b"\r\n", b"\n")
+    data = encode_project(reference_v6_project, project_dir)
+    assert data == reference_v6_path.read_bytes().replace(b"\r\n", b"\n")
 
 
-def test_reference_v5_loads_and_round_trips_exactly(
-    repo, tmp_path, reference_v5_project, reference_v5_path
+def test_reference_v6_loads_and_round_trips_exactly(
+    repo, tmp_path, reference_v6_project, reference_v6_path
 ):
-    loaded = repo.load(reference_v5_path)
-    assert_same_project(loaded, reference_v5_project)
-    assert loaded.captions == reference_v5_project.captions
+    loaded = repo.load(reference_v6_path)
+    assert_same_project(loaded, reference_v6_project)
+    assert loaded.captions == reference_v6_project.captions
+    assert loaded.beat_corrections == reference_v6_project.beat_corrections
 
     repo.save(loaded, tmp_path / "p.aceclip")
 
-    assert repo.load(tmp_path / "p.aceclip").captions == reference_v5_project.captions
+    again = repo.load(tmp_path / "p.aceclip")
+    assert again.beat_corrections == reference_v6_project.beat_corrections
+
+
+def test_reference_v5_loads_without_beat_corrections(repo, reference_v5_project, reference_v5_path):
+    loaded = repo.load(reference_v5_path)
+    assert loaded.captions == reference_v5_project.captions
+    assert loaded.beat_corrections == ()
 
 
 def test_reference_v4_loads_without_captions(repo, reference_v4_project, reference_v4_path):

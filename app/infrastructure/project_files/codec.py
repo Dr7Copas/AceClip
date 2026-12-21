@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from app.domain.captions import Caption, CaptionWord
 from app.domain.errors import DomainValidationError
+from app.domain.music import BeatCorrection
 from app.domain.project import AceClipProject, FrameRate, Marker, Resolution
 from app.infrastructure.project_files.codec_media import (
     document_to_media,
@@ -20,9 +21,9 @@ from app.infrastructure.project_files.errors import (
     UnsupportedProjectVersionError,
 )
 from app.infrastructure.project_files.schema_v1 import FORMAT_NAME
-from app.infrastructure.project_files.schema_v5 import FORMAT_VERSION_5, ProjectDocumentV5
+from app.infrastructure.project_files.schema_v6 import FORMAT_VERSION_6, ProjectDocumentV6
 
-CURRENT_FORMAT_VERSION = FORMAT_VERSION_5
+CURRENT_FORMAT_VERSION = FORMAT_VERSION_6
 MAX_ERRORS_IN_MESSAGE = 5
 
 
@@ -71,6 +72,15 @@ def project_to_document(project: AceClipProject, base_dir: Path | None = None) -
             }
             for caption in project.captions
         ],
+        "beat_corrections": [
+            {
+                "media_id": c.media_id,
+                "offset_ms": c.offset_ms,
+                "bpm_milli": c.bpm_milli,
+                "anchor_ms": c.anchor_ms,
+            }
+            for c in project.beat_corrections
+        ],
     }
 
 
@@ -112,7 +122,7 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
         )
 
     try:
-        document = ProjectDocumentV5.model_validate(data)
+        document = ProjectDocumentV6.model_validate(data)
     except ValidationError as error:
         raise ProjectFormatError(_describe_validation_error(error), path) from error
 
@@ -134,6 +144,10 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
                     tuple(CaptionWord(w.start_ms, w.end_ms, w.text) for w in c.words),
                 )
                 for c in document.captions
+            ),
+            beat_corrections=tuple(
+                BeatCorrection(c.media_id, c.offset_ms, c.bpm_milli, c.anchor_ms)
+                for c in document.beat_corrections
             ),
         )  # fmt: skip
     except DomainValidationError as error:

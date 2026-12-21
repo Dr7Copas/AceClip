@@ -93,6 +93,19 @@ def test_analyzes_reports_progress_and_caches(tmp_path, media):
     assert len(list((tmp_path / "cache" / "music").glob("*.json"))) == 1
 
 
+def test_cached_only_reads_and_never_runs_ffmpeg(tmp_path, media):
+    fake = FakeFFmpeg()
+    analyzer = FFmpegMusicAnalyzer(Path("ffmpeg"), tmp_path / "cache", streamer=fake)
+    assert analyzer.cached(source(media)) is None
+    assert fake.calls == []
+    music = analyzer.analyze(source(media))
+    assert analyzer.cached(source(media)) == music and len(fake.calls) == 1
+    media.write_bytes(b"outro conteudo")
+    assert analyzer.cached(source(media)) is None  # arquivo mudou
+    assert analyzer.cached(source(tmp_path / "sumiu.mp3")) is None
+    assert analyzer.cached(source(media, audio=0)) is None
+
+
 def test_cache_follows_the_file_and_the_audio_stream(tmp_path, media):
     fake = FakeFFmpeg()
     analyzer = FFmpegMusicAnalyzer(Path("ffmpeg"), tmp_path / "cache", streamer=fake)

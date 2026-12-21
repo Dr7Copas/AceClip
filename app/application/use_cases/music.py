@@ -31,3 +31,7 @@ class MusicAnalysis:
         if self._analyzer is None:
             raise MusicAnalysisError(self._reason)
         return self._analyzer.analyze(source, on_progress, check_cancelled)
+
+    def cached(self, source: MediaSource) -> MusicMap | None:
+        """Mapa já analisado antes (cache), sem rodar nada pesado: serve ao reabrir o projeto."""
+        return None if self._analyzer is None else self._analyzer.cached(source)

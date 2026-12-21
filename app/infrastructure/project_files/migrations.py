@@ -79,6 +79,13 @@ def _v4_to_v5(document: Document) -> Document:
     return {**document, "format_version": 5, "captions": []}
 
 
+def _v5_to_v6(document: Document) -> Document:
+    """A v6 acrescenta as correções de batidas; projetos v5 não tinham nenhuma."""
+    if "beat_corrections" in document:
+        raise ValueError("campo desconhecido na versão 5: beat_corrections")
+    return {**document, "format_version": 6, "beat_corrections": []}
+
+
 def _add_defaults(target: Document, defaults: Document, version: int = 2) -> None:
     present = sorted(key for key in defaults if key in target)
     if present:  # versões antigas recusavam campos desconhecidos: não sobrescrever em silêncio
@@ -87,7 +94,13 @@ def _add_defaults(target: Document, defaults: Document, version: int = 2) -> Non
 
 
 # versão de origem -> função que leva à versão seguinte
-MIGRATIONS: Mapping[int, Migration] = {1: _v1_to_v2, 2: _v2_to_v3, 3: _v3_to_v4, 4: _v4_to_v5}
+MIGRATIONS: Mapping[int, Migration] = {
+    1: _v1_to_v2,
+    2: _v2_to_v3,
+    3: _v3_to_v4,
+    4: _v4_to_v5,
+    5: _v5_to_v6,
+}
 
 
 @dataclass(frozen=True)

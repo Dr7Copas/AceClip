@@ -15,6 +15,7 @@ from app.domain.captions import Caption, sorted_captions
 from app.domain.errors import DomainValidationError
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
+from app.domain.music import BeatCorrection, sorted_corrections
 from app.domain.project.marker import Marker, sorted_markers
 from app.domain.project.resolution import Resolution
 from app.domain.project.state import ProjectState
@@ -49,6 +50,7 @@ class AceClipProject:
     timeline: Timeline = field(default_factory=Timeline)
     markers: tuple[Marker, ...] = ()
     captions: tuple[Caption, ...] = ()
+    beat_corrections: tuple[BeatCorrection, ...] = ()
 
     def __post_init__(self) -> None:
         self.project_id = validate_project_id(self.project_id)
@@ -67,6 +69,7 @@ class AceClipProject:
         validate_against_media(self.timeline, self.media_by_id, self.frame_rate)
         self.markers = sorted_markers(tuple(self.markers))
         self.captions = _checked_captions(tuple(self.captions), self.media_by_id)
+        self.beat_corrections = _checked_corrections(tuple(self.beat_corrections), self.media_by_id)
 
     @classmethod
     def create(
@@ -132,6 +135,7 @@ class AceClipProject:
             self.timeline,
             self.markers,
             self.captions,
+            self.beat_corrections,
         )
 
     def restore(self, state: ProjectState, *, clock: Clock = utc_now) -> None:
@@ -145,9 +149,13 @@ class AceClipProject:
         captions = _checked_captions(
             tuple(state.captions), {source.media_id: source for source in media}
         )
+        corrections = _checked_corrections(
+            tuple(state.beat_corrections), {source.media_id: source for source in media}
+        )
         modified_at = self._next_modified_at(clock)
         self.markers = markers
         self.captions = captions
+        self.beat_corrections = corrections
         self.name = name
         self.frame_rate = state.frame_rate
         self.resolution = state.resolution
@@ -172,6 +180,7 @@ class AceClipProject:
         modified_at = self._next_modified_at(clock)
         self.media = tuple(s for s in self.media if s.media_id != media_id)
         self.captions = tuple(c for c in self.captions if c.media_id != media_id)  # junto
+        self.beat_corrections = tuple(c for c in self.beat_corrections if c.media_id != media_id)
         self.modified_at = modified_at
 
     def set_timeline(self, timeline: Timeline, *, clock: Clock = utc_now) -> None:
@@ -217,6 +226,19 @@ class AceClipProject:
             return
         modified_at = self._next_modified_at(clock)
         self.captions = checked
+        self.modified_at = modified_at
+
+    def beat_correction(self, media_id: str) -> BeatCorrection | None:
+        return next((c for c in self.beat_corrections if c.media_id == media_id), None)
+
+    def set_beat_correction(self, correction: BeatCorrection, *, clock: Clock = utc_now) -> None:
+        """Troca a correção das batidas dessa mídia; uma correção neutra apaga a anterior."""
+        others = tuple(c for c in self.beat_corrections if c.media_id != correction.media_id)
+        checked = _checked_corrections((*others, correction), self.media_by_id)
+        if checked == self.beat_corrections:
+            return
+        modified_at = self._next_modified_at(clock)
+        self.beat_corrections = checked
         self.modified_at = modified_at
 
     def change_resolution(self, resolution: Resolution, *, clock: Clock = utc_now) -> None:
@@ -273,6 +295,15 @@ def _checked_captions(
     if any(c.media_id not in media for c in captions):
         raise DomainValidationError("Legenda de uma mídia que não está no projeto")
     return sorted_captions(captions)
+
+
+def _checked_corrections(
+    corrections: tuple[BeatCorrection, ...], media: dict[str, MediaSource]
+) -> tuple[BeatCorrection, ...]:
+    checked = sorted_corrections(corrections)
+    if any(c.media_id not in media for c in checked):
+        raise DomainValidationError("Correção de batidas de uma mídia que não está no projeto")
+    return checked
 
 
 def _require_aware(field_name: str, value: datetime) -> None:

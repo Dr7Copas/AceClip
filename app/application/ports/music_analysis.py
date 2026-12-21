@@ -18,3 +18,7 @@ class MusicAnalyzer(Protocol):
 
         Levanta ``MusicAnalysisError`` com mensagem pronta. Bloqueia: chamar em background."""
         ...
+
+    def cached(self, source: MediaSource) -> MusicMap | None:
+        """Só o mapa já guardado em cache, sem analisar (rápido). None sem mapa."""
+        ...

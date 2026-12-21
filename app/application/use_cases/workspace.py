@@ -17,6 +17,7 @@ from app.application.use_cases.projects import ProjectOperationError, ProjectUse
 from app.domain.captions import Caption, edit_text, retime
 from app.domain.errors import DomainValidationError
 from app.domain.media import MediaSource
+from app.domain.music import BeatCorrection
 from app.domain.preferences import path_key
 from app.domain.project import (
     AceClipProject,
@@ -253,6 +254,15 @@ class Workspace:
     def remove_captions(self, caption_ids: set[str]) -> bool:
         return self._edit(
             "remover legendas", lambda project: project.remove_captions(caption_ids), "Legendas"
+        )
+
+    # --- batidas ---
+    def set_beat_correction(self, correction: BeatCorrection) -> bool:
+        """Correção das batidas de uma música (deslocamento, andamento), num passo de desfazer."""
+        return self._edit(
+            "ajustar batidas",
+            lambda project: project.set_beat_correction(correction),
+            "Batidas",
         )
 
     def _edit_markers(self, label: str, change: Callable[[AceClipProject], None]) -> bool:

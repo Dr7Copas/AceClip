@@ -5,11 +5,15 @@ import os
 import random
 import struct
 import wave
+from fractions import Fraction
 
 import pytest
 
+from app.application.commands.timeline import AddAudioAtCursor, SetSpeed, TrimClipStart, execute
+from app.application.use_cases import clip_beats
 from app.core.bootstrap import bootstrap_runtime
-from app.domain.music import MusicAnalysisError
+from app.domain.music import BeatCorrection, MusicAnalysisError, scaled_tempo
+from app.domain.project import AceClipProject, FrameRate
 from app.infrastructure.ffmpeg import FFmpegMusicAnalyzer, FFprobeMediaProber, find_ffmpeg
 from app.infrastructure.ffmpeg.locator import FFmpegNotFoundError
 from app.infrastructure.filesystem import APP_HOME_ENV
@@ -104,3 +108,45 @@ def test_app_services_analyze_into_the_app_cache(binaries, tmp_path, isolated_lo
     finally:
         for manager in managers:
             manager.shutdown(wait=True, timeout=10)
+
+
+def test_real_beats_land_on_the_timeline_through_trim_speed_and_corrections(binaries, tmp_path):
+    """Batidas analisadas de verdade, na timeline: cortada, acelerada e corrigida."""
+    path = tmp_path / "clique.wav"
+    truth = kicks(path, bpm=120)  # 0,5 s, 1,0 s, 1,5 s…
+    source = FFprobeMediaProber(binaries.ffprobe).probe(path)
+    music = FFmpegMusicAnalyzer(binaries.ffmpeg, tmp_path / "cache").analyze(source)
+    project = AceClipProject.create("P", frame_rate=FrameRate.FPS_30)
+    project.add_media(source)
+    execute(project, AddAudioAtCursor(source.media_id, 0))  # timeline vazia: no começo
+    clip = next(project.timeline.clips())
+    execute(project, SetSpeed(clip.clip_id, Fraction(3, 2)))
+    execute(project, TrimClipStart(clip.clip_id, 25))  # 25 quadros = 1,25 s, entre batidas
+    clip = next(project.timeline.clips())
+    assert clip.source_in == Fraction(5, 4)
+    begin = 1.25
+
+    def expected(times_s):
+        return [
+            clip.start + round((t - begin) * 30 / 1.5)
+            for t in times_s
+            if begin <= t < begin + float(clip.duration) * 1.5 / 30
+        ]
+
+    def found():
+        return list(clip_beats(project, {source.media_id: music})[clip.clip_id])
+
+    want = expected(truth)
+    assert len(found()) == len(want)
+    assert all(abs(a - b) <= 1 for a, b in zip(found(), want, strict=True)), (found(), want)
+
+    project.set_beat_correction(BeatCorrection(source.media_id, offset_ms=100))
+    shifted = expected([t + 0.1 for t in truth])
+    assert len(found()) == pytest.approx(len(shifted), abs=1)
+    assert all(min(abs(a - b) for b in shifted) <= 1 for a in found()), (found(), shifted)
+
+    double = scaled_tempo(project.beat_correction(source.media_id), source.media_id, music, 2)
+    project.set_beat_correction(double)
+    grid = expected([t + 0.1 + k * 0.25 for t in truth for k in (0, 1)])
+    assert len(found()) == pytest.approx(len(grid), abs=1)
+    assert all(min(abs(a - b) for b in grid) <= 1 for a in found()), (found(), grid)

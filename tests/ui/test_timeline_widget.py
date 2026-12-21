@@ -396,3 +396,18 @@ def test_m_key_and_marker_snapping(qtbot, panel, commands):
     panel.view.set_playhead(0)
     drag(qtbot, panel, point(panel, 350), point(panel, 230, dx=4))  # início perto de 180
     assert video_clips(project)[1].start == 180
+
+
+def test_drag_snaps_to_beats_of_other_clips_but_not_its_own(qtbot, panel, commands):
+    project = make_project(clips=1)  # vídeo e áudio vinculados, 0 a 100
+    panel.show_project(project)
+    view = panel.view
+    audio = project.timeline.tracks[1].clips[0]
+    view.set_beats({"outra-musica": (40, 80, 120, 160, 200)})  # 20 px entre batidas
+    drag(qtbot, panel, point(panel, 50), point(panel, 108))  # fim em 158, a 2 quadros
+    assert video_clips(project)[0].start == 60  # fim exatamente na batida 160
+
+    view.set_beats({audio.clip_id: (220,)})  # batida do próprio grupo arrastado
+    drag(qtbot, panel, point(panel, 110), point(panel, 168))  # fim em 218
+    assert video_clips(project)[0].start == 118  # não grudou em 220
+    assert len(commands) == 2

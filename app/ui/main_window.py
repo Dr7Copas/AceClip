@@ -65,7 +65,7 @@ from app.ui.highlights import HighlightsController
 from app.ui.media_import import MediaImportController
 from app.ui.media_thumbnails import MediaThumbnails
 from app.ui.models import ModelsController, ModelsDialog
-from app.ui.music import MusicController
+from app.ui.music import BeatsController, MusicController
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.captions import LiveCaptions
 from app.ui.preview.exact import ExactFrames
@@ -172,9 +172,10 @@ class MainWindow(QMainWindow):
             self,
         )
         self.importing.changed.connect(self._update_import_controls)
+        music = music or MusicAnalysis(None)
         self.music = MusicController(
             self.editor_screen.media_panel,
-            music or MusicAnalysis(None),
+            music,
             self._runner,
             self.workspace,
             self,
@@ -252,6 +253,15 @@ class MainWindow(QMainWindow):
         self._connect_start_screen()
         self._connect_media_panel()
         self.workspace.subscribe(self._on_document_changed)
+        # depois da janela: ela esquece os mapas do projeto anterior antes do cache voltar
+        self.beats = BeatsController(
+            self.music,
+            music,
+            self.workspace,
+            self.editor_screen.media_panel,
+            self.editor_screen.timeline_panel.view,
+            parent=self,
+        )
         self._on_document_changed(None)
         self.exporter.check()
 

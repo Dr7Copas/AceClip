@@ -9,9 +9,28 @@ Documento JSON UTF-8 com extensão `.aceclip`. Campos obrigatórios: `format_nam
 - **Versão 2 (Etapa 2.4):** mídia e timeline.
 - **Versão 3 (Etapa 3.4):** velocidade, ajustes, transições, opções de trilha e marcadores.
 - **Versão 4 (Etapa 4.4):** enquadramento dos clipes de vídeo (zoom e ponto de foco).
-- **Versão 5 (Etapa 4.8, atual):** legendas.
+- **Versão 5 (Etapa 4.8):** legendas.
+- **Versão 6 (Etapa 5.4, atual):** correções de batidas das músicas.
 
-## Versão 5 (atual)
+## Versão 6 (atual)
+
+Exemplo completo: `tests/fixtures/projects/v6_reference.aceclip` (um teste garante que o AceClip gera exatamente esse conteúdo). Acrescenta à v5 a lista obrigatória `beat_corrections` (pode ser vazia), no máximo uma por mídia, em ordem de `media_id`. Cada correção:
+
+| Campo | Significado e limites |
+|---|---|
+| `media_id` | a música corrigida (precisa estar em `media`) |
+| `offset_ms` | inteiro de −10000 a 10000: soma a todas as batidas (positivo atrasa) |
+| `bpm_milli` | `null` = batidas detectadas na análise; inteiro de 30000 a 300000 = andamento fixo em milésimos de BPM (grade com intervalos iguais) |
+| `anchor_ms` | com andamento fixo: uma batida da grade em ms do arquivo, antes do deslocamento (≥ 0); sem andamento fixo, sempre 0 |
+
+- O mapa da música (batidas detectadas) **não** vai para o arquivo: fica no cache (`cache/music`). Sem andamento fixo, o deslocamento vale sobre o que a análise atual detectar; com andamento fixo, a grade não depende do cache.
+- Uma correção que não muda nada (deslocamento 0 e sem andamento fixo) não é gravada.
+- Remover uma mídia remove a correção dela no mesmo passo (desfazer traz de volta).
+- As batidas só ajudam a editar (desenho e encaixe na timeline): a exportação não muda.
+
+Migração v5→v6: acrescenta `beat_corrections: []`; um arquivo v5 que já tenha o campo é recusado. Antes de regravar um v5, o original é copiado para `<nome>.v5-backup.aceclip`.
+
+## Versão 5 (antiga, só leitura)
 
 Exemplo completo: `tests/fixtures/projects/v5_reference.aceclip` (um teste garante que o AceClip gera exatamente esse conteúdo). Acrescenta à v4 a lista obrigatória `captions` (pode ser vazia). Cada legenda:
 

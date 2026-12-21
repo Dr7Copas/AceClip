@@ -108,7 +108,7 @@ def test_card_edit_undo_save_reopen_and_export(
         prompts.open_paths.append(saved)
         assert workspace.open_project()
         project = workspace.document.project
-        assert json.loads(saved.read_text(encoding="utf-8"))["format_version"] == 5
+        assert json.loads(saved.read_text(encoding="utf-8"))["format_version"] == 6
         assert (project.resolution.width, project.resolution.height) == (1080, 1920)
         source = project.media[0]
         expected_zoom = cover_zoom(*source.info.video.display_size, 1080, 1920)

@@ -1,4 +1,5 @@
 from app.application.use_cases import gameplay_clips
+from app.application.use_cases.beats import beats_in_clip, clip_beats
 from app.application.use_cases.captions import (
     CaptionGenerator,
     CaptionRequest,
@@ -62,10 +63,12 @@ __all__ = [
     "SettingsUseCases",
     "Workspace",
     "WorkspaceListener",
+    "beats_in_clip",
     "build_render_plan",
     "build_still_plan",
     "caption_cues",
     "caption_requests",
+    "clip_beats",
     "extra_audio_at",
     "gameplay_clips",
     "locate_in_timeline",

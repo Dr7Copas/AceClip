@@ -282,5 +282,13 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - `ui/preview/audio_lane.py` (`AudioLane`): segundo `QtPreviewPlayer(video=False)` no mesmo relógio do controlador, mirando o instante exato (não só o quadro). Só é reposicionado quando o próprio trecho muda (cortes do vídeo não mexem nele) ou quando a mediana das últimas 5 diferenças passa de 80 ms, no máximo uma vez a cada 3 s (se o arquivo ainda abria no último reposicionamento, a primeira correção não espera). Falha ou arquivo ausente deixam só esse som de fora, sem aviso sobre a imagem.
 - `commands/timeline.py::AddAudioAtCursor`: "Adicionar à timeline" de um arquivo só de áudio, com a timeline já com clipes, põe o áudio no cursor numa trilha de áudio livre nesse trecho e sem som de gravação com vídeo (ou numa trilha nova), em vez de ir para o fim. A escolha do comando é `add_media_command`, na aplicação.
 
+
+## Batidas na timeline (Fase 5.4)
+- `domain/music/correction.py` (`BeatCorrection`): correção do usuário por música, no projeto (formato v6). `corrected_beats` aplica deslocamento ou grade de andamento fixo (âncora absoluta, aritmética exata com `Fraction`); `half_beat`, `scaled_tempo` (×2, ÷2), `with_tempo` e `detected_tempo` montam as correções do diálogo.
+- `use_cases/beats.py`: `beats_in_clip` leva as batidas (ms do arquivo) a quadros da timeline pelo corte, posição e velocidade de cada clipe (quadro mais próximo; só o trecho usado); `clip_beats` faz isso para cada clipe de áudio com mapa ou andamento fixo, por `clip_id`.
+- Porta `MusicAnalyzer.cached`: lê só o cache, nunca roda o FFmpeg. `ui/music/beats.py` (`BeatsController`) traz do cache os mapas das mídias ao abrir o projeto (e das importadas depois), recalcula as batidas a cada mudança e abre "Ajustar batidas…" (menu da lista de mídia; `Workspace.set_beat_correction`, um passo de desfazer).
+- `ui/timeline/beats_layer.py` (`BeatLayer`): desenha as batidas visíveis (marca na régua e linha fraca) e as oferece ao encaixe, sem as do clipe arrastado (a música não gruda nas próprias batidas). Batidas mais juntas que 4 px não são desenhadas; mais juntas que 16 px não entram no encaixe. Botão "Batidas" na barra da timeline liga e desliga as duas coisas.
+- Nada disso entra no plano de exportação.
+
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

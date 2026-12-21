@@ -2,6 +2,15 @@
 
 ## Não lançado
 
+### Fase 5 — Etapa 5.4 (batidas na timeline)
+- As batidas das músicas analisadas aparecem na timeline (marca na régua e linha fraca), seguindo o corte, a posição e a velocidade de cada clipe da música.
+- O encaixe magnético gruda nas batidas (Alt ignora). A música arrastada não gruda nas próprias batidas, e batidas juntas demais no zoom atual não grudam nem aparecem. O botão **Batidas** liga e desliga.
+- **Ajustar batidas…** (menu da lista de mídia): deslocamento em ms, **Meia batida** (batidas no contratempo), andamento fixo digitado ou **×2** / **÷2** (análise que leu metade ou o dobro), **Voltar ao detectado**. Um passo de desfazer.
+- Formato do projeto v6: as correções ficam no `.aceclip` (migração automática da v5, com backup ao regravar). As batidas detectadas voltam do cache ao reabrir o projeto, sem analisar de novo.
+- A exportação não muda: as batidas só ajudam a editar.
+- Limites: o cursor não gruda nas batidas (como já não grudava nos marcadores); as linhas da música arrastada só mudam ao soltar; as próprias batidas da música não grudam nos cortes do vídeo (alinhe pelas bordas ou mova o vídeo); início do compasso e drops não aparecem.
+- 24 novos testes (e a verificação de arquitetura dos 7 arquivos novos), incluindo a análise real de um clique gerado no teste, com a música cortada, acelerada (1,5×) e corrigida na timeline (batidas a até 1 quadro do esperado).
+
 ### Fase 5 — Etapa 5.3 (música no preview)
 - O preview toca a música junto com o vídeo: um segundo player, só de som, segue o mesmo relógio. Os cortes e os buracos do vídeo, e o trecho depois do fim do vídeo, não fazem a música pular nem trocar de player; ela só é corrigida se se afastar mais de 80 ms do relógio (no máximo uma vez a cada 3 s; a primeira correção depois de abrir o arquivo não espera). Num teste com os players reais, com a música abrindo já tocando, ela ficou 16 ms do relógio depois de 3 s.
 - Silenciar a trilha do jogo deixa só a música; volume, fades e silenciar da trilha da música valem no preview.

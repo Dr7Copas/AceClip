@@ -14,6 +14,7 @@ from app.domain.media import (
     MediaSource,
     VideoStreamInfo,
 )
+from app.domain.music import BeatCorrection
 from app.domain.project import AceClipProject, FrameRate, Marker, Resolution
 from app.domain.timeline import (
     AnimatedValue,
@@ -33,7 +34,7 @@ REFERENCE_V1 = FIXTURES / "v1_reference.aceclip"
 
 VALID_DOCUMENT = {
     "format_name": "AceClip",
-    "format_version": 5,
+    "format_version": 6,
     "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
     "name": "Projeto",
     "created_at": "2026-12-05T12:00:00Z",
@@ -44,6 +45,7 @@ VALID_DOCUMENT = {
     "timeline": {"tracks": []},
     "markers": [],
     "captions": [],
+    "beat_corrections": [],
 }
 
 
@@ -56,7 +58,7 @@ def valid_document():
 def v1_document(valid_document):
     """Documento como o AceClip gravava na versão 1."""
     del valid_document["media"], valid_document["timeline"], valid_document["markers"]
-    del valid_document["captions"]
+    del valid_document["captions"], valid_document["beat_corrections"]
     valid_document["format_version"] = 1
     return valid_document
 
@@ -65,6 +67,7 @@ REFERENCE_V2 = FIXTURES / "v2_reference.aceclip"
 REFERENCE_V3 = FIXTURES / "v3_reference.aceclip"
 REFERENCE_V4 = FIXTURES / "v4_reference.aceclip"
 REFERENCE_V5 = FIXTURES / "v5_reference.aceclip"
+REFERENCE_V6 = FIXTURES / "v6_reference.aceclip"
 PROJECT_DIR = Path(r"C:\Projetos\AceClip")
 
 
@@ -230,6 +233,24 @@ def reference_v5_project(reference_v4_project):
 @pytest.fixture
 def reference_v5_path():
     return REFERENCE_V5
+
+
+@pytest.fixture
+def reference_v6_project(reference_v5_project):
+    """A referência v5 com correções de batidas (valores inventados): uma só deslocada,
+    outra com andamento fixo."""
+    project = reference_v5_project
+    first, second = (source.media_id for source in project.media[:2])
+    corrections = (
+        BeatCorrection(first, offset_ms=-35),
+        BeatCorrection(second, offset_ms=250, bpm_milli=128_500, anchor_ms=410),
+    )
+    return replace(project, beat_corrections=corrections)
+
+
+@pytest.fixture
+def reference_v6_path():
+    return REFERENCE_V6
 
 
 @pytest.fixture

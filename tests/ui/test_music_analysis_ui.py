@@ -31,6 +31,10 @@ class FakeAnalyzer:
         self.error = error
         self.gate: threading.Event | None = None
         self.calls = []
+        self.stored = {}  # nome do arquivo -> mapa "em cache"
+
+    def cached(self, source):
+        return self.stored.get(source.path.name)
 
     def analyze(self, source, on_progress=None, check_cancelled=None):
         self.calls.append(source.path.name)

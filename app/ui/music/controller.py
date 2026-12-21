@@ -20,6 +20,7 @@ def describe(name: str, music: MusicMap) -> str:
 
 class MusicController(QObject):
     analyzed = Signal(str)  # media_id com mapa novo
+    ended = Signal()  # a análise terminou (depois de ``analyzed``, se deu certo)
 
     def __init__(
         self,
@@ -65,16 +66,20 @@ class MusicController(QObject):
         def finished(music: MusicMap) -> None:
             if not current():  # outro projeto: o resultado não vale mais
                 self._end(None)
+                self.ended.emit()
                 return
             self._end(describe(name, music))
             self.maps[media_id] = music
             self.analyzed.emit(media_id)
+            self.ended.emit()
 
         def failed(message: str) -> None:
             self._end(f"A análise da música falhou: {message}" if current() else None)
+            self.ended.emit()
 
         def cancelled() -> None:
             self._end("Análise da música cancelada." if current() else None)
+            self.ended.emit()
 
         def progress(value: TaskProgress) -> None:
             if current():
@@ -85,6 +90,10 @@ class MusicController(QObject):
             "Analisar música", run, finished, failed, on_cancel=cancelled, on_progress=progress
         )
         return True
+
+    @property
+    def unavailable_reason(self) -> str | None:
+        return self._analysis.unavailable_reason
 
     def cancel(self) -> None:
         if self.task is not None:

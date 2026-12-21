@@ -158,3 +158,31 @@ def test_a_montage_on_another_song_keeps_the_first(make_window, qtbot, prompts, 
     assert "Montagem com" in panel.status_label.text()
     now = {c.clip_id for c in window.workspace.document.project.timeline.clips()}
     assert first <= now  # a montagem da primeira música continua lá
+
+
+def test_flow_dialog_asks_the_song_excerpt(qtbot):
+    from PySide6.QtCore import QTime
+
+    from app.application.use_cases.music_edits import Excerpt
+
+    plain = MontageDialog("musica.mp3", [("a", "a.mp4")], True)
+    qtbot.addWidget(plain)
+    assert plain.excerpt() is None  # fora do fluxo, sem trecho (apara-se a música antes)
+    dialog = MontageDialog("musica.mp3", [("a", "a.mp4")], True, song_ms=185_000)
+    qtbot.addWidget(dialog)
+    assert dialog.excerpt() == Excerpt(0, 185_000)  # a música inteira por padrão
+    dialog.excerpt_start.setTime(QTime(0, 0, 30))
+    dialog.excerpt_end.setTime(QTime(0, 1, 15))
+    assert dialog.excerpt() == Excerpt(30_000, 75_000)
+
+
+def test_flow_dialog_refuses_an_excerpt_that_ends_before_it_starts(qtbot):
+    from PySide6.QtCore import QTime
+
+    dialog = MontageDialog("musica.mp3", [("a", "a.mp4")], True, song_ms=185_000)
+    qtbot.addWidget(dialog)
+    dialog.excerpt_start.setTime(QTime(0, 1, 0))
+    dialog.excerpt_end.setTime(QTime(0, 0, 30))
+    assert not dialog.apply_button.isEnabled()
+    dialog.excerpt_end.setTime(QTime(0, 1, 30))
+    assert dialog.apply_button.isEnabled()

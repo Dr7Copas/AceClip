@@ -85,6 +85,11 @@ class MontageController(QObject):
             return False
         return self._run(document, request, "Montagem")
 
+    def run(self, request: MontageRequest) -> bool:
+        """Monta um pedido pronto (o fluxo Music Edits já perguntou)."""
+        document = self._workspace.document
+        return document is not None and self._run(document, request, "Montagem")
+
     def variation(self) -> bool:
         """A mesma montagem com outra ordem dos clipes, no lugar da anterior."""
         last = self._intact()

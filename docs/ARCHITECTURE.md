@@ -99,7 +99,7 @@ Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e
 - `app/ui/screens/editor_screen.py`: a tela do projeto (ver “Interface em quatro áreas”, 3.1).
 - `app/ui/dialogs/new_project_dialog.py`: nome, taxa de quadros e resolução, com padrões vindos das configurações.
 - `core/application.py::create_main_window` entrega à janela só serviços da aplicação (a interface não importa `app.core`).
-- Os cartões “Gameplay Clips / Music Edits / Manual Editor — Em desenvolvimento” saíram da tela inicial; voltam quando os módulos existirem (Fases 3–5).
+- Os cartões “Gameplay Clips / Music Edits / Manual Editor — Em desenvolvimento” saíram da tela inicial; voltam quando os módulos existirem. Gameplay Clips voltou na 4.10 e Music Edits na 5.8.
 - Limitações: abrir/salvar ficam na thread da interface por decisão (2.5): abrir faz um `isfile` por mídia e pode travar se o caminho absoluto estiver numa unidade de rede desconectada; tratar na Fase 7 (ver DECISIONS.md); não abre `.aceclip` passado na linha de comando; atalhos e textos ainda não revisados para acessibilidade; aparência só verificada em modo offscreen.
 
 ## Tela de configurações (implementada na Fase 1.8)
@@ -295,6 +295,13 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - `use_cases/montage.py`: `plan_montage` pega o trecho da música na timeline e as batidas de `clip_beats` (com a correção, o corte e a velocidade) e devolve o comando já resolvido; erros como `MontageError` com mensagem pronta.
 - `commands/montage.py` (`BuildMontage`): todos os cortes de uma vez, um passo de desfazer. Vídeo numa trilha livre acima de todo vídeo do trecho (índice maior desenha por cima); som em trilhas livres sem música; vídeo e som de cada corte vinculados; volume do som dos clipes; preencher a tela por `cover_clips`.
 - `ui/music/montage.py` (`MontageController`) e `montage_dialog.py`: "Montar nas batidas…" no menu da lista de mídia; o diálogo só coleta o pedido.
+
+## Fluxo Music Edits (Fase 5.8)
+- Encadeia o que o editor já faz. Regras em `use_cases/music_edits.py`: nome do projeto a partir da música (`project_name_for`, com " - edit"), `media_at` (a mídia importada pelo caminho), `snap_excerpt` (o trecho escolhido encaixa nas batidas mais próximas, no mínimo 2 s; a música inteira por padrão) e `place_song` (`AddAudioAtCursor` com `source_in`, `duration` e `sound_only`: o trecho no quadro 0, só o som, mesmo de um .mp4).
+- Interface: cartão **Music Edits** na tela inicial, com o formato (Vertical 9:16, padrão, ou Horizontal 16:9) e desligado com o motivo (sem importação, sem análise de música ou sem exportação). `ui/music/flow.py::MusicEditsFlow`: escolher a música → escolher os clipes (cancelar qualquer um não cria nada) → `Workspace.new_project` → importar → mapa do cache ou análise em background → diálogo da montagem com "Trecho da música" (aberto fora do retorno da tarefa) → trecho no quadro 0 → `MontageController.run` (a montagem fica lembrada para "Nova variação").
+- Análise que falha, é cancelada ou é de outro projeto encerra a espera do fluxo (`MusicController.ended`): uma análise manual depois não abre o diálogo. Com outra análise em andamento, o fluxo espera ela terminar e então começa a da música. Mapa sem batidas: aviso antes do diálogo.
+- O fluxo termina no editor, com o status apontando "Nova variação da montagem" e Exportar; não abre a exportação sozinho (falta o ajuste). Num projeto ainda não salvo, a exportação sugere a pasta das mídias, nunca com o nome de um original (e `ExportService.prepare` recusa gravar por cima de um).
+- Limitações: dois passos de desfazer (música e montagem); a taxa do projeto é a padrão das configurações; o trecho é escolhido por tempo (mm:ss), sem ouvir dentro do diálogo.
 
 ## Pré-carregamento do preview (Fase 5.7b)
 - `ui/preview/video_lane.py` (`VideoLane`): dois `QtPreviewPlayer` de vídeo empilhados (`QStackedLayout`, todos visíveis, o ativo por cima). Para o controlador é um `PreviewPlayer` comum (vale o ativo), com `preload` (abre o próximo trecho na reserva, parado no quadro certo, sem som, com a faixa e a velocidade dele) e `take` (troca os players se a reserva estiver pronta naquele arquivo e posição, até 50 ms de diferença).

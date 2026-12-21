@@ -102,6 +102,7 @@ class FakePrompts:
         self.unsaved_answers = []
         self.open_paths = []
         self.media_paths = []
+        self.media_titles = []
         self.export_paths = []
         self.text_answers = []
         self.suggested_export_paths = []
@@ -122,7 +123,8 @@ class FakePrompts:
     def choose_project_to_open(self, start_dir):
         return self.open_paths.pop(0)
 
-    def choose_media_files(self, start_dir):
+    def choose_media_files(self, start_dir, title="Importar mídia"):
+        self.media_titles.append(title)
         return self.media_paths.pop(0)
 
     def ask_text(self, title, label, current):

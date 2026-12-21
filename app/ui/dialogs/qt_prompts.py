@@ -47,9 +47,11 @@ class QtUserPrompts:
         )
         return Path(path) if path else None
 
-    def choose_media_files(self, start_dir: Path | None) -> list[Path]:
+    def choose_media_files(
+        self, start_dir: Path | None, title: str = "Importar mídia"
+    ) -> list[Path]:
         paths, _ = QFileDialog.getOpenFileNames(
-            self._parent, "Importar mídia", str(start_dir or Path.home()), MEDIA_FILE_FILTER
+            self._parent, title, str(start_dir or Path.home()), MEDIA_FILE_FILTER
         )
         return [Path(path) for path in paths]
 

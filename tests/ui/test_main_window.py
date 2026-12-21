@@ -199,7 +199,8 @@ def test_starts_on_start_screen_without_recent_projects(window):
 
 
 def test_only_the_working_module_card_is_on_the_start_screen(window):
-    # Gameplay Clips voltou na 4.10 (o fluxo funciona); Music Edits e Manual Editor, não.
+    # Gameplay Clips voltou na 4.10 e Music Edits na 5.8 (os fluxos funcionam); Manual
+    # Editor, não.
     texts = [
         b.text() for b in window.start_screen.findChildren(type(window.start_screen.new_button))
     ]
@@ -209,6 +210,7 @@ def test_only_the_working_module_card_is_on_the_start_screen(window):
         "Abrir projeto…",
         "Começar com uma gravação…",
         "Instalar modelo…",
+        "Começar com uma música…",
         "Limpar lista",
     ]
 

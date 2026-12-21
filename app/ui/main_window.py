@@ -46,6 +46,7 @@ from app.application.use_cases import (
     SettingsUseCases,
     Workspace,
     gameplay_clips,
+    music_edits,
 )
 from app.domain.models import CATALOG
 from app.domain.preferences import AppSettings
@@ -66,6 +67,7 @@ from app.ui.media_import import MediaImportController
 from app.ui.media_thumbnails import MediaThumbnails
 from app.ui.models import ModelsController, ModelsDialog
 from app.ui.music import BeatsController, MontageController, MusicController
+from app.ui.music.flow import MusicEditsFlow
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.captions import LiveCaptions
 from app.ui.preview.exact import ExactFrames
@@ -269,6 +271,22 @@ class MainWindow(QMainWindow):
         self.montage = MontageController(
             self.music, self.workspace, self.editor_screen.media_panel, parent=self
         )
+        self.music_edits = MusicEditsFlow(
+            self.start_screen,
+            self._prompts,
+            self.workspace,
+            self.music,
+            self.montage,
+            self.editor_screen.media_panel,
+            frame_rate=lambda: self._settings.current.new_project_frame_rate,
+            import_paths=self.import_paths,
+            unavailable=lambda: music_edits.unavailable_reason(
+                None if self._importer.available else self._importer.unavailable_reason,
+                self.music.unavailable_reason,
+                None if self._export.available else self._export.unavailable_reason,
+            ),
+            parent=self,
+        )
         self._on_document_changed(None)
         self.exporter.check()
 
@@ -310,6 +328,7 @@ class MainWindow(QMainWindow):
     def _export_changed(self) -> None:
         self._update_export_action()
         self.gameplay.refresh()  # a verificação pode ter desligado a exportação
+        self.music_edits.refresh()
 
     def export_video(self, suggested: Path | None = None) -> None:
         self.exporter.export(suggested)

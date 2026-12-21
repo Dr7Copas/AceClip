@@ -1,4 +1,5 @@
-"""Tela inicial: novo projeto, abrir projeto, o fluxo Gameplay Clips e projetos recentes.
+"""Tela inicial: novo projeto, abrir projeto, os fluxos Gameplay Clips e Music Edits e
+projetos recentes.
 
 Só exibe e emite sinais; quem carrega a lista e decide o que fazer é a ``MainWindow``.
 """
@@ -6,6 +7,7 @@ Só exibe e emite sinais; quem carrega a lista e decide o que fazer é a ``MainW
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -29,6 +31,7 @@ class StartScreen(QWidget):
     clear_recent_requested = Signal()
     gameplay_requested = Signal()  # começar o fluxo Gameplay Clips
     models_requested = Signal()  # instalar o modelo de transcrição
+    music_requested = Signal()  # começar o fluxo Music Edits
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -50,7 +53,10 @@ class StartScreen(QWidget):
         actions.addWidget(self.open_button)
         actions.addStretch()
         layout.addLayout(actions)
-        layout.addWidget(self._gameplay_card())
+        cards = QHBoxLayout()
+        cards.addWidget(self._gameplay_card(), 1)
+        cards.addWidget(self._music_card(), 1)
+        layout.addLayout(cards)
 
         recent_header = QHBoxLayout()
         recent_title = QLabel("Projetos recentes")
@@ -77,23 +83,63 @@ class StartScreen(QWidget):
 
         self.set_loading()
 
-    def _gameplay_card(self) -> QWidget:
+    @staticmethod
+    def _card(title_text: str, about_text: str) -> tuple[QWidget, QVBoxLayout, QLabel]:
+        """Cartão de fluxo: título, explicação e (embaixo) o motivo de estar indisponível."""
         card = QWidget()
         card.setObjectName("panel")
         card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         box = QVBoxLayout(card)
         box.setContentsMargins(16, 12, 16, 12)
-        title = QLabel("Gameplay Clips")
+        title = QLabel(title_text)
         title.setStyleSheet(HEADING_STYLE)
         box.addWidget(title)
-        about = QLabel(
-            "De uma gravação longa a um clipe vertical: o AceClip transcreve a fala e sugere os "
-            "momentos com reação; você escolhe, e o clipe sai preenchendo a tela 9:16, com "
-            "legendas, pronto para exportar."
-        )
+        about = QLabel(about_text)
         about.setWordWrap(True)
         about.setStyleSheet(MUTED_STYLE)
         box.addWidget(about)
+        reason = QLabel()
+        reason.setWordWrap(True)
+        reason.setStyleSheet(MUTED_STYLE)
+        reason.hide()
+        return card, box, reason
+
+    def _music_card(self) -> QWidget:
+        card, box, self.music_reason = self._card(
+            "Music Edits",
+            "Uma música e os seus clipes viram um edit cortado nas batidas: o AceClip analisa "
+            "o ritmo e monta; você escolhe o trecho e o estilo, ajusta e exporta.",
+        )
+        row = QHBoxLayout()
+        self.music_button = QPushButton("Começar com uma música…")
+        self.music_button.setObjectName("primary")
+        self.music_button.clicked.connect(self.music_requested)
+        self.music_format = QComboBox()
+        self.music_format.addItem("Vertical 9:16 (Shorts)", True)
+        self.music_format.addItem("Horizontal 16:9", False)
+        row.addWidget(self.music_button)
+        row.addWidget(self.music_format)
+        row.addStretch()
+        box.addLayout(row)
+        box.addWidget(self.music_reason)
+        box.addStretch()
+        return card
+
+    def music_vertical(self) -> bool:
+        return bool(self.music_format.currentData())
+
+    def set_music(self, unavailable: str | None) -> None:
+        self.music_button.setEnabled(unavailable is None)
+        self.music_reason.setText(unavailable or "")
+        self.music_reason.setVisible(unavailable is not None)
+
+    def _gameplay_card(self) -> QWidget:
+        card, box, self.gameplay_reason = self._card(
+            "Gameplay Clips",
+            "De uma gravação longa a um clipe vertical: o AceClip transcreve a fala e sugere os "
+            "momentos com reação; você escolhe, e o clipe sai preenchendo a tela 9:16, com "
+            "legendas, pronto para exportar.",
+        )
         row = QHBoxLayout()
         self.gameplay_button = QPushButton("Começar com uma gravação…")
         self.gameplay_button.setObjectName("primary")
@@ -105,11 +151,8 @@ class StartScreen(QWidget):
         row.addWidget(self.gameplay_models_button)
         row.addStretch()
         box.addLayout(row)
-        self.gameplay_reason = QLabel()
-        self.gameplay_reason.setWordWrap(True)
-        self.gameplay_reason.setStyleSheet(MUTED_STYLE)
-        self.gameplay_reason.hide()
         box.addWidget(self.gameplay_reason)
+        box.addStretch()
         return card
 
     def set_gameplay(self, unavailable: str | None, offer_install: bool = False) -> None:

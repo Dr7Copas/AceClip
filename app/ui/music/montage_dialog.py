@@ -1,25 +1,33 @@
 """Diálogo "Montar nas batidas": que clipes entram, a cada quantas batidas cortar e o volume
 do jogo. Só coleta; quem monta é a aplicação (``plan_montage``)."""
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTime
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QHBoxLayout,
     QLabel,
     QListWidget,
     QListWidgetItem,
     QSpinBox,
+    QTimeEdit,
     QWidget,
 )
 
 from app.application.use_cases import MontageRequest
+from app.application.use_cases.music_edits import Excerpt
 from app.domain.music import STYLE_NAMES, MontageStyle
 from app.ui.style import MUTED_STYLE
 
 BEATS_CHOICES = (1, 2, 4)
+FLOW_HINT = (
+    "Os cortes cobrem o trecho escolhido da música. Os trechos dos clipes se revezam e se "
+    "espalham por cada clipe (o conteúdo não é analisado). Zoom e fades aparecem com o "
+    "preview pausado e na exportação. Tudo fica editável depois."
+)
 HINT = (
     "Os cortes cobrem a música inteira na timeline: para um Short, apare a música antes. "
     "Os trechos dos clipes se revezam e se espalham por cada clipe (o conteúdo não é "
@@ -36,6 +44,7 @@ class MontageDialog(QDialog):
         clips: list[tuple[str, str]],  # (media_id, nome)
         fill: bool,
         parent: QWidget | None = None,
+        song_ms: int | None = None,  # com a duração: campo "Trecho da música" (fluxo)
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle(f"Montar nas batidas — {song}")
@@ -60,10 +69,32 @@ class MontageDialog(QDialog):
         self.volume_spin.setSuffix(" %")
         self.fill_check = QCheckBox("Preencher a tela (sem bordas pretas)")
         self.fill_check.setChecked(fill)
-        hint = QLabel(HINT)
+        hint = QLabel(HINT if song_ms is None else FLOW_HINT)
         hint.setStyleSheet(MUTED_STYLE)
         hint.setWordWrap(True)
         form = QFormLayout(self)
+        self.excerpt_start = self.excerpt_end = None
+        if song_ms is not None:
+            self.excerpt_start, self.excerpt_end = (
+                _time_edit(0, song_ms),
+                _time_edit(song_ms, song_ms),
+            )
+            span = QWidget()
+            row = QHBoxLayout(span)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.addWidget(self.excerpt_start)
+            row.addWidget(QLabel("até"))
+            row.addWidget(self.excerpt_end)
+            row.addStretch()
+            form.addRow("Trecho da música", span)
+            for edit in (self.excerpt_start, self.excerpt_end):
+                edit.timeChanged.connect(lambda _time: self._update())
+            note = QLabel(
+                "Para um Short, escolha uns 30 a 60 s; o começo e o fim caem nas batidas."
+            )
+            note.setStyleSheet(MUTED_STYLE)
+            note.setWordWrap(True)
+            form.addRow(note)
         form.addRow("Clipes", self.clip_list)
         form.addRow("Cortar a cada", self.beats_combo)
         form.addRow("Estilo", self.style_combo)
@@ -101,5 +132,24 @@ class MontageDialog(QDialog):
             style=MontageStyle(self.style_combo.currentData()),
         )
 
+    def excerpt(self) -> Excerpt | None:
+        if self.excerpt_start is None:
+            return None
+        return Excerpt(_ms(self.excerpt_start.time()), _ms(self.excerpt_end.time()))
+
     def _update(self) -> None:
-        self.apply_button.setEnabled(bool(self.chosen()))
+        excerpt = self.excerpt()
+        valid = excerpt is None or excerpt.end_ms > excerpt.start_ms
+        self.apply_button.setEnabled(bool(self.chosen()) and valid)
+
+
+def _time_edit(value_ms: int, maximum_ms: int) -> QTimeEdit:
+    edit = QTimeEdit()
+    edit.setDisplayFormat("mm:ss" if maximum_ms < 3_600_000 else "H:mm:ss")
+    edit.setMaximumTime(QTime(0, 0).addMSecs(maximum_ms))
+    edit.setTime(QTime(0, 0).addMSecs(value_ms))
+    return edit
+
+
+def _ms(value: QTime) -> int:
+    return QTime(0, 0).msecsTo(value)

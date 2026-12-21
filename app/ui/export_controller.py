@@ -11,6 +11,7 @@ from app.application.ports import UserPrompts
 from app.application.task_manager import TaskContext, TaskHandle, TaskProgress
 from app.application.use_cases import ExportService, Workspace, safe_file_name
 from app.domain.export.plan import RenderError
+from app.domain.preferences import path_key
 from app.ui.tasks import TaskRunner
 
 
@@ -71,7 +72,17 @@ class ExportController(QObject):
             return
         if suggested is None:
             name = f"{safe_file_name(document.display_name)}.mp4"
-            suggested = (document.path.parent if document.path else Path.home()) / name
+            media = document.project.media
+            # projeto ainda não salvo (ex.: fluxo Music Edits): ao lado das mídias
+            folder = (
+                document.path.parent
+                if document.path
+                else (media[0].path.parent if media else Path.home())
+            )
+            suggested = folder / name
+            originals = {path_key(source.path) for source in media}
+            if path_key(suggested) in originals:  # nunca sugerir o próprio original
+                suggested = suggested.with_name(f"{suggested.stem} (exportado).mp4")
         output = self._prompts.choose_export_path(suggested)
         if output is None or self._workspace.document is not document:
             return

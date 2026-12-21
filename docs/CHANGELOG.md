@@ -2,8 +2,14 @@
 
 ## Não lançado
 
+### Fase 5 — Etapa 5.8 (fluxo Music Edits)
+- Cartão **Music Edits** na tela inicial (o cartão voltou porque o fluxo funciona): escolha o formato (Vertical 9:16 ou Horizontal 16:9), a música e os clipes; o AceClip cria o projeto, importa, analisa a música (ou usa a análise guardada) e abre "Montar nas batidas" com um campo novo, **Trecho da música** (para um Short, uns 30 a 60 s; o começo e o fim caem nas batidas). O trecho vai para o começo da timeline e a montagem é feita em cima dele.
+- O fluxo termina no editor para o ajuste: o aviso aponta "Nova variação da montagem" e Exportar. Num projeto ainda não salvo, Exportar sugere a pasta das mídias (antes, a pasta do usuário), nunca com o nome de um arquivo original (a exportação também recusa gravar por cima de um).
+- Uma música em .mp4 entra só com o som. Se a análise falhar ou for cancelada, o fluxo para com o aviso; se não achar batidas, o aviso vem antes do diálogo; se outra análise estiver em andamento, o fluxo espera ela terminar. Cancelar o diálogo deixa a música e os clipes no projeto. O trecho não pode terminar antes de começar.
+- 18 novos testes, incluindo o fluxo real pela janela (leitura de mídia, análise e exportação de verdade): o trecho começa numa batida e cada corte do vídeo exportado cai numa batida da música.
+
 ### Fase 5 — Pré-carregamento do preview (entre a 5.7 e a 5.8)
-- O preview abre o próximo trecho num segundo player enquanto o atual toca e troca os dois exatamente no corte. Numa montagem cortada a cada meio segundo, a imagem chegava ~220 ms atrasada em cada corte (mediana com gravações reais, com ~100 ms de tela preta; abrir o arquivo e buscar a posição); agora chega em ~25 ms, pior caso ~47 ms. Vale também para cortes dentro da mesma gravação.
+- O preview abre o próximo trecho num segundo player enquanto o atual toca e troca os dois exatamente no corte. Numa montagem cortada a cada meio segundo, a imagem chegava ~220 ms atrasada em cada corte (mediana com gravações reais; abrir o arquivo e buscar a posição; com vídeos sintéticos, a tela ficava ~100 ms preta); agora chega em ~25 ms, pior caso ~47 ms. Vale também para cortes dentro da mesma gravação.
 - Se o próximo trecho não ficar pronto a tempo, o preview faz como antes (abre no player principal). Pausar, mover o cursor ou editar a timeline descarta o que estava preparado.
 - Custo: ~190 MB a mais de memória com vídeos 1080p (dois decodificadores).
 - Zoom, enquadramento, cor animada e transições continuam aparecendo só com o preview pausado e na exportação.

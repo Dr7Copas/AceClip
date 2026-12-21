@@ -82,8 +82,11 @@ def test_no_audio_means_no_audio_output(tmp_path):
 class Streamer:
     def __init__(self, returncode=0, error=None, lines=("frame=45", "frame=200")):
         self.returncode, self.error, self.lines = returncode, error, lines
+        self.calls = []
 
-    def __call__(self, args, on_line, check_cancelled=None):
+    def __call__(self, args, on_line, check_cancelled=None, cwd=None):
+        self.calls.append(args)
+        assert cwd is not None  # legendas e listas são relativas à pasta de trabalho
         Path(args[-1]).write_bytes(b"video")
         for line in self.lines:
             on_line(line)
@@ -108,7 +111,7 @@ def test_success_replaces_target_and_reports_progress(tmp_path):
     renderer(Streamer()).render(plan(), output, seen.append, lambda: None)
 
     assert output.read_bytes() == b"video"
-    assert seen == [45, 90]  # nunca passa do total
+    assert seen == [42, 85, 87, 90]  # partes até 95%, junção até o total; nunca passa
     assert [p.name for p in tmp_path.iterdir()] == ["saida.mp4"]
 
 
@@ -140,12 +143,18 @@ def test_encoder_is_tested_once_and_failure_stops_export(tmp_path):
     good.check_encoder()
 
 
-def test_too_many_clips_is_a_clear_error(tmp_path):
-    many = tuple(VideoSegment(1, media(), Fraction(0)) for _ in range(400))
-    with pytest.raises(RenderError, match="clipes demais"):
-        renderer(Streamer()).render(
-            plan(segments=many), tmp_path / "x.mp4", lambda f: None, lambda: None
-        )
+def test_many_clips_are_exported_in_parts_and_joined(tmp_path):
+    many = tuple(VideoSegment(1, media(), Fraction(0)) for _ in range(90))
+    streamer = Streamer(lines=("frame=1",))
+    seen = []
+    renderer(streamer).render(plan(segments=many), tmp_path / "x.mp4", seen.append, lambda: None)
+    videos = [a for a in streamer.calls if a[-1].endswith(".mp4") and "concat" not in a]
+    assert len(videos) == 4  # 24 + 24 + 24 + 18 entradas
+    assert all(a.count("-i") <= 24 for a in streamer.calls)
+    assert seen == [0, 23, 46, 69, 85]  # somado entre as partes (95%), depois a junção
+    final = streamer.calls[-1]
+    assert final[final.index("-c:v") + 1] == "copy" and "aac" in final
+    assert final.count("concat") == 2 and (tmp_path / "x.mp4").read_bytes() == b"video"
 
 
 @pytest.mark.parametrize("frames", [1, 2, 7, 1001, 108_000])
@@ -357,3 +366,17 @@ def test_framed_pieces_of_a_transition_get_their_own_labels():
 
     assert "[bg0][fg0]overlay" in built and "[bg1][fg1]overlay" in built
     assert "xfade=transition=wipeleft" in built
+
+
+def test_missing_caption_font_stops_before_any_part(tmp_path):
+    from app.domain.export.plan import CaptionCue
+
+    streamer = Streamer()
+    captioned = RenderPlan(
+        NTSC, 1280, 720, 90, plan().video, (), captions=(CaptionCue(60, 80, "Oi"),)
+    )
+    with pytest.raises(RenderError, match="fonte"):
+        FFmpegRenderer(
+            Path("ffmpeg.exe"), runner=ok_runner, streamer=streamer, fonts=tmp_path
+        ).render(captioned, tmp_path / "x.mp4", lambda f: None, lambda: None)
+    assert streamer.calls == []

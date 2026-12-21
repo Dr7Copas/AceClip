@@ -2,6 +2,13 @@
 
 ## Não lançado
 
+### Fase 5 — Etapa 5.5 (edits longos)
+- A exportação não tem mais limite de clipes: antes, acima de ~90 clipes ela era recusada pela linha de comando do Windows, e cada clipe aberto custava ~27 MB de memória (3 GB com 80 cortes).
+- Sem suporte a legendas ou sem a fonte, a exportação é recusada antes de começar (não depois das primeiras partes).
+- Agora o vídeo é feito em partes de no máximo 24 entradas, já no formato final, e juntado sem recodificar; o áudio é feito em janelas e recebe o limitador e o AAC uma vez só no fim. A qualidade é a mesma de antes.
+- Medido: 400 cortes de 0,5 s em 1080p60 usaram 1,55 GB de pico (o mesmo que 80), ~41 s por minuto exportado; com uma gravação real, 200 cortes usaram 2,2 GB. Os temporários ficam numa pasta oculta ao lado do arquivo de destino (no disco escolhido, não no do sistema); o pico de espaço é ~2,4× o vídeo final, e tudo é apagado no fim, no cancelamento ou no erro.
+- 9 novos testes (e o antigo "clipes demais" trocado por um de exportação em partes), incluindo exportações reais em partes comparadas com uma parte só (mesmos quadros, áudio idêntico) e uma montagem de 300 cortes.
+
 ### Fase 5 — Etapa 5.4 (batidas na timeline)
 - As batidas das músicas analisadas aparecem na timeline (marca na régua e linha fraca), seguindo o corte, a posição e a velocidade de cada clipe da música.
 - O encaixe magnético gruda nas batidas (Alt ignora). A música arrastada não gruda nas próprias batidas, e batidas juntas demais no zoom atual não grudam nem aparecem. O botão **Batidas** liga e desliga.

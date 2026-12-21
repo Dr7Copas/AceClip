@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from fractions import Fraction
+from pathlib import Path
 
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
@@ -21,7 +22,7 @@ from app.ui.captions.style_dialog import ask_caption_style_with_dialog
 from app.ui.tasks import TaskRunner
 from app.ui.timeline.widget import TimelineWidget
 
-AskCaptionStyle = Callable[[CaptionStyle, QWidget], CaptionStyle | None]
+AskCaptionStyle = Callable[[CaptionStyle, QWidget, list], CaptionStyle | None]
 
 
 class CaptionsController(QObject):
@@ -37,6 +38,7 @@ class CaptionsController(QObject):
         *,
         model_missing: Callable[[], bool] = lambda: False,
         ask_style: AskCaptionStyle = ask_caption_style_with_dialog,
+        user_fonts: Callable[[], list[tuple[str, Path]]] = list,
     ) -> None:
         super().__init__(parent)
         self.panel = panel
@@ -47,6 +49,7 @@ class CaptionsController(QObject):
         self._prompts = prompts
         self._model_missing = model_missing
         self._ask_style = ask_style
+        self.user_fonts = user_fonts
         self._task: TaskHandle | None = None
         self._outside: tuple[str, ...] = ()
         panel.remove_outside_requested.connect(self.remove_outside)
@@ -63,7 +66,7 @@ class CaptionsController(QObject):
         document = self._workspace.document
         if document is None:
             return False
-        chosen = self._ask_style(document.project.caption_style, self.panel)
+        chosen = self._ask_style(document.project.caption_style, self.panel, self.user_fonts())
         if chosen is None or not self._workspace.set_caption_style(chosen):
             return False
         self.panel.set_status(

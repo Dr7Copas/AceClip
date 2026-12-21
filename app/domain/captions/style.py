@@ -7,6 +7,7 @@ não muda projetos antigos."""
 import re
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 
 from app.domain.errors import DomainValidationError
 
@@ -45,10 +46,20 @@ class CaptionStyle:
     highlight: str | None = GOLD  # cor da palavra falada; None = sem destaque
     background: CaptionBackground = CaptionBackground.OUTLINE
     uppercase: bool = False
+    # fonte do usuário (Etapa 6.6): ``font`` é a família lida do arquivo, que precisa existir
+    # ao exportar; None = uma de ``CAPTION_FONTS``
+    font_path: Path | None = None
 
     def __post_init__(self) -> None:
-        if self.font not in CAPTION_FONTS:
-            raise DomainValidationError(f"Fonte de legenda desconhecida: {self.font!r}")
+        if self.font_path is None:
+            if self.font not in CAPTION_FONTS:
+                raise DomainValidationError(f"Fonte de legenda desconhecida: {self.font!r}")
+        elif (
+            not isinstance(self.font_path, Path)
+            or not isinstance(self.font, str)
+            or not (self.font.strip())
+        ):
+            raise DomainValidationError("Fonte do usuário inválida")
         for name, kind in (
             ("size", CaptionSize),
             ("position", CaptionPosition),

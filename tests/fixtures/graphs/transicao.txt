@@ -1,0 +1,13 @@
+[['-protocol_whitelist', 'file', '-ss', '1.000000', '-t', '3.000000', '-i', 'C:\\m\\a.mp4'], ['-protocol_whitelist', 'file', '-ss', '1.000000', '-t', '3.000000', '-i', 'C:\\m\\a.mp4'], ['-protocol_whitelist', 'file', '-ss', '2.000000', '-t', '4.000000', '-i', 'C:\\m\\b.mp4'], ['-protocol_whitelist', 'file', '-ss', '2.000000', '-t', '4.000000', '-i', 'C:\\m\\b.mp4'], ['-protocol_whitelist', 'file', '-ss', '1.000000', '-t', '3.000000', '-i', 'C:\\m\\a.mp4']]
+[0:0]setpts=(PTS-STARTPTS),fps=30/1,tpad=stop=60:stop_mode=clone,scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setpts=(N+0)*1/30/TB,fade=t=in:st=0:d=0.166666,setsar=1,format=yuv420p,trim=end_frame=60,setpts=PTS-STARTPTS[v0];
+[1:0]setpts=(PTS-STARTPTS),fps=30/1,tpad=stop=60:stop_mode=clone,scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setpts=(N+0)*1/30/TB,fade=t=in:st=0:d=0.166666,setsar=1,format=yuv420p,trim=end_frame=60,setpts=PTS-STARTPTS[v1a];
+[2:0]setpts=(PTS-STARTPTS),fps=30/1,tpad=stop=90:stop_mode=clone,eq=brightness='(20)/300':contrast='1+(0)/200':saturation='1+(0)/100',scale=w='max(2,trunc(iw*min(1920/iw,1080/ih)*(150)/200)*2)':h='max(2,trunc(ih*min(1920/iw,1080/ih)*(150)/200)*2)':out_range=tv,setsar=1[fg2];
+color=c=black:s=1920x1080:r=30/1:d=4.000000[bg2];
+[bg2][fg2]overlay=x='(1920-w*(500)/500)/2':y='(1080-h*(500)/500)/2',setsar=1,format=yuv420p,trim=end_frame=90,setpts=PTS-STARTPTS[v1b];
+[v1a][v1b]xfade=transition=fadewhite:duration=0.333333:offset=0,trim=end_frame=10,setpts=PTS-STARTPTS[v1];
+[3:0]setpts=(PTS-STARTPTS),fps=30/1,tpad=stop=90:stop_mode=clone,eq=brightness='(20)/300':contrast='1+(0)/200':saturation='1+(0)/100',scale=w='max(2,trunc(iw*min(1920/iw,1080/ih)*(150)/200)*2)':h='max(2,trunc(ih*min(1920/iw,1080/ih)*(150)/200)*2)':out_range=tv,setsar=1[fg3];
+color=c=black:s=1920x1080:r=30/1:d=4.000000[bg3];
+[bg3][fg3]overlay=x='(1920-w*(500)/500)/2':y='(1080-h*(500)/500)/2',setsar=1,format=yuv420p,trim=end_frame=90,setpts=PTS-STARTPTS[v2];
+[v0][v1][v2]concat=n=3:v=1:a=0[video];
+[4:1]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,atrim=end_sample=96000,asetpts=PTS-STARTPTS,volume=1.20,adelay=delays=0S:all=1[a0];
+[a0]alimiter=limit=0.97:level=false:latency=true,apad,atrim=end_sample=256000[audio]

@@ -17,6 +17,7 @@ from app.domain.export.plan import (
     VideoSegment,
 )
 from app.domain.timeline.adjustments import AnimatedValue, Interpolation
+from app.infrastructure.ffmpeg.overlay_graph import image_input, overlay_chains
 from app.infrastructure.ffmpeg.render_parts import overlapping
 
 AUDIO_RATE = 48_000
@@ -59,10 +60,22 @@ def build_graph(plan: RenderPlan) -> tuple[list[list[str]], str, bool]:
         else:
             chains.append(_video_chain(plan, segment, rate, add_input) + f"[{label}]")
         video_labels.append(f"[{label}]")
-    joined = "[base]" if plan.captions else "[video]"
+    layered = plan.burns_text or plan.image_overlays
+    joined = "[base]" if layered else "[video]"
     chains.append(f"{''.join(video_labels)}concat=n={len(video_labels)}:v=1:a=0{joined}")
-    if plan.captions:
-        chains.append(f"[base]ass=filename={CAPTIONS_FILE}:fontsdir={FONTS_FOLDER}[video]")
+    if plan.image_overlays:
+        seconds = _seconds(plan.total_frames / plan.frame_rate.as_fraction() + _SEEK_MARGIN)
+
+        def add_image(path: Path) -> int:
+            inputs.append(image_input(path, rate, seconds))
+            return len(inputs) - 1
+
+        images, joined = overlay_chains(
+            plan, joined, add_image, "[pics]" if plan.burns_text else "[video]"
+        )
+        chains += images
+    if plan.burns_text:
+        chains.append(f"{joined}ass=filename={CAPTIONS_FILE}:fontsdir={FONTS_FOLDER}[video]")
 
     audio_labels = []
     for number, piece in enumerate(plan.audio):

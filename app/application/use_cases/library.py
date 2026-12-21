@@ -1,29 +1,50 @@
-"""Biblioteca de efeitos sonoros: os do AceClip e os do usuário. Nada é gerado, importado
-ou posto na timeline sozinho: cada ação vem de um clique do usuário."""
+"""Biblioteca: efeitos sonoros (os do AceClip e os do usuário), imagens e fontes do
+usuário. Nada é gerado, importado ou posto no projeto sozinho: cada ação vem de um clique
+do usuário."""
 
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
 from app.application.ports.library_store import LibraryStore
 from app.domain.library import (
     AUDIO_EXTENSIONS,
     BUILTIN_SOUNDS,
+    FONT_EXTENSIONS,
     LibraryError,
     LibraryItem,
     LibraryKind,
     Origin,
 )
+from app.domain.overlays import IMAGE_EXTENSIONS
 from app.domain.preferences import path_key
 
-NOT_AUDIO = "não é um arquivo de som aceito"
+NOT_ACCEPTED = {
+    LibraryKind.SOUND: "não é um arquivo de som aceito",
+    LibraryKind.IMAGE: "use PNG, JPG ou WebP",
+    LibraryKind.FONT: "use uma fonte .ttf ou .otf",
+}
+EXTENSIONS = {
+    LibraryKind.SOUND: AUDIO_EXTENSIONS,
+    LibraryKind.IMAGE: IMAGE_EXTENSIONS,
+    LibraryKind.FONT: FONT_EXTENSIONS,
+}
+NOT_AUDIO = NOT_ACCEPTED[LibraryKind.SOUND]
 ALREADY = "já está na biblioteca"
 GONE = "O arquivo não está mais em: {path}"
 
 
 class LibraryUseCases:
-    def __init__(self, store: LibraryStore | None, unavailable_reason: str | None = None):
+    def __init__(
+        self,
+        store: LibraryStore | None,
+        unavailable_reason: str | None = None,
+        *,
+        font_family: Callable[[Path], str] | None = None,  # levanta LibraryError
+    ):
         self._store = store
         self._reason = unavailable_reason or "Biblioteca indisponível."
+        self._font_family = font_family
 
     @property
     def available(self) -> bool:
@@ -33,10 +54,13 @@ class LibraryUseCases:
     def unavailable_reason(self) -> str | None:
         return None if self.available else self._reason
 
-    def items(self) -> list[LibraryItem]:
-        """Os efeitos do AceClip primeiro, depois os do usuário, na ordem em que entraram."""
+    def items(self, kind: LibraryKind | None = None) -> list[LibraryItem]:
+        """Os efeitos do AceClip primeiro, depois os do usuário, na ordem em que entraram;
+        só os do tipo pedido, se houver."""
         if self._store is None:
             return []
+        if kind is not None:
+            return [item for item in self.items() if item.kind is kind]
         builtin = [
             LibraryItem(s.item_id, LibraryKind.SOUND, s.name, self._store.builtin_path(s),
                         Origin.ACECLIP)
@@ -48,24 +72,29 @@ class LibraryUseCases:
         """Um som do usuário que saiu do lugar (os do AceClip são gerados ao usar)."""
         return item.origin is Origin.USER and not item.path.is_file()
 
-    def add(self, paths: list[Path]) -> tuple[list[LibraryItem], list[str]]:
-        """Guarda os caminhos dos sons escolhidos. Devolve (adicionados, recusados com o
+    def add(
+        self, paths: list[Path], kind: LibraryKind = LibraryKind.SOUND
+    ) -> tuple[list[LibraryItem], list[str]]:
+        """Guarda os caminhos dos arquivos escolhidos. Devolve (adicionados, recusados com o
         motivo). Levanta ``LibraryError`` se não der para gravar."""
         store = self._require()
         current = store.user_items()
         known = {path_key(i.path) for i in current}
         added, refused = [], []
         for path in paths:
-            if path.suffix.lower() not in AUDIO_EXTENSIONS:
-                refused.append(f"{path.name}: {NOT_AUDIO}")
+            if path.suffix.lower() not in EXTENSIONS[kind]:
+                refused.append(f"{path.name}: {NOT_ACCEPTED[kind]}")
             elif not path.is_file():
                 refused.append(f"{path.name}: arquivo não encontrado")
             elif path_key(path) in known:
                 refused.append(f"{path.name}: {ALREADY}")
             else:
-                item = LibraryItem(
-                    f"seu-{uuid.uuid4().hex[:12]}", LibraryKind.SOUND, path.stem, path, Origin.USER
-                )
+                try:
+                    name = self._name(path, kind)
+                except LibraryError as error:
+                    refused.append(str(error))
+                    continue
+                item = LibraryItem(f"seu-{uuid.uuid4().hex[:12]}", kind, name, path, Origin.USER)
                 added.append(item)
                 known.add(path_key(path))
         if added:
@@ -94,6 +123,14 @@ class LibraryUseCases:
         if not item.path.is_file():
             raise LibraryError(GONE.format(path=item.path))
         return item.path
+
+    def _name(self, path: Path, kind: LibraryKind) -> str:
+        """Fonte: a família lida do arquivo (é o nome que o libass procura)."""
+        if kind is not LibraryKind.FONT:
+            return path.stem
+        if self._font_family is None:
+            raise LibraryError(f"{path.name}: não dá para ler fontes nesta instalação")
+        return self._font_family(path)
 
     def _require(self) -> LibraryStore:
         if self._store is None:

@@ -102,6 +102,17 @@ def _v7_to_v8(document: Document) -> Document:
     return {**document, "format_version": 8, "caption_style": default}
 
 
+def _v8_to_v9(document: Document) -> Document:
+    """A v9 acrescenta as sobreposições e a fonte do usuário no estilo das legendas."""
+    style = document.get("caption_style")
+    if "overlays" in document or not isinstance(style, dict) or "font_file" in style:
+        raise ValueError("campo desconhecido na versão 8: overlays ou caption_style.font_file")
+    return {
+        **document, "format_version": 9, "caption_style": {**style, "font_file": None},
+        "overlays": [],
+    }  # fmt: skip
+
+
 def _add_defaults(target: Document, defaults: Document, version: int = 2) -> None:
     present = sorted(key for key in defaults if key in target)
     if present:  # versões antigas recusavam campos desconhecidos: não sobrescrever em silêncio
@@ -118,6 +129,7 @@ MIGRATIONS: Mapping[int, Migration] = {
     5: _v5_to_v6,
     6: _v6_to_v7,
     7: _v7_to_v8,
+    8: _v8_to_v9,
 }
 
 

@@ -20,6 +20,7 @@ from app.infrastructure.ffmpeg.process import CancelCheck
 
 MAX_PART_INPUTS = 24  # pico medido: 1,55 GB (sintético 1080p60) e 2,2 GB (gravação real)
 INPUT_ARG_CHARS = 80  # "-protocol_whitelist file -ss … -t … -i" sem o caminho
+IMAGE_ARG_CHARS = 160  # entrada de imagem e suas duas cadeias no grafo
 
 _logger = logging.getLogger(__name__)
 
@@ -34,14 +35,24 @@ def split_video(
     plan: RenderPlan, max_inputs: int = MAX_PART_INPUTS, max_chars: int = 24_000
 ) -> list[tuple[int, tuple]]:
     """Partes seguidas do vídeo: (primeiro quadro, trechos). Uma transição nunca é dividida;
-    um trecho sozinho sempre forma uma parte."""
+    um trecho sozinho sempre forma uma parte. As imagens por cima que aparecem na parte
+    também contam como entradas."""
     parts: list[tuple[int, tuple]] = []
     current: list = []
     origin = frame = inputs = chars = 0
+    images = plan.image_overlays
+
+    def pictures(start: int, end: int) -> tuple[int, int]:
+        shown = [c.overlay.image for c in images if c.start < end and c.end > start]
+        return len(shown), sum(len(str(path)) + IMAGE_ARG_CHARS for path in shown)
+
     for segment in plan.video:
         paths = segment_inputs(segment)
         cost = sum(len(str(path)) + INPUT_ARG_CHARS for path in paths)
-        if current and (inputs + len(paths) > max_inputs or chars + cost > max_chars):
+        extra, extra_chars = pictures(origin, frame + segment.frames) if images else (0, 0)
+        if current and (
+            inputs + len(paths) + extra > max_inputs or chars + cost + extra_chars > max_chars
+        ):
             parts.append((origin, tuple(current)))
             current, origin, inputs, chars = [], frame, 0, 0
         current.append(segment)
@@ -54,9 +65,10 @@ def split_video(
 
 
 def part_plan(plan: RenderPlan, origin: int, segments: tuple) -> RenderPlan:
-    """O plano de uma parte: só vídeo, com as legendas no tempo da parte."""
+    """O plano de uma parte: só vídeo, com legendas e sobreposições no tempo da parte."""
     frames = sum(segment.frames for segment in segments)
     cues = (cue.shifted(origin, frames) for cue in plan.captions)
+    overlays = (cue.shifted(origin, frames) for cue in plan.overlays)
     return RenderPlan(
         plan.frame_rate,
         plan.width,
@@ -66,6 +78,7 @@ def part_plan(plan: RenderPlan, origin: int, segments: tuple) -> RenderPlan:
         (),
         captions=tuple(cue for cue in cues if cue is not None),
         caption_style=plan.caption_style,
+        overlays=tuple(cue for cue in overlays if cue is not None),
     )
 
 

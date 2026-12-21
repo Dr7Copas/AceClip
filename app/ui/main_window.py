@@ -66,6 +66,7 @@ from app.ui.media_thumbnails import MediaThumbnails
 from app.ui.models import ModelsController, ModelsDialog
 from app.ui.music import MusicController
 from app.ui.music.wiring import build_music_tools
+from app.ui.overlays.wiring import build_overlays
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.captions import LiveCaptions
 from app.ui.preview.exact import ExactFrames
@@ -272,6 +273,9 @@ class MainWindow(QMainWindow):
             self.workspace, import_paths=self.import_paths, place=self.add_to_timeline,
             parent=self,
         )  # fmt: skip
+        self.overlays = build_overlays(
+            self.editor_screen, self.workspace, self._prompts, self.library, self.captions, self
+        )
         self._on_document_changed(None)
         self.exporter.check()
 

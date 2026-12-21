@@ -12,6 +12,11 @@ MEDIA_FILE_FILTER = (
     "Vídeo e áudio (*.mp4 *.mov *.mkv *.webm *.avi *.mp3 *.wav *.m4a *.aac *.flac *.ogg);;"
     "Todos os arquivos (*)"
 )
+FILE_FILTERS = {
+    "media": MEDIA_FILE_FILTER,
+    "image": "Imagens (*.png *.jpg *.jpeg *.webp);;Todos os arquivos (*)",
+    "font": "Fontes (*.ttf *.otf);;Todos os arquivos (*)",
+}
 
 
 class QtUserPrompts:
@@ -48,10 +53,10 @@ class QtUserPrompts:
         return Path(path) if path else None
 
     def choose_media_files(
-        self, start_dir: Path | None, title: str = "Importar mídia"
+        self, start_dir: Path | None, title: str = "Importar mídia", kind: str = "media"
     ) -> list[Path]:
         paths, _ = QFileDialog.getOpenFileNames(
-            self._parent, title, str(start_dir or Path.home()), MEDIA_FILE_FILTER
+            self._parent, title, str(start_dir or Path.home()), FILE_FILTERS[kind]
         )
         return [Path(path) for path in paths]
 

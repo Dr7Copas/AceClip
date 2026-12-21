@@ -125,6 +125,7 @@ def test_tab_sits_beside_media_and_needs_a_selection(make_window):
         "Destaques",
         "Legendas",
         "Biblioteca",
+        "Sobreposições",
     ]
     panel = panel_of(window)
     window.editor_screen.media_panel.media_list.setCurrentRow(-1)

@@ -59,6 +59,15 @@ NO_FONT = "A fonte das legendas não foi encontrada na instalação do AceClip."
 _logger = logging.getLogger(__name__)
 
 
+def check_user_files(plan: RenderPlan) -> None:
+    """Imagens e fontes do usuário precisam existir: recusa antes de começar, sem trocar
+    por outra em silêncio."""
+    for path in plan.user_files():
+        if not path.is_file():
+            what = "A fonte" if path.suffix.lower() in (".ttf", ".otf") else "A imagem"
+            raise RenderError(f"{what} {path.name} não foi encontrada ({path.parent}).")
+
+
 class FFmpegRenderer:
     def __init__(
         self,
@@ -88,12 +97,19 @@ class FFmpegRenderer:
         return font
 
     def _captions(self, plan: RenderPlan, work: Path) -> str:
-        """Escreve o ASS e a fonte na pasta de trabalho; devolve o texto (para o cache)."""
+        """Escreve o ASS e as fontes (a do AceClip e as do usuário) na pasta de trabalho;
+        devolve o texto (para o cache)."""
         font = self._caption_font()
         document = ass_document(plan)
         (work / CAPTIONS_FILE).write_text(document, encoding="utf-8")
         (work / FONTS_FOLDER).mkdir(exist_ok=True)
         shutil.copyfile(font, work / FONTS_FOLDER / FONT_FILE)
+        fonts = [cue.overlay.font_path for cue in plan.text_overlays]
+        if plan.captions:
+            fonts.append(plan.caption_style.font_path)
+        for number, path in enumerate(dict.fromkeys(p for p in fonts if p is not None)):
+            # o libass procura pela família lida de dentro do arquivo, não pelo nome dele
+            shutil.copyfile(path, work / FONTS_FOLDER / f"usuario{number}{path.suffix.lower()}")
         return document
 
     def check_encoder(self, check_cancelled: CancelCheck | None = None) -> None:
@@ -132,6 +148,7 @@ class FFmpegRenderer:
         self, plan: RenderPlan, folder: Path, check_cancelled: CancelCheck | None = None
     ) -> Path:
         """Um quadro, pelo mesmo grafo da exportação (o que se vê é o que sai)."""
+        check_user_files(plan)
         inputs, filters, _ = build_graph(plan)
         filters += (
             f";\n[video]select=eq(n\\,{plan.still_index}),"
@@ -140,10 +157,11 @@ class FFmpegRenderer:
         try:
             # Estado atual dos arquivos (não o da importação): regravado gera outra imagem.
             stats = [s.path.stat() for s in plan.media_sources()]
+            stats += [path.stat() for path in plan.user_files()]
         except OSError as error:
             raise RenderError("Arquivo de mídia inacessível.") from error
         # o grafo só cita o arquivo de legendas: o conteúdo entra na chave
-        captions = ass_document(plan) if plan.captions else ""
+        captions = ass_document(plan) if plan.burns_text else ""
         identity = (inputs, filters, [(st.st_size, st.st_mtime_ns) for st in stats], captions)
         key = hashlib.sha256(repr(identity).encode("utf-8")).hexdigest()[:32]
         target = folder / f"{key}.png"
@@ -157,7 +175,7 @@ class FFmpegRenderer:
                 graph = Path(work) / "filtros.txt"
                 graph.write_text(filters, encoding="utf-8")
                 extra = {}
-                if plan.captions:
+                if plan.burns_text:
                     self._captions(plan, Path(work))
                     extra["cwd"] = Path(work)
                 args = [str(self._ffmpeg), "-v", "error", "-nostdin", "-y"]
@@ -187,7 +205,8 @@ class FFmpegRenderer:
         check_cancelled: CancelCheck,
     ) -> None:
         self.check_encoder(check_cancelled)
-        if plan.captions:
+        check_user_files(plan)
+        if plan.burns_text:
             self._caption_font()  # antes de gastar tempo com as partes
         temporary = output.with_name(f".{output.stem}.{uuid.uuid4().hex}.tmp.mp4")
         # Partes ao lado do destino: o espaço (~1,4× o vídeo) sai do disco escolhido pelo
@@ -226,7 +245,7 @@ class FFmpegRenderer:
         parts = split_video(plan, self._max_inputs, MAX_COMMAND_CHARS - 6_000)
         for number, (origin, segments) in enumerate(parts):
             part = part_plan(plan, origin, segments)
-            if part.captions:
+            if part.burns_text:
                 self._captions(part, work)
             inputs, filters, _ = build_graph(part)
             graph = work / f"video{number:04d}.txt"

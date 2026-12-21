@@ -9,6 +9,7 @@ from app.domain.project import AceClipProject
 from app.ui.captions import CaptionsPanel
 from app.ui.highlights import HighlightsPanel
 from app.ui.library import LibraryPanel
+from app.ui.overlays.panel import OverlaysPanel
 from app.ui.preview.panel import PreviewPanel
 from app.ui.screens.inspector import Inspector
 from app.ui.screens.media_panel import MediaPanel
@@ -30,6 +31,8 @@ class EditorScreen(QWidget):
         self.left_tabs.addTab(self.captions_panel, "Legendas")
         self.library_panel = LibraryPanel()
         self.left_tabs.addTab(self.library_panel, "Biblioteca")
+        self.overlays_panel = OverlaysPanel()
+        self.left_tabs.addTab(self.overlays_panel, "Sobreposições")
         self.left_tabs.setDocumentMode(True)
         self.preview_panel = PreviewPanel()
         self.inspector = Inspector()

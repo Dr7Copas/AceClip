@@ -1,5 +1,6 @@
 """Biblioteca no editor: ouvir um efeito, pô-lo na timeline (importa o arquivo como mídia
-do projeto e coloca no cursor num passo de desfazer), adicionar e tirar os seus sons."""
+do projeto e coloca no cursor num passo de desfazer), pôr uma imagem por cima do vídeo
+(abre a janela da sobreposição), adicionar e tirar os seus sons, imagens e fontes."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -9,14 +10,19 @@ from PySide6.QtCore import QObject
 from app.application.ports import UserPrompts
 from app.application.use_cases import ImportBatch, LibraryUseCases, ProjectDocument, Workspace
 from app.application.use_cases.music_edits import media_at
-from app.domain.library import LibraryError, LibraryItem, Origin
+from app.domain.library import LibraryError, LibraryItem, LibraryKind, Origin
 from app.ui.library.panel import LibraryPanel
 
 PLACED = (
     "“{name}” no cursor. No preview, ele toca só onde não houver música junto (o preview "
     "toca no máximo dois sons); na exportação, sempre."
 )
-NO_PROJECT = "Abra ou crie um projeto para pôr efeitos na timeline."
+NO_PROJECT = "Abra ou crie um projeto para usar a biblioteca nele."
+PROMPT = {
+    LibraryKind.SOUND: ("Adicionar sons à biblioteca", "media", "som(ns)"),
+    LibraryKind.IMAGE: ("Adicionar imagens à biblioteca", "image", "imagem(ns)"),
+    LibraryKind.FONT: ("Adicionar fontes à biblioteca", "font", "fonte(s)"),
+}
 
 
 def describe(item: LibraryItem, missing: bool) -> str:
@@ -58,6 +64,7 @@ class LibraryController(QObject):
         *,
         import_paths: Callable[[list[Path], Callable[[ImportBatch], None]], bool],
         place: Callable[[str], None],  # media_id: põe no cursor (um passo de desfazer)
+        place_image: Callable[[Path], bool] = lambda _path: False,
         audition: Callable[[Callable[[], None], QObject], object] = Audition,
         parent: QObject | None = None,
     ) -> None:
@@ -68,6 +75,8 @@ class LibraryController(QObject):
         self._workspace = workspace
         self._import_paths = import_paths
         self._place = place
+        self._place_image = place_image
+        self._kind = LibraryKind.SOUND
         self._make_audition = audition
         self._audition = None
         self._items: dict[str, LibraryItem] = {}
@@ -76,13 +85,29 @@ class LibraryController(QObject):
         panel.place_requested.connect(self.place)
         panel.add_requested.connect(self.add)
         panel.remove_requested.connect(self.remove)
+        panel.kind_changed.connect(self.show_kind)
         workspace.subscribe(self._on_document)
         self.refresh()
         self._on_document(workspace.document)
 
+    def set_place_image(self, place_image) -> None:
+        self._place_image = place_image
+
+    def show_kind(self, kind: str) -> None:
+        self._kind = LibraryKind(kind)
+        self.refresh()
+
+    def fonts(self) -> list[tuple[str, Path]]:
+        """Fontes do usuário que ainda estão no lugar (família, arquivo)."""
+        return [
+            (i.name, i.path)
+            for i in self._library.items(LibraryKind.FONT)
+            if not self._library.missing(i)
+        ]
+
     def refresh(self) -> None:
         self._panel.set_available(self._library.unavailable_reason)
-        items = self._library.items()
+        items = self._library.items(self._kind)
         self._items = {item.item_id: item for item in items}
         self._panel.show_items(
             [(i.item_id, describe(i, self._library.missing(i)), i.removable) for i in items]
@@ -113,6 +138,10 @@ class LibraryController(QObject):
         if path is None:
             return False
         name = self._items[item_id].name
+        if self._items[item_id].kind is LibraryKind.IMAGE:
+            return self._place_image(path)
+        if self._items[item_id].kind is not LibraryKind.SOUND:
+            return False
         source = media_at(document.project, path)
         if source is not None:
             return self._put(document, source.media_id, name)
@@ -129,16 +158,19 @@ class LibraryController(QObject):
         return True
 
     def add(self) -> None:
-        paths = self._prompts.choose_media_files(None, "Adicionar sons à biblioteca")
+        title, filter_kind, noun = PROMPT[self._kind]
+        paths = self._prompts.choose_media_files(None, title, filter_kind)
         if not paths:
             return
         try:
-            added, refused = self._library.add(paths)
+            added, refused = self._library.add(paths, self._kind)
         except LibraryError as error:
             self._panel.set_status(str(error))
             return
         self.refresh()
-        message = f"{len(added)} som(ns) adicionado(s) à biblioteca."
+        message = f"{len(added)} {noun} adicionada(s) à biblioteca."
+        if self._kind is LibraryKind.SOUND:
+            message = f"{len(added)} som(ns) adicionado(s) à biblioteca."
         if refused:
             message += " Recusados: " + "; ".join(refused)
         self._panel.set_status(message)

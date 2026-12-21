@@ -2,6 +2,15 @@
 
 ## Não lançado
 
+### Fase 6 — Etapa 6.6 (sobreposições, imagens e fontes)
+- Aba **Sobreposições**: ponha uma imagem (logo, marca d'água; PNG, JPG ou WebP, com transparência) ou um texto fixo por cima do vídeo. Escolha quando começa e termina, um dos 9 pontos da tela, o tamanho e a opacidade; num texto, a fonte e a cor. Cada mudança é um passo de desfazer; nada é posto sozinho.
+- **Biblioteca** com Sons, Imagens e Fontes. Imagens: "Pôr por cima do vídeo" (do cursor até o fim). Fontes (.ttf/.otf): aparecem no estilo das legendas e nos textos por cima.
+- Imagem ou fonte que sumiu: a exportação recusa antes de começar, dizendo qual arquivo; nunca troca por outro sem avisar.
+- Projetos sem sobreposições exportam exatamente como antes (conferido pelo texto do grafo do FFmpeg).
+- Formato do projeto **v9** (projetos v8 abrem sem sobreposições; ao salvar por cima, fica uma cópia de segurança).
+- Conferido em exportação real: imagem com 50% de transparência no canto, só nos quadros pedidos, atravessando as partes da exportação, texto no ponto escolhido, fonte do usuário desenhando igual à do AceClip, preview pausado igual ao exportado, e a recusa quando a imagem sumiu.
+- Limites: o preview tocando não mostra as sobreposições (o pausado mostra); sem GIF animado; sem arrastar no preview.
+
 ### Fase 6 — Etapa 6.5 (estilo das legendas)
 - Botão **Estilo…** na aba Legendas: escolha um modelo pronto (Padrão do AceClip, Amarelo com contorno, Caixa escura, Discreta, Grande no meio) ou ajuste fonte, tamanho, posição (embaixo, no meio, em cima), cor do texto, cor da palavra falada (ou sem destaque), fundo (contorno, caixa escura ou só sombra) e maiúsculas. Um estilo por projeto, num passo de desfazer; nada muda sem "Aplicar".
 - Fontes: Anton (vem com o AceClip) e Impact, Arial Black, Segoe UI Black e Bahnschrift (do Windows, usadas pelo nome, sem cópia).

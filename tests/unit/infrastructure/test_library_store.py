@@ -1,4 +1,5 @@
 import wave
+from pathlib import Path
 
 import pytest
 
@@ -72,3 +73,31 @@ def test_unavailable_library_explains_why():
     assert library.items() == [] and library.unavailable_reason == "sem pasta"
     with pytest.raises(LibraryError, match="sem pasta"):
         library.add([])
+
+
+def test_user_images_and_fonts(tmp_path):
+    from app.domain.library import LibraryKind
+    from app.infrastructure.fonts import font_family
+
+    picture = tmp_path / "logo.png"
+    picture.write_bytes(b"png")
+    not_font = tmp_path / "falsa.ttf"
+    not_font.write_bytes(b"nada disso")
+    font = tmp_path / "minha.ttf"
+    font.write_bytes(
+        (Path(__file__).parents[3] / "resources/subtitles/fonts/Anton-Regular.ttf").read_bytes()
+    )
+    library = LibraryUseCases(JsonLibraryStore(tmp_path / "lib"), font_family=font_family)
+    added, refused = library.add([picture, font], LibraryKind.IMAGE)
+    assert [i.name for i in added] == ["logo"] and refused == ["minha.ttf: use PNG, JPG ou WebP"]
+    added, refused = library.add([font, not_font], LibraryKind.FONT)
+    assert [i.name for i in added] == ["Anton"]  # a família lida do arquivo
+    assert refused == ["falsa.ttf: não é uma fonte TrueType ou OpenType"]
+    reopened = LibraryUseCases(JsonLibraryStore(tmp_path / "lib"))
+    assert [i.name for i in reopened.items(LibraryKind.FONT)] == ["Anton"]
+    assert [i.name for i in reopened.items(LibraryKind.IMAGE)] == ["logo"]
+    assert all(i.kind is LibraryKind.SOUND for i in reopened.items(LibraryKind.SOUND))
+    other = tmp_path / "outra.otf"
+    other.write_bytes(font.read_bytes())
+    added, refused = reopened.add([other], LibraryKind.FONT)  # sem leitor de fontes
+    assert added == [] and "não dá para ler fontes" in refused[0]

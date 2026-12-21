@@ -41,6 +41,7 @@ from app.infrastructure.ffmpeg import (
     locate_ffmpeg,
 )
 from app.infrastructure.filesystem import AppPaths, resolve_app_paths_with_fallback
+from app.infrastructure.fonts import font_family
 from app.infrastructure.library import JsonLibraryStore
 from app.infrastructure.logging.qt_messages import install_qt_message_handler
 from app.infrastructure.models import FileModelStore
@@ -222,5 +223,7 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         # nem transcrição
         footage_tasks=TaskManager(max_workers=1),
         # efeitos sonoros: índice e efeitos gerados na pasta de dados (nada criado ao abrir)
-        library=LibraryUseCases(JsonLibraryStore(paths.data_dir / "library")),
+        library=LibraryUseCases(
+            JsonLibraryStore(paths.data_dir / "library"), font_family=font_family
+        ),
     )

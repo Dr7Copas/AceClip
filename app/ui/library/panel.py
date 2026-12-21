@@ -2,6 +2,7 @@
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -14,9 +15,21 @@ from PySide6.QtWidgets import (
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
 NOTE = (
-    "Os efeitos do AceClip são gerados por ele (sem licença de terceiros). Os seus ficam "
-    "onde estão: a biblioteca só guarda o caminho, e tirar da lista não apaga o arquivo."
+    "Os efeitos do AceClip são gerados por ele (sem licença de terceiros). Os seus sons, "
+    "imagens e fontes ficam onde estão: a biblioteca só guarda o caminho, e tirar da lista "
+    "não apaga o arquivo. Use só arquivos que você pode usar (licença de fontes e imagens)."
 )
+KINDS = (("Sons", "som"), ("Imagens", "imagem"), ("Fontes", "fonte"))
+PLACE = {
+    "som": ("Pôr na timeline", "Coloca o efeito no cursor, numa trilha de áudio livre"),
+    "imagem": ("Pôr por cima do vídeo", "Abre a janela da imagem, do cursor até o fim do vídeo"),
+    "fonte": ("", ""),
+}
+ADD_TIP = {
+    "som": "Adicionar seus arquivos de som (eles ficam onde estão)",
+    "imagem": "Adicionar suas imagens PNG, JPG ou WebP (elas ficam onde estão)",
+    "fonte": "Adicionar suas fontes .ttf ou .otf; aparecem no estilo das legendas e nos textos",
+}
 
 
 class LibraryPanel(QWidget):
@@ -25,6 +38,7 @@ class LibraryPanel(QWidget):
     place_requested = Signal(str)  # item_id
     add_requested = Signal()
     remove_requested = Signal(str)  # item_id
+    kind_changed = Signal(str)  # valor de LibraryKind
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -32,9 +46,16 @@ class LibraryPanel(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 10)
-        title = QLabel("Biblioteca · efeitos sonoros")
+        top = QHBoxLayout()
+        title = QLabel("Biblioteca")
         title.setStyleSheet(HEADING_STYLE)
-        layout.addWidget(title)
+        self.kind_combo = QComboBox()
+        for text, value in KINDS:
+            self.kind_combo.addItem(text, value)
+        top.addWidget(title)
+        top.addStretch()
+        top.addWidget(self.kind_combo)
+        layout.addLayout(top)
         self.list = QListWidget()
         layout.addWidget(self.list, 1)
 
@@ -69,7 +90,10 @@ class LibraryPanel(QWidget):
         layout.addWidget(note)
 
         self._can_place = False
+        self._place_reason = ""
+        self._available: str | None = None
         self._removable: set[str] = set()
+        self.kind_combo.currentIndexChanged.connect(self._on_kind)
         self.list.currentItemChanged.connect(lambda *_: self._update())
         self.list.itemDoubleClicked.connect(lambda _item: self._emit(self.place_requested))
         self.listen_button.toggled.connect(self._on_listen)
@@ -100,11 +124,12 @@ class LibraryPanel(QWidget):
     def set_status(self, message: str) -> None:
         self.status_label.setText(message)
 
+    def kind(self) -> str:
+        return self.kind_combo.currentData()
+
     def set_can_place(self, can: bool, reason: str = "") -> None:
         self._can_place = can
-        self.place_button.setToolTip(
-            reason or "Coloca o efeito no cursor, numa trilha de áudio livre"
-        )
+        self._place_reason = reason
         self._update()
 
     def set_listening(self, listening: bool) -> None:
@@ -114,10 +139,15 @@ class LibraryPanel(QWidget):
         self.listen_button.blockSignals(False)
 
     def set_available(self, reason: str | None) -> None:
+        self._available = reason
         self.add_button.setEnabled(reason is None)
-        self.add_button.setToolTip(
-            reason or "Adicionar seus arquivos de som (eles ficam onde estão)"
-        )
+        self.add_button.setToolTip(reason or ADD_TIP[self.kind()])
+
+    def _on_kind(self) -> None:
+        if self.listen_button.isChecked():
+            self.listen_button.setChecked(False)
+        self.set_available(self._available)
+        self.kind_changed.emit(self.kind())
 
     def _on_listen(self, checked: bool) -> None:
         if checked:
@@ -132,6 +162,12 @@ class LibraryPanel(QWidget):
 
     def _update(self) -> None:
         selected = self.selected_id()
+        kind = self.kind()
+        text, tip = PLACE[kind]
+        self.listen_button.setVisible(kind == "som")
+        self.place_button.setVisible(bool(text))
+        self.place_button.setText(text)
+        self.place_button.setToolTip(self._place_reason or tip)
         self.listen_button.setEnabled(selected is not None)
         self.place_button.setEnabled(selected is not None and self._can_place)
         self.remove_button.setEnabled(selected in self._removable)

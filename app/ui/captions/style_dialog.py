@@ -2,6 +2,7 @@
 (fonte, tamanho, posição, cores, fundo, maiúsculas). Só monta um ``CaptionStyle``."""
 
 from collections.abc import Callable
+from pathlib import Path
 
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -54,8 +55,8 @@ BACKGROUNDS = (("Contorno preto", CaptionBackground.OUTLINE),
                ("Só uma sombra", CaptionBackground.NONE))  # fmt: skip
 FONT_NOTE = (
     "Anton vem com o AceClip. Impact, Arial Black, Segoe UI Black e Bahnschrift são fontes "
-    "do Windows. O preview pausado e a exportação mostram o estilo; tocando, a faixa abaixo "
-    "do vídeo só mostra o texto."
+    "do Windows. As suas entram pela Biblioteca (Fontes). O preview pausado e a exportação "
+    "mostram o estilo; tocando, a faixa abaixo do vídeo só mostra o texto."
 )
 
 
@@ -67,7 +68,12 @@ def _combo(choices) -> QComboBox:
 
 
 class CaptionStyleDialog(QDialog):
-    def __init__(self, current: CaptionStyle, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        current: CaptionStyle,
+        parent: QWidget | None = None,
+        user_fonts: list[tuple[str, Path]] = (),
+    ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Estilo das legendas")
         self.setMinimumWidth(420)
@@ -76,7 +82,10 @@ class CaptionStyleDialog(QDialog):
         for text, _style in PRESETS:
             self.preset_combo.addItem(text)
         self.preset_combo.addItem(CUSTOM)
-        self.font_combo = _combo((font, font) for font in CAPTION_FONTS)
+        self.font_combo = _combo(
+            [(font, font_key(font, None)) for font in CAPTION_FONTS]
+            + [(f"{family} (sua)", font_key(family, path)) for family, path in user_fonts]
+        )
         self.size_combo = _combo(SIZES)
         self.position_combo = _combo(POSITIONS)
         self.color_combo = _combo(TEXT_COLORS)
@@ -122,25 +131,28 @@ class CaptionStyleDialog(QDialog):
 
     def show_style(self, style: CaptionStyle) -> None:
         self._filling = True
-        _select(self.font_combo, style.font)
-        _select(self.size_combo, style.size)
-        _select(self.position_combo, style.position)
-        _select(self.color_combo, style.text_color, lambda v: f"Outra ({v})")
-        _select(self.highlight_combo, style.highlight, lambda v: f"Outra ({v})")
-        _select(self.background_combo, style.background)
+        key = font_key(style.font, style.font_path)
+        select_data(self.font_combo, key, lambda _k: f"{style.font} (arquivo)")
+        select_data(self.size_combo, style.size)
+        select_data(self.position_combo, style.position)
+        select_data(self.color_combo, style.text_color, lambda v: f"Outra ({v})")
+        select_data(self.highlight_combo, style.highlight, lambda v: f"Outra ({v})")
+        select_data(self.background_combo, style.background)
         self.uppercase_check.setChecked(style.uppercase)
         self._filling = False
         self._sync_preset()
 
     def style(self) -> CaptionStyle:
+        family, path = font_choice(self.font_combo.currentData())
         return CaptionStyle(
-            self.font_combo.currentData(),
+            family,
             CaptionSize(self.size_combo.currentData()),
             CaptionPosition(self.position_combo.currentData()),
             self.color_combo.currentData(),
             self.highlight_combo.currentData(),
             CaptionBackground(self.background_combo.currentData()),
             self.uppercase_check.isChecked(),
+            path,
         )
 
     def _on_preset(self, index: int) -> None:
@@ -160,7 +172,18 @@ class CaptionStyleDialog(QDialog):
         self.apply_button.setEnabled(chosen != self._current)
 
 
-def _select(combo: QComboBox, value, other: Callable[[str], str] | None = None) -> None:
+def font_key(family: str, path: Path | None) -> str:
+    """Chave de texto da fonte na lista (o Qt não acha uma tupla com ``Path`` por
+    ``findData``, e a fonte aparecia repetida)."""
+    return f"{family}\n{'' if path is None else path}"
+
+
+def font_choice(key: str) -> tuple[str, Path | None]:
+    family, _, path = key.partition("\n")
+    return family, Path(path) if path else None
+
+
+def select_data(combo: QComboBox, value, other: Callable | None = None) -> None:
     index = combo.findData(value)
     if index < 0 and other is not None:  # cor que não está na lista (ex.: de outro projeto)
         combo.addItem(other(value), value)
@@ -168,8 +191,10 @@ def _select(combo: QComboBox, value, other: Callable[[str], str] | None = None) 
     combo.setCurrentIndex(max(0, index))
 
 
-def ask_caption_style_with_dialog(current: CaptionStyle, parent: QWidget) -> CaptionStyle | None:
-    dialog = CaptionStyleDialog(current, parent)
+def ask_caption_style_with_dialog(
+    current: CaptionStyle, parent: QWidget, user_fonts: list[tuple[str, Path]] = ()
+) -> CaptionStyle | None:
+    dialog = CaptionStyleDialog(current, parent, user_fonts)
     if dialog.exec() != QDialog.DialogCode.Accepted:
         return None
     return dialog.style()

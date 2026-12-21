@@ -13,6 +13,7 @@ from app.domain.export.plan import (
     AudioPiece,
     CaptionCue,
     CueWord,
+    OverlayCue,
     RenderError,
     RenderPlan,
     TransitionSegment,
@@ -59,6 +60,7 @@ def build_render_plan(project: AceClipProject) -> RenderPlan:
         audio,
         captions=caption_cues(project),
         caption_style=project.caption_style,
+        overlays=overlay_cues(project, total),
     )
 
 
@@ -186,6 +188,12 @@ def _segment(
     )
 
 
+def overlay_cues(project: AceClipProject, total: int) -> tuple[OverlayCue, ...]:
+    """Sobreposições dentro da duração do vídeo (o que passa do fim é cortado)."""
+    cues = (OverlayCue(o.start, min(o.end, total), o) for o in project.overlays)
+    return tuple(cue for cue in cues if cue.start < cue.end)
+
+
 def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     """Plano de um quadro só, para o preview pausado mostrar o que a exportação fará.
 
@@ -194,11 +202,13 @@ def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     cues = caption_cues(project)
     last = bisect_right([c.start for c in cues], frame) if cues else 0
     showing = tuple(c for c in cues[:last] if frame < c.end)
+    pictures = tuple(o for o in project.overlays if o.start <= frame < o.end)
 
     def plan(segment, frames: int, index: int) -> RenderPlan:
         size = project.resolution
         origin = frame - index
         cues = (cue.shifted(origin, frames) for cue in showing)
+        over = (OverlayCue(o.start, o.end, o).shifted(origin, frames) for o in pictures)
         return RenderPlan(
             project.frame_rate,
             size.width,
@@ -209,6 +219,7 @@ def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
             index,
             tuple(cue for cue in cues if cue is not None),
             project.caption_style,
+            tuple(cue for cue in over if cue is not None),
         )
 
     for start, segment in video_segments(project) if project.timeline.has_clips else ():
@@ -216,7 +227,7 @@ def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
             return plan(segment, segment.frames, frame - start)
     clip = clip_at(project.timeline, TrackKind.VIDEO, frame, topmost=True)
     if clip is None:  # legenda de um clipe só de áudio aparece sobre a tela preta
-        return plan(VideoSegment(1), 1, 0) if showing else None
+        return plan(VideoSegment(1), 1, 0) if showing or pictures else None
     offset = frame - clip.start
     colored = any(v.base or v.keyframes for v in (clip.brightness, clip.contrast, clip.saturation))
     fading = offset < clip.fade_in or clip.duration - offset <= clip.fade_out
@@ -225,7 +236,7 @@ def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     size = project.resolution
     # proporção diferente da tela: o player não mostra as bordas pretas da exportação
     other_shape = width * size.height != height * size.width
-    if not (colored or fading or clip.framed or other_shape or showing):
+    if not (colored or fading or clip.framed or other_shape or showing or pictures):
         return None
     source = project.media_by_id[clip.media_id]
     return plan(_segment(source, clip, frame, 1, project.frame_rate), 1, 0)

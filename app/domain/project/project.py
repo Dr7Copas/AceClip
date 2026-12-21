@@ -16,6 +16,7 @@ from app.domain.errors import DomainValidationError
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
 from app.domain.music import BeatCorrection, sorted_corrections
+from app.domain.overlays import Overlay, checked_overlays
 from app.domain.project.marker import Marker, sorted_markers
 from app.domain.project.resolution import Resolution
 from app.domain.project.state import ProjectState
@@ -52,6 +53,7 @@ class AceClipProject:
     captions: tuple[Caption, ...] = ()
     beat_corrections: tuple[BeatCorrection, ...] = ()
     caption_style: CaptionStyle = DEFAULT_CAPTION_STYLE
+    overlays: tuple[Overlay, ...] = ()
 
     def __post_init__(self) -> None:
         self.project_id = validate_project_id(self.project_id)
@@ -73,6 +75,7 @@ class AceClipProject:
         self.beat_corrections = _checked_corrections(tuple(self.beat_corrections), self.media_by_id)
         if not isinstance(self.caption_style, CaptionStyle):
             raise DomainValidationError("caption_style precisa ser CaptionStyle")
+        self.overlays = checked_overlays(tuple(self.overlays))
 
     @classmethod
     def create(
@@ -103,9 +106,12 @@ class AceClipProject:
     def change_frame_rate(self, frame_rate: FrameRate, *, clock: Clock = utc_now) -> None:
         if not isinstance(frame_rate, FrameRate):
             raise DomainValidationError("frame_rate precisa ser FrameRate")
-        if frame_rate != self.frame_rate and (self.timeline.has_clips or self.markers):
+        if frame_rate != self.frame_rate and (
+            self.timeline.has_clips or self.markers or self.overlays
+        ):
             raise DomainValidationError(
-                "A taxa de quadros não pode mudar depois que há clipes ou marcadores."
+                "A taxa de quadros não pode mudar depois que há clipes, marcadores ou "
+                "sobreposições."
             )
         modified_at = self._next_modified_at(clock)
         self.frame_rate = frame_rate
@@ -140,6 +146,7 @@ class AceClipProject:
             self.captions,
             self.beat_corrections,
             self.caption_style,
+            self.overlays,
         )
 
     def restore(self, state: ProjectState, *, clock: Clock = utc_now) -> None:
@@ -158,7 +165,9 @@ class AceClipProject:
         )
         if not isinstance(state.caption_style, CaptionStyle):
             raise DomainValidationError("caption_style precisa ser CaptionStyle")
+        overlays = checked_overlays(tuple(state.overlays))
         modified_at = self._next_modified_at(clock)
+        self.overlays = overlays
         self.markers = markers
         self.captions = captions
         self.caption_style = state.caption_style
@@ -255,6 +264,15 @@ class AceClipProject:
             return
         modified_at = self._next_modified_at(clock)
         self.caption_style = style
+        self.modified_at = modified_at
+
+    def set_overlays(self, overlays: tuple[Overlay, ...], *, clock: Clock = utc_now) -> None:
+        """Troca a lista inteira (a ordem é a de empilhamento)."""
+        checked = checked_overlays(tuple(overlays))
+        if checked == self.overlays:
+            return
+        modified_at = self._next_modified_at(clock)
+        self.overlays = checked
         self.modified_at = modified_at
 
     def change_resolution(self, resolution: Resolution, *, clock: Clock = utc_now) -> None:

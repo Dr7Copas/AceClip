@@ -4,7 +4,7 @@ import pytest
 
 VALID_DOCUMENT = {
     "format_name": "AceClip",
-    "format_version": 8,
+    "format_version": 9,
     "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
     "name": "Projeto",
     "created_at": "2026-12-05T12:00:00Z",
@@ -18,6 +18,7 @@ VALID_DOCUMENT = {
     "beat_corrections": [],
     "caption_style": {
         "font": "Anton",
+        "font_file": None,
         "size": "medium",
         "position": "bottom",
         "text_color": "#FFFFFF",
@@ -25,6 +26,7 @@ VALID_DOCUMENT = {
         "background": "outline",
         "uppercase": False,
     },
+    "overlays": [],
 }
 
 

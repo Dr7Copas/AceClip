@@ -22,6 +22,7 @@ from app.domain.media import (
     VideoStreamInfo,
 )
 from app.domain.music import BeatCorrection
+from app.domain.overlays import Overlay, OverlayKind, OverlayPosition
 from app.domain.project import AceClipProject, FrameRate, Marker, Resolution
 from app.domain.timeline import (
     AnimatedValue,
@@ -41,7 +42,7 @@ REFERENCE_V1 = FIXTURES / "v1_reference.aceclip"
 
 VALID_DOCUMENT = {
     "format_name": "AceClip",
-    "format_version": 8,
+    "format_version": 9,
     "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
     "name": "Projeto",
     "created_at": "2026-12-05T12:00:00Z",
@@ -55,6 +56,7 @@ VALID_DOCUMENT = {
     "beat_corrections": [],
     "caption_style": {
         "font": "Anton",
+        "font_file": None,
         "size": "medium",
         "position": "bottom",
         "text_color": "#FFFFFF",
@@ -62,6 +64,7 @@ VALID_DOCUMENT = {
         "background": "outline",
         "uppercase": False,
     },
+    "overlays": [],
 }
 
 
@@ -75,7 +78,7 @@ def v1_document(valid_document):
     """Documento como o AceClip gravava na versão 1."""
     del valid_document["media"], valid_document["timeline"], valid_document["markers"]
     del valid_document["captions"], valid_document["beat_corrections"]
-    del valid_document["caption_style"]
+    del valid_document["caption_style"], valid_document["overlays"]
     valid_document["format_version"] = 1
     return valid_document
 
@@ -87,6 +90,7 @@ REFERENCE_V5 = FIXTURES / "v5_reference.aceclip"
 REFERENCE_V6 = FIXTURES / "v6_reference.aceclip"
 REFERENCE_V7 = FIXTURES / "v7_reference.aceclip"
 REFERENCE_V8 = FIXTURES / "v8_reference.aceclip"
+REFERENCE_V9 = FIXTURES / "v9_reference.aceclip"
 PROJECT_DIR = Path(r"C:\Projetos\AceClip")
 
 
@@ -301,6 +305,26 @@ def reference_v8_project(reference_v7_project):
 @pytest.fixture
 def reference_v8_path():
     return REFERENCE_V8
+
+
+@pytest.fixture
+def reference_v9_project(reference_v8_project):
+    """A referência v8 com fonte do usuário nas legendas, um logo e um texto por cima."""
+    font = PROJECT_DIR / "fontes" / "MinhaFonte.ttf"
+    style = replace(reference_v8_project.caption_style, font="Minha Fonte", font_path=font)
+    overlays = (
+        Overlay("0b6d6a52-4f7e-4c8b-9a51-3f1d2e7c8a01", OverlayKind.IMAGE, 0, 300,
+                OverlayPosition.TOP_RIGHT, 12, 80, image=PROJECT_DIR / "logos" / "logo.png"),
+        Overlay("0b6d6a52-4f7e-4c8b-9a51-3f1d2e7c8a02", OverlayKind.TEXT, 30, 90,
+                OverlayPosition.BOTTOM_LEFT, 6, 100, text="Inscreva-se!", font="Minha Fonte",
+                font_path=font, color="#ffe600"),
+    )  # fmt: skip
+    return replace(reference_v8_project, caption_style=style, overlays=overlays)
+
+
+@pytest.fixture
+def reference_v9_path():
+    return REFERENCE_V9
 
 
 @pytest.fixture

@@ -11,7 +11,7 @@ import re
 from fractions import Fraction
 
 from app.domain.captions import CaptionBackground, CaptionPosition, CaptionSize, CaptionStyle
-from app.domain.export.plan import CaptionCue, RenderPlan
+from app.domain.export.plan import CaptionCue, OverlayCue, RenderPlan
 
 FONT_NAME = "Anton"
 FONT_FILE = "Anton-Regular.ttf"
@@ -80,17 +80,52 @@ def ass_document(plan: RenderPlan) -> str:
         "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
         "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
         _style_line(plan, style),
+        *(_overlay_style(plan, n, cue) for n, cue in enumerate(plan.text_overlays)),
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     rate = plan.frame_rate.as_fraction()
+    for number, cue in enumerate(plan.text_overlays):  # por baixo das legendas
+        text = "\\N".join(escape(line) for line in cue.overlay.text.split("\n"))
+        lines.append(
+            f"Dialogue: 0,{ass_time(cue.start, rate)},{ass_time(cue.end, rate)},"
+            f"Sobre{number},,0,0,0,,{_anchor(plan, cue)}{text}"
+        )
     for cue in plan.captions:
         for start, end, text in cue_events(cue, style):
             lines.append(
                 f"Dialogue: 0,{ass_time(start, rate)},{ass_time(end, rate)},Default,,0,0,0,,{text}"
             )
     return "\n".join(lines) + "\n"
+
+
+def _overlay_style(plan: RenderPlan, number: int, cue: OverlayCue) -> str:
+    """Texto por cima: contorno preto, num dos 9 pontos, com a margem das imagens."""
+    overlay = cue.overlay
+    shorter = min(plan.width, plan.height)
+    size = max(8, round(shorter * overlay.size / 100))
+    edge = round(shorter * Fraction(4, 100))
+    alpha = f"{round(255 * (100 - overlay.opacity) / 100):02X}"
+    text = f"&H{alpha}{ass_color(overlay.color)[4:]}"
+    outline = f"&H{alpha}000000"
+    # numeração do teclado: 7 8 9 em cima, 4 5 6 no meio, 1 2 3 embaixo
+    alignment = (2 - overlay.position.row) * 3 + overlay.position.column + 1
+    return (
+        f"Style: Sobre{number},{overlay.font},{size},{text},{text},{outline},{outline},0,0,0,0,"
+        f"100,100,0,0,1,{max(1, round(size * OUTLINE_RATIO))},0,{alignment},{edge},{edge},"
+        f"{edge},1"
+    )
+
+
+def _anchor(plan: RenderPlan, cue: OverlayCue) -> str:
+    """Ponto fixo (``\\pos``): fora da regra do libass que afasta eventos que se cruzam,
+    então um texto por cima nunca empurra a legenda do lugar (conferido em exportação)."""
+    edge = round(min(plan.width, plan.height) * Fraction(4, 100))
+    position = cue.overlay.position
+    x = (edge, plan.width // 2, plan.width - edge)[position.column]
+    y = (edge, plan.height // 2, plan.height - edge)[position.row]
+    return f"{{\\pos({x},{y})}}"
 
 
 def ass_time(frame: int, rate: Fraction) -> str:

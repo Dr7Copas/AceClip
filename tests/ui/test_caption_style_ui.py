@@ -46,7 +46,7 @@ def test_style_button_applies_in_one_undo_step(make_window, qtbot):
     asked = []
     chosen = PRESETS[2][1]
 
-    def ask(current, parent):
+    def ask(current, parent, fonts):
         asked.append(current)
         return chosen
 
@@ -59,6 +59,24 @@ def test_style_button_applies_in_one_undo_step(make_window, qtbot):
     assert "aplicado" in panel.status_label.text()
     window.undo_action.trigger()
     assert project.caption_style == DEFAULT_CAPTION_STYLE
-    window.captions._ask_style = lambda current, parent: None  # cancelar não muda nada
+    window.captions._ask_style = lambda current, parent, fonts: None  # cancelar não muda nada
     panel.style_button.click()
     assert project.caption_style == DEFAULT_CAPTION_STYLE
+
+
+def test_user_font_is_listed_once(qtbot, tmp_path):
+    from app.domain.captions import CAPTION_FONTS
+
+    font = tmp_path / "minha.ttf"
+    current = CaptionStyle(font="Minha Fonte", font_path=font)
+    dialog = CaptionStyleDialog(current, user_fonts=[("Minha Fonte", font)])
+    qtbot.addWidget(dialog)
+    assert dialog.font_combo.currentText() == "Minha Fonte (sua)"
+    assert dialog.font_combo.count() == len(CAPTION_FONTS) + 1
+    for index in range(len(PRESETS)):
+        dialog.preset_combo.setCurrentIndex(index)
+    dialog.show_style(current)
+    assert dialog.font_combo.count() == len(CAPTION_FONTS) + 1 and dialog.style() == current
+    gone = CaptionStyleDialog(CaptionStyle(font="Outra", font_path=tmp_path / "sumiu.ttf"))
+    qtbot.addWidget(gone)
+    assert gone.font_combo.currentText() == "Outra (arquivo)"

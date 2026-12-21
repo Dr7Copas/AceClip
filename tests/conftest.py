@@ -123,7 +123,7 @@ class FakePrompts:
     def choose_project_to_open(self, start_dir):
         return self.open_paths.pop(0)
 
-    def choose_media_files(self, start_dir, title="Importar mídia"):
+    def choose_media_files(self, start_dir, title="Importar mídia", kind="media"):
         self.media_titles.append(title)
         return self.media_paths.pop(0)
 

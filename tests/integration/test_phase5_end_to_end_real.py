@@ -210,7 +210,7 @@ def test_card_to_exported_edit_with_variation_undo_save_and_reopen(
         assert workspace.close_project()
         prompts.open_paths.append(saved)
         assert workspace.open_project()
-        assert json.loads(saved.read_text(encoding="utf-8"))["format_version"] == 8
+        assert json.loads(saved.read_text(encoding="utf-8"))["format_version"] == 9
         project = workspace.document.project
         assert project.timeline == before  # cortes, zoom pulsando e fades preservados
         assert project.beat_correction(music_id) == BeatCorrection(music_id, offset_ms=20)

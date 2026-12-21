@@ -6,6 +6,7 @@ from enum import StrEnum
 from pathlib import Path
 
 AUDIO_EXTENSIONS = frozenset({".wav", ".mp3", ".ogg", ".flac", ".m4a", ".aac", ".opus"})
+FONT_EXTENSIONS = frozenset({".ttf", ".otf"})
 
 
 class LibraryError(Exception):
@@ -13,7 +14,9 @@ class LibraryError(Exception):
 
 
 class LibraryKind(StrEnum):
-    SOUND = "som"  # efeitos sonoros (6.3); imagens e fontes entram nas próximas etapas
+    SOUND = "som"  # efeitos sonoros (6.3)
+    IMAGE = "imagem"  # para pôr por cima do vídeo (6.6)
+    FONT = "fonte"  # para legendas e textos por cima (6.6); o nome é a família do arquivo
 
 
 class Origin(StrEnum):

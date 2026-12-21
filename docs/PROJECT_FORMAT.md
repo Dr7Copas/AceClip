@@ -12,9 +12,19 @@ Documento JSON UTF-8 com extensão `.aceclip`. Campos obrigatórios: `format_nam
 - **Versão 5 (Etapa 4.8):** legendas.
 - **Versão 6 (Etapa 5.4):** correções de batidas das músicas.
 - **Versão 7 (Etapa 6.4):** mais tipos de transição.
-- **Versão 8 (Etapa 6.5, atual):** estilo das legendas.
+- **Versão 8 (Etapa 6.5):** estilo das legendas.
+- **Versão 9 (Etapa 6.6, atual):** sobreposições e fontes do usuário.
 
-## Versão 8 (atual)
+## Versão 9 (atual)
+
+Exemplo completo: `tests/fixtures/projects/v9_reference.aceclip`. Acrescenta à v8:
+
+- `caption_style.font_file`: `null` ou `{"path", "relative_path"}` de uma fonte do usuário; com ele, `font` é a família lida do arquivo (qualquer nome).
+- `overlays` (lista, na ordem de empilhamento: a última fica por cima): `overlay_id` (UUID), `kind` (`image`/`text`), `start` e `end` (quadros da timeline, `end > start`), `position` (`top_left`, `top`, `top_right`, `left`, `center`, `right`, `bottom_left`, `bottom`, `bottom_right`), `size` (1–100, % do lado menor da tela), `opacity` (0–100), `image` (`{"path", "relative_path"}` numa imagem PNG/JPG/WebP, `null` num texto), `text`, `font`, `font_file` e `color` (`#RRGGBB`; usados só em textos).
+
+Caminhos de imagens e fontes seguem a regra das mídias: absoluto e, se der, relativo à pasta do projeto, usado quando o absoluto sumiu. Migração v8→v9: `overlays: []` e `font_file: null`; um v8 que já tenha um desses campos é recusado.
+
+## Versão 8 (antiga, só leitura)
 
 Exemplo completo: `tests/fixtures/projects/v8_reference.aceclip`. Acrescenta à v7 o objeto obrigatório `caption_style`: `font` (uma de `Anton`, `Impact`, `Arial Black`, `Segoe UI Black`, `Bahnschrift`), `size` (`small`/`medium`/`large`), `position` (`bottom`/`middle`/`top`), `text_color` (`#RRGGBB`), `highlight` (`#RRGGBB` ou `null` para sem destaque), `background` (`outline`/`box`/`none`) e `uppercase`. Guarda os campos, não o nome de um modelo pronto.
 

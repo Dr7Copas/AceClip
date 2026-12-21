@@ -5,10 +5,12 @@ Só dados imutáveis: depois de montado, editar o projeto não afeta a exportaç
 
 from dataclasses import dataclass
 from fractions import Fraction
+from pathlib import Path
 
 from app.domain.captions import DEFAULT_CAPTION_STYLE, CaptionStyle
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
+from app.domain.overlays import Overlay, OverlayKind
 from app.domain.timeline.adjustments import Keyframe
 
 
@@ -108,6 +110,19 @@ class CaptionCue:
 
 
 @dataclass(frozen=True)
+class OverlayCue:
+    """Sobreposição na tela nos quadros [start, end) do plano."""
+
+    start: int
+    end: int
+    overlay: Overlay
+
+    def shifted(self, origin: int, frames: int) -> "OverlayCue | None":
+        start, end = max(0, self.start - origin), min(frames, self.end - origin)
+        return OverlayCue(start, end, self.overlay) if start < end else None
+
+
+@dataclass(frozen=True)
 class RenderPlan:
     frame_rate: FrameRate
     width: int
@@ -118,6 +133,28 @@ class RenderPlan:
     still_index: int = 0  # quadro escolhido num plano de imagem parada
     captions: tuple[CaptionCue, ...] = ()  # gravadas sobre a imagem, por cima de tudo
     caption_style: CaptionStyle = DEFAULT_CAPTION_STYLE
+    overlays: tuple[OverlayCue, ...] = ()  # na ordem de empilhamento, abaixo das legendas
+
+    @property
+    def image_overlays(self) -> tuple[OverlayCue, ...]:
+        return tuple(c for c in self.overlays if c.overlay.kind is OverlayKind.IMAGE)
+
+    @property
+    def text_overlays(self) -> tuple[OverlayCue, ...]:
+        return tuple(c for c in self.overlays if c.overlay.kind is OverlayKind.TEXT)
+
+    @property
+    def burns_text(self) -> bool:
+        """Precisa do filtro ``ass`` (legendas ou textos por cima)."""
+        return bool(self.captions or self.text_overlays)
+
+    def user_files(self) -> tuple[Path, ...]:
+        """Imagens e fontes do usuário que o plano usa (precisam existir; entram no cache)."""
+        files = [c.overlay.image for c in self.image_overlays]
+        files += [c.overlay.font_path for c in self.text_overlays]
+        if self.captions:
+            files.append(self.caption_style.font_path)
+        return tuple(dict.fromkeys(path for path in files if path is not None))
 
     def media_sources(self) -> tuple[MediaSource, ...]:
         """Arquivos usados, sem repetição."""

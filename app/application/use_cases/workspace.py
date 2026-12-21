@@ -18,6 +18,7 @@ from app.domain.captions import Caption, CaptionStyle, edit_text, retime
 from app.domain.errors import DomainValidationError
 from app.domain.media import MediaSource
 from app.domain.music import BeatCorrection
+from app.domain.overlays import Overlay
 from app.domain.preferences import path_key
 from app.domain.project import (
     AceClipProject,
@@ -270,6 +271,11 @@ class Workspace:
         return self._edit(
             "estilo das legendas", lambda project: project.set_caption_style(style), "Legendas"
         )
+
+    def set_overlays(self, label: str, overlays: tuple[Overlay, ...]) -> bool:
+        """Sobreposições do projeto (a lista inteira, na ordem de empilhamento), num passo
+        de desfazer chamado ``label``."""
+        return self._edit(label, lambda project: project.set_overlays(overlays), "Sobreposições")
 
     def _edit_markers(self, label: str, change: Callable[[AceClipProject], None]) -> bool:
         return self._edit(label, change, "Marcador")

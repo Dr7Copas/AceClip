@@ -14,7 +14,7 @@ from app.application.ports import CloseDecision, UserPrompts
 from app.application.use_cases.history import History
 from app.application.use_cases.project_document import ProjectDocument
 from app.application.use_cases.projects import ProjectOperationError, ProjectUseCases
-from app.domain.captions import Caption, edit_text, retime
+from app.domain.captions import Caption, CaptionStyle, edit_text, retime
 from app.domain.errors import DomainValidationError
 from app.domain.media import MediaSource
 from app.domain.music import BeatCorrection
@@ -263,6 +263,12 @@ class Workspace:
             "ajustar batidas",
             lambda project: project.set_beat_correction(correction),
             "Batidas",
+        )
+
+    def set_caption_style(self, style: CaptionStyle) -> bool:
+        """Estilo das legendas do projeto, num passo de desfazer."""
+        return self._edit(
+            "estilo das legendas", lambda project: project.set_caption_style(style), "Legendas"
         )
 
     def _edit_markers(self, label: str, change: Callable[[AceClipProject], None]) -> bool:

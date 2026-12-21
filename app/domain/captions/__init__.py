@@ -15,12 +15,26 @@ from app.domain.captions.placement import (
     PlacedWord,
     captions_on_timeline,
 )
+from app.domain.captions.style import (
+    CAPTION_FONTS,
+    DEFAULT_CAPTION_STYLE,
+    CaptionBackground,
+    CaptionPosition,
+    CaptionSize,
+    CaptionStyle,
+)
 
 __all__ = [
+    "CAPTION_FONTS",
+    "DEFAULT_CAPTION_STYLE",
     "MAX_TEXT_LENGTH",
     "MIN_VISIBLE_MS",
     "Caption",
+    "CaptionBackground",
     "CaptionParams",
+    "CaptionPosition",
+    "CaptionSize",
+    "CaptionStyle",
     "CaptionWord",
     "PlacedCaption",
     "PlacedWord",

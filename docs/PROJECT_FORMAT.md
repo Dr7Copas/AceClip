@@ -11,9 +11,16 @@ Documento JSON UTF-8 com extensão `.aceclip`. Campos obrigatórios: `format_nam
 - **Versão 4 (Etapa 4.4):** enquadramento dos clipes de vídeo (zoom e ponto de foco).
 - **Versão 5 (Etapa 4.8):** legendas.
 - **Versão 6 (Etapa 5.4):** correções de batidas das músicas.
-- **Versão 7 (Etapa 6.4, atual):** mais tipos de transição.
+- **Versão 7 (Etapa 6.4):** mais tipos de transição.
+- **Versão 8 (Etapa 6.5, atual):** estilo das legendas.
 
-## Versão 7 (atual)
+## Versão 8 (atual)
+
+Exemplo completo: `tests/fixtures/projects/v8_reference.aceclip`. Acrescenta à v7 o objeto obrigatório `caption_style`: `font` (uma de `Anton`, `Impact`, `Arial Black`, `Segoe UI Black`, `Bahnschrift`), `size` (`small`/`medium`/`large`), `position` (`bottom`/`middle`/`top`), `text_color` (`#RRGGBB`), `highlight` (`#RRGGBB` ou `null` para sem destaque), `background` (`outline`/`box`/`none`) e `uppercase`. Guarda os campos, não o nome de um modelo pronto.
+
+Migração v7→v8: acrescenta o estilo padrão (Anton, médio, embaixo, branco, destaque `#F2A81D`, contorno, sem maiúsculas), que gera exatamente o visual de antes; um v7 que já tenha o campo é recusado.
+
+## Versão 7 (antiga, só leitura)
 
 Exemplo completo: `tests/fixtures/projects/v7_reference.aceclip` (a referência v6 com o primeiro corte em clarão). Igual à v6, mas `transition_out.kind` aceita também `fade_black` (escurecer, passa pelo preto), `flash` (clarão, passa pelo branco), `zoom`, `pixelate`, `circle` e `blur`. `direction` continua obrigatório; só `wipe` e `slide` o usam (os outros gravam `left`).
 

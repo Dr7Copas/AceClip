@@ -44,14 +44,23 @@ def test_save_and_load_round_trip(repo, tmp_path, reference_project):
 
 
 def test_saved_document_matches_reference_format(
-    reference_v7_project, reference_v7_path, project_dir
+    reference_v8_project, reference_v8_path, project_dir
 ):
-    """Protege o formato v7: mudar a saída exige nova versão e migração.
+    """Protege o formato v8: mudar a saída exige nova versão e migração.
 
     Usa uma pasta de projeto fixa para o caminho relativo não depender da máquina.
     """
-    data = encode_project(reference_v7_project, project_dir)
-    assert data == reference_v7_path.read_bytes().replace(b"\r\n", b"\n")
+    data = encode_project(reference_v8_project, project_dir)
+    assert data == reference_v8_path.read_bytes().replace(b"\r\n", b"\n")
+
+
+def test_reference_v8_keeps_the_caption_style(
+    repo, tmp_path, reference_v8_project, reference_v8_path
+):
+    loaded = repo.load(reference_v8_path)
+    assert loaded.caption_style == reference_v8_project.caption_style
+    repo.save(loaded, tmp_path / "p.aceclip")
+    assert repo.load(tmp_path / "p.aceclip").caption_style == reference_v8_project.caption_style
 
 
 def test_reference_v7_keeps_the_new_transition_kind(repo, tmp_path, reference_v7_path):

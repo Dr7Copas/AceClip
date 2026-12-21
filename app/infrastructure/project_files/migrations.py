@@ -91,6 +91,17 @@ def _v6_to_v7(document: Document) -> Document:
     return {**document, "format_version": 7}
 
 
+def _v7_to_v8(document: Document) -> Document:
+    """A v8 acrescenta o estilo das legendas; projetos v7 usavam o visual padrão."""
+    if "caption_style" in document:
+        raise ValueError("campo desconhecido na versão 7: caption_style")
+    default = {
+        "font": "Anton", "size": "medium", "position": "bottom", "text_color": "#FFFFFF",
+        "highlight": "#F2A81D", "background": "outline", "uppercase": False,
+    }  # fmt: skip
+    return {**document, "format_version": 8, "caption_style": default}
+
+
 def _add_defaults(target: Document, defaults: Document, version: int = 2) -> None:
     present = sorted(key for key in defaults if key in target)
     if present:  # versões antigas recusavam campos desconhecidos: não sobrescrever em silêncio
@@ -106,6 +117,7 @@ MIGRATIONS: Mapping[int, Migration] = {
     4: _v4_to_v5,
     5: _v5_to_v6,
     6: _v6_to_v7,
+    7: _v7_to_v8,
 }
 
 

@@ -4,6 +4,7 @@ from collections.abc import Callable
 from fractions import Fraction
 
 from PySide6.QtCore import QObject
+from PySide6.QtWidgets import QWidget
 
 from app.application.ports import UserPrompts
 from app.application.task_manager import TaskContext, TaskHandle
@@ -13,11 +14,14 @@ from app.application.use_cases import (
     caption_requests,
     placed_captions,
 )
-from app.domain.captions import Caption, PlacedCaption
+from app.domain.captions import Caption, CaptionStyle, PlacedCaption
 from app.domain.errors import DomainValidationError
 from app.ui.captions.panel import HINT, CaptionsPanel
+from app.ui.captions.style_dialog import ask_caption_style_with_dialog
 from app.ui.tasks import TaskRunner
 from app.ui.timeline.widget import TimelineWidget
+
+AskCaptionStyle = Callable[[CaptionStyle, QWidget], CaptionStyle | None]
 
 
 class CaptionsController(QObject):
@@ -32,6 +36,7 @@ class CaptionsController(QObject):
         parent: QObject | None = None,
         *,
         model_missing: Callable[[], bool] = lambda: False,
+        ask_style: AskCaptionStyle = ask_caption_style_with_dialog,
     ) -> None:
         super().__init__(parent)
         self.panel = panel
@@ -41,6 +46,7 @@ class CaptionsController(QObject):
         self._view = view
         self._prompts = prompts
         self._model_missing = model_missing
+        self._ask_style = ask_style
         self._task: TaskHandle | None = None
         self._outside: tuple[str, ...] = ()
         panel.remove_outside_requested.connect(self.remove_outside)
@@ -50,6 +56,20 @@ class CaptionsController(QObject):
         panel.text_requested.connect(self.edit_text)
         panel.retime_requested.connect(self.retime)
         panel.remove_requested.connect(self.remove)
+        panel.style_requested.connect(self.choose_style)
+
+    def choose_style(self) -> bool:
+        """Estilo das legendas do projeto (um passo de desfazer); nada muda sem "Aplicar"."""
+        document = self._workspace.document
+        if document is None:
+            return False
+        chosen = self._ask_style(document.project.caption_style, self.panel)
+        if chosen is None or not self._workspace.set_caption_style(chosen):
+            return False
+        self.panel.set_status(
+            "Estilo das legendas aplicado (aparece no preview pausado e na exportação)."
+        )
+        return True
 
     @property
     def busy(self) -> bool:

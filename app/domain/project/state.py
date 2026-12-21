@@ -6,7 +6,7 @@ voltar ao conteúdo salvo conta como salvo, mesmo que o relógio tenha avançado
 
 from dataclasses import dataclass
 
-from app.domain.captions import Caption
+from app.domain.captions import DEFAULT_CAPTION_STYLE, Caption, CaptionStyle
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
 from app.domain.music import BeatCorrection
@@ -25,3 +25,4 @@ class ProjectState:
     markers: tuple[Marker, ...] = ()
     captions: tuple[Caption, ...] = ()
     beat_corrections: tuple[BeatCorrection, ...] = ()
+    caption_style: CaptionStyle = DEFAULT_CAPTION_STYLE

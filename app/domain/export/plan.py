@@ -6,6 +6,7 @@ Só dados imutáveis: depois de montado, editar o projeto não afeta a exportaç
 from dataclasses import dataclass
 from fractions import Fraction
 
+from app.domain.captions import DEFAULT_CAPTION_STYLE, CaptionStyle
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
 from app.domain.timeline.adjustments import Keyframe
@@ -116,6 +117,7 @@ class RenderPlan:
     audio: tuple[AudioPiece, ...]
     still_index: int = 0  # quadro escolhido num plano de imagem parada
     captions: tuple[CaptionCue, ...] = ()  # gravadas sobre a imagem, por cima de tudo
+    caption_style: CaptionStyle = DEFAULT_CAPTION_STYLE
 
     def media_sources(self) -> tuple[MediaSource, ...]:
         """Arquivos usados, sem repetição."""

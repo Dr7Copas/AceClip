@@ -6,7 +6,14 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from app.domain.captions import Caption, CaptionWord
+from app.domain.captions import (
+    Caption,
+    CaptionBackground,
+    CaptionPosition,
+    CaptionSize,
+    CaptionStyle,
+    CaptionWord,
+)
 from app.domain.errors import DomainValidationError
 from app.domain.music import BeatCorrection
 from app.domain.project import AceClipProject, FrameRate, Marker, Resolution
@@ -21,9 +28,13 @@ from app.infrastructure.project_files.errors import (
     UnsupportedProjectVersionError,
 )
 from app.infrastructure.project_files.schema_v1 import FORMAT_NAME
-from app.infrastructure.project_files.schema_v7 import FORMAT_VERSION_7, ProjectDocumentV7
+from app.infrastructure.project_files.schema_v8 import (
+    FORMAT_VERSION_8,
+    CaptionStyleV8,
+    ProjectDocumentV8,
+)
 
-CURRENT_FORMAT_VERSION = FORMAT_VERSION_7
+CURRENT_FORMAT_VERSION = FORMAT_VERSION_8
 MAX_ERRORS_IN_MESSAGE = 5
 
 
@@ -81,7 +92,28 @@ def project_to_document(project: AceClipProject, base_dir: Path | None = None) -
             }
             for c in project.beat_corrections
         ],
+        "caption_style": caption_style_to_document(project.caption_style),
     }
+
+
+def caption_style_to_document(style: CaptionStyle) -> dict[str, Any]:
+    return {
+        "font": style.font,
+        "size": style.size.value,
+        "position": style.position.value,
+        "text_color": style.text_color,
+        "highlight": style.highlight,
+        "background": style.background.value,
+        "uppercase": style.uppercase,
+    }
+
+
+def _to_caption_style(document: CaptionStyleV8) -> CaptionStyle:
+    return CaptionStyle(
+        document.font, CaptionSize(document.size), CaptionPosition(document.position),
+        document.text_color, document.highlight, CaptionBackground(document.background),
+        document.uppercase,
+    )  # fmt: skip
 
 
 def read_format_version(
@@ -122,7 +154,7 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
         )
 
     try:
-        document = ProjectDocumentV7.model_validate(data)
+        document = ProjectDocumentV8.model_validate(data)
     except ValidationError as error:
         raise ProjectFormatError(_describe_validation_error(error), path) from error
 
@@ -149,6 +181,7 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
                 BeatCorrection(c.media_id, c.offset_ms, c.bpm_milli, c.anchor_ms)
                 for c in document.beat_corrections
             ),
+            caption_style=_to_caption_style(document.caption_style),
         )  # fmt: skip
     except DomainValidationError as error:
         raise ProjectFormatError(f"Projeto inválido: {error}", path) from error

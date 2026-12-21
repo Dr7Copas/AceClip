@@ -58,6 +58,7 @@ def build_render_plan(project: AceClipProject) -> RenderPlan:
         video,
         audio,
         captions=caption_cues(project),
+        caption_style=project.caption_style,
     )
 
 
@@ -207,6 +208,7 @@ def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
             (),
             index,
             tuple(cue for cue in cues if cue is not None),
+            project.caption_style,
         )
 
     for start, segment in video_segments(project) if project.timeline.has_clips else ():

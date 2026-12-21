@@ -6,7 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.captions import Caption, CaptionWord
+from app.domain.captions import (
+    Caption,
+    CaptionBackground,
+    CaptionPosition,
+    CaptionSize,
+    CaptionStyle,
+    CaptionWord,
+)
 from app.domain.media import (
     AudioStreamInfo,
     MediaFingerprint,
@@ -34,7 +41,7 @@ REFERENCE_V1 = FIXTURES / "v1_reference.aceclip"
 
 VALID_DOCUMENT = {
     "format_name": "AceClip",
-    "format_version": 7,
+    "format_version": 8,
     "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
     "name": "Projeto",
     "created_at": "2026-12-05T12:00:00Z",
@@ -46,6 +53,15 @@ VALID_DOCUMENT = {
     "markers": [],
     "captions": [],
     "beat_corrections": [],
+    "caption_style": {
+        "font": "Anton",
+        "size": "medium",
+        "position": "bottom",
+        "text_color": "#FFFFFF",
+        "highlight": "#F2A81D",
+        "background": "outline",
+        "uppercase": False,
+    },
 }
 
 
@@ -59,6 +75,7 @@ def v1_document(valid_document):
     """Documento como o AceClip gravava na versão 1."""
     del valid_document["media"], valid_document["timeline"], valid_document["markers"]
     del valid_document["captions"], valid_document["beat_corrections"]
+    del valid_document["caption_style"]
     valid_document["format_version"] = 1
     return valid_document
 
@@ -69,6 +86,7 @@ REFERENCE_V4 = FIXTURES / "v4_reference.aceclip"
 REFERENCE_V5 = FIXTURES / "v5_reference.aceclip"
 REFERENCE_V6 = FIXTURES / "v6_reference.aceclip"
 REFERENCE_V7 = FIXTURES / "v7_reference.aceclip"
+REFERENCE_V8 = FIXTURES / "v8_reference.aceclip"
 PROJECT_DIR = Path(r"C:\Projetos\AceClip")
 
 
@@ -268,6 +286,21 @@ def reference_v7_project(reference_v6_project):
 @pytest.fixture
 def reference_v7_path():
     return REFERENCE_V7
+
+
+@pytest.fixture
+def reference_v8_project(reference_v7_project):
+    """A referência v7 com um estilo de legenda diferente do padrão em todos os campos."""
+    style = CaptionStyle(
+        "Impact", CaptionSize.LARGE, CaptionPosition.TOP, "#FFE600", None,
+        CaptionBackground.BOX, True,
+    )  # fmt: skip
+    return replace(reference_v7_project, caption_style=style)
+
+
+@pytest.fixture
+def reference_v8_path():
+    return REFERENCE_V8
 
 
 @pytest.fixture

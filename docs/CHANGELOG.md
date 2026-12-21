@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+### Fase 6 — Etapa 6.5 (estilo das legendas)
+- Botão **Estilo…** na aba Legendas: escolha um modelo pronto (Padrão do AceClip, Amarelo com contorno, Caixa escura, Discreta, Grande no meio) ou ajuste fonte, tamanho, posição (embaixo, no meio, em cima), cor do texto, cor da palavra falada (ou sem destaque), fundo (contorno, caixa escura ou só sombra) e maiúsculas. Um estilo por projeto, num passo de desfazer; nada muda sem "Aplicar".
+- Fontes: Anton (vem com o AceClip) e Impact, Arial Black, Segoe UI Black e Bahnschrift (do Windows, usadas pelo nome, sem cópia).
+- O estilo padrão gera exatamente as legendas de antes: projetos antigos não mudam.
+- Formato do projeto **v8** (projetos v7 abrem com o estilo padrão; ao salvar por cima, fica uma cópia `.v7-backup.aceclip`).
+- Conferido em exportação real: legenda em cima, caixa escura, cor da palavra falada (e sem destaque), fonte do Windows diferente da Anton, e o preview pausado igual ao exportado num estilo personalizado.
+- Limites: o preview tocando mostra só o texto, sem o estilo; fontes do usuário ficam para a 6.6.
+
 ### Fase 6 — Etapa 6.4 (transições)
 - Seis transições novas no painel do clipe: **Escurecer** (passa pelo preto), **Clarão** (passa pelo branco), **Zoom**, **Desfoque**, **Pixelizar** e **Círculo**. A direção só aparece habilitada onde existe (Limpar e Deslizar).
 - Botões **Em todos os cortes** (usa a transição escolhida em todos os cortes da trilha) e **Tirar de todos**, num passo de desfazer. Cortes sem espaço nos clipes ou sem sobra do arquivo ficam como estavam, e a barra de status diz quantos (ex.: "Transição aplicada em 24 de 30 cortes. 6 sem espaço…"). Nada é aplicado sozinho.

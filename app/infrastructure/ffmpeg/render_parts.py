@@ -65,6 +65,7 @@ def part_plan(plan: RenderPlan, origin: int, segments: tuple) -> RenderPlan:
         segments,
         (),
         captions=tuple(cue for cue in cues if cue is not None),
+        caption_style=plan.caption_style,
     )
 
 

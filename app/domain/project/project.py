@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from app.domain.captions import Caption, sorted_captions
+from app.domain.captions import DEFAULT_CAPTION_STYLE, Caption, CaptionStyle, sorted_captions
 from app.domain.errors import DomainValidationError
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
@@ -51,6 +51,7 @@ class AceClipProject:
     markers: tuple[Marker, ...] = ()
     captions: tuple[Caption, ...] = ()
     beat_corrections: tuple[BeatCorrection, ...] = ()
+    caption_style: CaptionStyle = DEFAULT_CAPTION_STYLE
 
     def __post_init__(self) -> None:
         self.project_id = validate_project_id(self.project_id)
@@ -70,6 +71,8 @@ class AceClipProject:
         self.markers = sorted_markers(tuple(self.markers))
         self.captions = _checked_captions(tuple(self.captions), self.media_by_id)
         self.beat_corrections = _checked_corrections(tuple(self.beat_corrections), self.media_by_id)
+        if not isinstance(self.caption_style, CaptionStyle):
+            raise DomainValidationError("caption_style precisa ser CaptionStyle")
 
     @classmethod
     def create(
@@ -136,6 +139,7 @@ class AceClipProject:
             self.markers,
             self.captions,
             self.beat_corrections,
+            self.caption_style,
         )
 
     def restore(self, state: ProjectState, *, clock: Clock = utc_now) -> None:
@@ -152,9 +156,12 @@ class AceClipProject:
         corrections = _checked_corrections(
             tuple(state.beat_corrections), {source.media_id: source for source in media}
         )
+        if not isinstance(state.caption_style, CaptionStyle):
+            raise DomainValidationError("caption_style precisa ser CaptionStyle")
         modified_at = self._next_modified_at(clock)
         self.markers = markers
         self.captions = captions
+        self.caption_style = state.caption_style
         self.beat_corrections = corrections
         self.name = name
         self.frame_rate = state.frame_rate
@@ -239,6 +246,15 @@ class AceClipProject:
             return
         modified_at = self._next_modified_at(clock)
         self.beat_corrections = checked
+        self.modified_at = modified_at
+
+    def set_caption_style(self, style: CaptionStyle, *, clock: Clock = utc_now) -> None:
+        if not isinstance(style, CaptionStyle):
+            raise DomainValidationError("caption_style precisa ser CaptionStyle")
+        if style == self.caption_style:
+            return
+        modified_at = self._next_modified_at(clock)
+        self.caption_style = style
         self.modified_at = modified_at
 
     def change_resolution(self, resolution: Resolution, *, clock: Clock = utc_now) -> None:

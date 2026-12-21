@@ -48,6 +48,7 @@ class CaptionsPanel(QWidget):
     retime_requested = Signal(object, float, float)  # PlacedCaption, início e fim (s timeline)
     remove_requested = Signal(object)  # PlacedCaption
     remove_outside_requested = Signal()
+    style_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -69,9 +70,13 @@ class CaptionsPanel(QWidget):
         self.models_button = QPushButton("Instalar modelo…")
         self.models_button.clicked.connect(self.models_requested)
         self.models_button.hide()
+        self.style_button = QPushButton("Estilo…")
+        self.style_button.setToolTip("Fonte, cores, tamanho e posição das legendas do projeto")
+        self.style_button.clicked.connect(self.style_requested)
         for button in (self.generate_button, self.cancel_button, self.models_button):
             buttons.addWidget(button)
         buttons.addStretch()
+        buttons.addWidget(self.style_button)
         layout.addLayout(buttons)
 
         self.status_label = QLabel(HINT)

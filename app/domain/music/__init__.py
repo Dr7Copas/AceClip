@@ -23,6 +23,14 @@ from app.domain.music.levels import (
     MusicAnalysisError,
     clamp_db,
 )
+from app.domain.music.montage import (
+    MIN_SHOT_FRAMES,
+    ClipRange,
+    MontageError,
+    Shot,
+    assign_shots,
+    cut_points,
+)
 from app.domain.music.music_map import ANALYSIS_VERSION, MusicMap, analyze_levels
 
 __all__ = [
@@ -33,15 +41,21 @@ __all__ = [
     "MAX_BPM_MILLI",
     "MAX_OFFSET_MS",
     "MIN_BPM_MILLI",
+    "MIN_SHOT_FRAMES",
     "SAMPLE_RATE",
     "BandLevels",
     "BeatCorrection",
+    "ClipRange",
+    "MontageError",
     "MusicAnalysisError",
     "MusicMap",
+    "Shot",
     "analyze_levels",
+    "assign_shots",
     "clamp_db",
     "corrected_beats",
     "current_bpm",
+    "cut_points",
     "detected_tempo",
     "half_beat",
     "scaled_tempo",

@@ -42,6 +42,7 @@ class MediaPanel(QWidget):
     analyze_music_requested = Signal(str)  # media_id
     cancel_music_requested = Signal()
     adjust_beats_requested = Signal(str)  # media_id
+    montage_requested = Signal(str)  # media_id da música
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -108,6 +109,9 @@ class MediaPanel(QWidget):
         self.adjust_beats_action = QAction("Ajustar batidas…", self.media_list)
         self.adjust_beats_action.triggered.connect(self._on_adjust_beats_selected)
         self.media_list.addAction(self.adjust_beats_action)
+        self.montage_action = QAction("Montar nas batidas…", self.media_list)
+        self.montage_action.triggered.connect(self._on_montage_selected)
+        self.media_list.addAction(self.montage_action)
         remove_action = QAction("Remover do projeto", self.media_list)
         remove_action.triggered.connect(self._on_remove_selected)
         self.media_list.addAction(remove_action)
@@ -217,6 +221,11 @@ class MediaPanel(QWidget):
         media_id = self.selected_media_id()
         if media_id is not None:
             self.adjust_beats_requested.emit(media_id)
+
+    def _on_montage_selected(self) -> None:
+        media_id = self.selected_media_id()
+        if media_id is not None:
+            self.montage_requested.emit(media_id)
 
     def _on_remove_selected(self) -> None:
         media_id = self.selected_media_id()

@@ -65,7 +65,7 @@ from app.ui.highlights import HighlightsController
 from app.ui.media_import import MediaImportController
 from app.ui.media_thumbnails import MediaThumbnails
 from app.ui.models import ModelsController, ModelsDialog
-from app.ui.music import BeatsController, MusicController
+from app.ui.music import BeatsController, MontageController, MusicController
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.captions import LiveCaptions
 from app.ui.preview.exact import ExactFrames
@@ -261,6 +261,9 @@ class MainWindow(QMainWindow):
             self.editor_screen.media_panel,
             self.editor_screen.timeline_panel.view,
             parent=self,
+        )
+        self.montage = MontageController(
+            self.music, self.workspace, self.editor_screen.media_panel, parent=self
         )
         self._on_document_changed(None)
         self.exporter.check()

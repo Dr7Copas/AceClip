@@ -290,5 +290,11 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - `ui/timeline/beats_layer.py` (`BeatLayer`): desenha as batidas visíveis (marca na régua e linha fraca) e as oferece ao encaixe, sem as do clipe arrastado (a música não gruda nas próprias batidas). Batidas mais juntas que 4 px não são desenhadas; mais juntas que 16 px não entram no encaixe. Botão "Batidas" na barra da timeline liga e desliga as duas coisas.
 - Nada disso entra no plano de exportação.
 
+## Montagem nas batidas (Fase 5.6)
+- `domain/music/montage.py`: `cut_points` (bordas dos cortes nas batidas, a cada N, juntando cortes com menos de `MIN_SHOT_FRAMES`) e `assign_shots` (que trecho de que clipe entra em cada corte: revezamento sem repetir o mesmo clipe seguido, usos espalhados pelo clipe, pontas evitadas; `seed` muda a ordem, para as variações da 5.7). Regra fixa, sem olhar o conteúdo.
+- `use_cases/montage.py`: `plan_montage` pega o trecho da música na timeline e as batidas de `clip_beats` (com a correção, o corte e a velocidade) e devolve o comando já resolvido; erros como `MontageError` com mensagem pronta.
+- `commands/montage.py` (`BuildMontage`): todos os cortes de uma vez, um passo de desfazer. Vídeo numa trilha livre acima de todo vídeo do trecho (índice maior desenha por cima); som em trilhas livres sem música; vídeo e som de cada corte vinculados; volume do som dos clipes; preencher a tela por `cover_clips`.
+- `ui/music/montage.py` (`MontageController`) e `montage_dialog.py`: "Montar nas batidas…" no menu da lista de mídia; o diálogo só coleta o pedido.
+
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

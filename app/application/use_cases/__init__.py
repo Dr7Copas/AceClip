@@ -14,6 +14,14 @@ from app.application.use_cases.media_import import (
     MediaImporter,
 )
 from app.application.use_cases.models import ModelManager, ModelState
+from app.application.use_cases.montage import (
+    MontagePlan,
+    MontageRequest,
+    fills_by_default,
+    montage_clips,
+    plan_montage,
+    song_beats,
+)
 from app.application.use_cases.music import MusicAnalysis
 from app.application.use_cases.preferences import (
     PreferencesOperationError,
@@ -51,6 +59,8 @@ __all__ = [
     "MediaImporter",
     "ModelManager",
     "ModelState",
+    "MontagePlan",
+    "MontageRequest",
     "MusicAnalysis",
     "PreferencesOperationError",
     "PreviewSource",
@@ -70,11 +80,15 @@ __all__ = [
     "caption_requests",
     "clip_beats",
     "extra_audio_at",
+    "fills_by_default",
     "gameplay_clips",
     "locate_in_timeline",
+    "montage_clips",
     "next_boundary",
     "placed_captions",
+    "plan_montage",
     "preview_at",
     "preview_sources_at",
     "safe_file_name",
+    "song_beats",
 ]

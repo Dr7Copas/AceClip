@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+### Fase 5 — Etapa 5.6 (montagem automática)
+- "Montar nas batidas…" no menu de uma música na lista de mídia: os clipes de vídeo do projeto (todos marcados; dá para desmarcar) viram cortes nas batidas da música, cobrindo o trecho dela na timeline. Opções: cortar a cada 1, 2 (padrão) ou 4 batidas, volume do som dos clipes (25% por padrão) e preencher a tela (ligado em projeto vertical).
+- Os cortes ficam numa trilha de vídeo acima de tudo o que houver no trecho e o som deles em trilhas próprias, nunca na trilha da música. Tudo é editável e Desfazer volta num passo só.
+- A escolha dos trechos é uma regra, sem analisar o conteúdo: os clipes se revezam (nunca o mesmo duas vezes seguidas, havendo outro), os usos de cada clipe se espalham por ele inteiro e as pontas (0,3 s) são evitadas. Cortes com menos de 12 quadros se juntam. Se os clipes não bastarem, o aviso diz que há trechos repetidos. Sem a música na timeline ou sem batidas, o aviso vem antes de abrir o diálogo.
+- Montar de novo põe a montagem nova por cima da anterior (o som da antiga continuaria tocando): o diálogo avisa para desfazer antes. Os destaques da Fase 4 ainda não entram direto (a montagem usa arquivos inteiros).
+- Medido: planejar e aplicar 399 cortes leva 0,04 s; na janela, 133 cortes entram em 0,05 s e desfazer leva 0,01 s. O preview congela ~140 ms a cada troca de arquivo (mediana, 1080p60), então numa montagem densa a imagem chega atrasada na batida no preview (o som da música continua certo); confira o ritmo num arquivo exportado e não use "Ajustar batidas" para corrigir o que o preview mostra. A exportação não é afetada.
+- 15 novos testes (um confere que, num clipe com jogo e microfone, o preview toca a música como segundo som), incluindo uma montagem real de ponta a ponta (música sintética analisada pelo FFmpeg, clipes de cor sólida, exportação): a imagem troca exatamente nos quadros das batidas.
+
 ### Fase 5 — Etapa 5.5 (edits longos)
 - A exportação não tem mais limite de clipes: antes, acima de ~90 clipes ela era recusada pela linha de comando do Windows, e cada clipe aberto custava ~27 MB de memória (3 GB com 80 cortes).
 - Sem suporte a legendas ou sem a fonte, a exportação é recusada antes de começar (não depois das primeiras partes).

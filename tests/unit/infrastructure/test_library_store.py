@@ -1,0 +1,74 @@
+import wave
+
+import pytest
+
+from app.application.use_cases import LibraryUseCases
+from app.domain.library import BUILTIN_SOUNDS, LibraryError, Origin
+from app.infrastructure.library import JsonLibraryStore
+
+
+def sound(folder, name="meu.wav"):
+    path = folder / name
+    path.write_bytes(b"RIFF")
+    return path
+
+
+def test_builtin_effect_is_created_once_and_identical_everywhere(tmp_path):
+    whoosh = BUILTIN_SOUNDS[0]
+    first = JsonLibraryStore(tmp_path / "a").ensure_builtin(whoosh)
+    second = JsonLibraryStore(tmp_path / "b").ensure_builtin(whoosh)
+    assert first.read_bytes() == second.read_bytes()
+    with wave.open(str(first)) as data:
+        assert (data.getnchannels(), data.getframerate()) == (2, 48_000)
+        assert data.getnframes() == len(whoosh.synth())
+    stamp = first.stat().st_mtime_ns
+    assert JsonLibraryStore(tmp_path / "a").ensure_builtin(whoosh) == first
+    assert first.stat().st_mtime_ns == stamp
+    assert [p.name for p in first.parent.iterdir()] == [first.name]  # sem temporários
+
+
+def test_nothing_is_written_until_used(tmp_path):
+    library = LibraryUseCases(JsonLibraryStore(tmp_path / "lib"))
+    items = library.items()
+    assert [i.origin for i in items] == [Origin.ACECLIP] * len(BUILTIN_SOUNDS)
+    assert not (tmp_path / "lib").exists()
+    library.file_for(items[1])
+    assert len(list((tmp_path / "lib" / "aceclip").iterdir())) == 1
+
+
+def test_user_sounds_are_referenced_not_copied_and_survive_reopening(tmp_path):
+    mine = sound(tmp_path)
+    library = LibraryUseCases(JsonLibraryStore(tmp_path / "lib"))
+    added, refused = library.add(
+        [mine, tmp_path / "foto.png", tmp_path / "sumiu.wav", mine.with_name("MEU.WAV")]
+    )
+    assert [i.path for i in added] == [mine] and len(refused) == 3
+    reopened = LibraryUseCases(JsonLibraryStore(tmp_path / "lib"))
+    item = reopened.items()[-1]
+    assert item.origin is Origin.USER and item.path == mine and reopened.file_for(item) == mine
+    assert not list((tmp_path / "lib").rglob("*.wav"))  # nada copiado
+    mine.unlink()
+    assert reopened.missing(item)
+    with pytest.raises(LibraryError, match="não está mais"):
+        reopened.file_for(item)
+
+
+def test_removing_keeps_the_file(tmp_path):
+    mine = sound(tmp_path)
+    library = LibraryUseCases(JsonLibraryStore(tmp_path / "lib"))
+    (item,), _ = library.add([mine])
+    assert library.remove(item.item_id) and not library.remove(item.item_id)
+    assert mine.is_file() and all(i.origin is Origin.ACECLIP for i in library.items())
+
+
+def test_unreadable_index_is_ignored(tmp_path):
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "lib" / "index.json").write_text("{quebrado", encoding="utf-8")
+    assert JsonLibraryStore(tmp_path / "lib").user_items() == []
+
+
+def test_unavailable_library_explains_why():
+    library = LibraryUseCases(None, "sem pasta")
+    assert library.items() == [] and library.unavailable_reason == "sem pasta"
+    with pytest.raises(LibraryError, match="sem pasta"):
+        library.add([])

@@ -35,6 +35,7 @@ from app.application.use_cases import (
     FootageAnalysis,
     HighlightFinder,
     ImportBatch,
+    LibraryUseCases,
     MediaImporter,
     ModelManager,
     MusicAnalysis,
@@ -59,6 +60,7 @@ from app.ui.dialogs import (
 from app.ui.dialogs.format_dialog import FormatChoice, FormatDialog
 from app.ui.export_controller import ExportController
 from app.ui.gameplay.wiring import build_gameplay_tools
+from app.ui.library import LibraryController
 from app.ui.media_import import MediaImportController
 from app.ui.media_thumbnails import MediaThumbnails
 from app.ui.models import ModelsController, ModelsDialog
@@ -129,6 +131,7 @@ class MainWindow(QMainWindow):
         model_tasks: TaskManager | None = None,
         footage: FootageAnalysis | None = None,
         footage_tasks: TaskManager | None = None,
+        library: LibraryUseCases | None = None,
         stills_folder: Path | None = None,
     ) -> None:
         super().__init__()
@@ -263,6 +266,11 @@ class MainWindow(QMainWindow):
             parent=self,
         )
         self.beats, self.montage, self.music_edits = tools.beats, tools.montage, tools.flow
+        self.library = LibraryController(
+            library or LibraryUseCases(None), self.editor_screen.library_panel, self._prompts,
+            self.workspace, import_paths=self.import_paths, place=self.add_to_timeline,
+            parent=self,
+        )  # fmt: skip
         self._on_document_changed(None)
         self.exporter.check()
 

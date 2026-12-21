@@ -9,6 +9,7 @@ from app.application.use_cases.captions import (
 from app.application.use_cases.export import ExportService
 from app.application.use_cases.footage import FootageAnalysis
 from app.application.use_cases.highlights import HighlightFinder, locate_in_timeline
+from app.application.use_cases.library import LibraryUseCases
 from app.application.use_cases.media_import import (
     ImportBatch,
     ImportFailure,
@@ -58,6 +59,7 @@ __all__ = [
     "HighlightFinder",
     "ImportBatch",
     "ImportFailure",
+    "LibraryUseCases",
     "MediaImporter",
     "ModelManager",
     "ModelState",

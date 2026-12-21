@@ -52,6 +52,7 @@ def create_main_window(context: AppContext) -> MainWindow:
         model_tasks=context.model_tasks,
         footage=context.footage,
         footage_tasks=context.footage_tasks,
+        library=context.library,
         stills_folder=context.paths.cache_dir / "preview_frames",
     )
 

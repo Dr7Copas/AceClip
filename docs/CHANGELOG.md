@@ -2,6 +2,15 @@
 
 ## Não lançado
 
+### Fase 6 — Etapa 6.3 (biblioteca e efeitos sonoros)
+- Nova aba **Biblioteca** no editor, com quatro efeitos sonoros gerados pelo próprio AceClip (Whoosh, Impacto, Subida, Estalo; sem licença de terceiros) e os seus sons.
+- **Ouvir** toca o efeito sozinho. **Pôr na timeline** (ou duplo clique) importa o arquivo para o projeto e coloca o som no cursor, numa trilha de áudio livre, num passo de desfazer.
+- **Adicionar…** guarda o caminho dos seus arquivos de som (nada é copiado); **Tirar** só tira da lista, o arquivo continua onde está. Um som que mudou de lugar aparece como "arquivo não encontrado".
+- O preview passa a preferir o som mais longo: um efeito curto nunca tira a música do preview (ele toca no preview onde não houver música junto; na exportação, sempre).
+- Pastas vazias de `resources/` removidas (efeitos, sobreposições, presets, modelos e transições).
+- Plano da Fase 6 renumerado: 6.4 transições, 6.5 estilo das legendas, 6.6 sobreposições, 6.7 fechamento.
+- 14 novos testes, incluindo a exportação real com o Impacto no quadro 60: o som começa em 2,0 s, dentro de 10 ms.
+
 ### Fase 6 — Etapa 6.2 (montagem que evita telas escuras)
 - Nova opção no diálogo "Montar nas batidas" (e no do fluxo Music Edits): **Evitar telas escuras (e, quando der, menus e telas paradas)**. Vem desmarcada; nada é analisado ao importar. Marcada, o AceClip lê a imagem de cada clipe escolhido uma vez, em segundo plano, com progresso e cancelamento (~2 a 4 min por hora de vídeo; depois, do cache, na hora), e a montagem deixa de fora os trechos escuros. Menus, mapas e telas de carregamento ficam de fora só quando o clipe tem outros trechos bastantes.
 - A linha de status diz o que foi evitado (por exemplo, "Evitados: 2 trechos escuros").

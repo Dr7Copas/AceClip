@@ -70,36 +70,48 @@ def preview_at(project: AceClipProject, frame: int) -> PreviewSource | None:
                 None,
             )
         return _source(media[video.media_id], video, linked, has_picture=True)
-    audio = clip_at(timeline, TrackKind.AUDIO, frame, topmost=False)
+    audio = main_audio_at(timeline, frame)
     if audio is None:
         return None
     return _source(media[audio.media_id], audio, audio, has_picture=False)
 
 
-def extra_audio_at(project: AceClipProject, frame: int) -> PreviewSource | None:
-    """O áudio que o segundo player toca no quadro, além do som principal."""
-    timeline = project.timeline
-    shown = clip_at(timeline, TrackKind.VIDEO, frame, topmost=True)
-    audible = [
+def _audible(timeline: Timeline, frame: int) -> list[Clip]:
+    return [
         clip
         for track in timeline.tracks
         if track.kind is TrackKind.AUDIO and not track.hidden and not track.muted
         for clip in track.clips
         if clip.start <= frame < clip.end
     ]
+
+
+def main_audio_at(timeline: Timeline, frame: int) -> Clip | None:
+    """O som principal sem vídeo no quadro: o clipe mais longo (a música, não um efeito
+    curto de outra trilha); no empate, a primeira trilha."""
+    audible = _audible(timeline, frame)
+    return min(audible, key=lambda c: -c.duration) if audible else None
+
+
+def extra_audio_at(project: AceClipProject, frame: int) -> PreviewSource | None:
+    """O áudio que o segundo player toca no quadro, além do som principal."""
+    timeline = project.timeline
+    shown = clip_at(timeline, TrackKind.VIDEO, frame, topmost=True)
+    audible = _audible(timeline, frame)
     if shown is not None:
         main = next(
             (c for c in audible if shown.link_id is not None and c.link_id == shown.link_id),
             None,
         )
     else:
-        main = audible[0] if audible else None
+        main = main_audio_at(timeline, frame)
     others = [clip for clip in audible if clip is not main]
     if not others:
         return None
     main_media = (shown or main).media_id
-    # outro arquivo (música) antes de outra faixa da mesma gravação (microfone)
-    extra = min(others, key=lambda c: c.media_id == main_media)
+    # outro arquivo (música) antes de outra faixa da mesma gravação (microfone); entre
+    # outros arquivos, o mais longo: um efeito sonoro curto não tira a música do preview
+    extra = min(others, key=lambda c: (c.media_id == main_media, -c.duration))
     return _source(project.media_by_id[extra.media_id], extra, extra, has_picture=False)
 
 
@@ -112,7 +124,7 @@ def preview_sources_at(
     if not two_players:
         return preview_at(project, frame), None
     if clip_at(project.timeline, TrackKind.VIDEO, frame, topmost=True) is None:
-        audio = clip_at(project.timeline, TrackKind.AUDIO, frame, topmost=False)
+        audio = main_audio_at(project.timeline, frame)
         if audio is None:
             return None, None
         source = _source(project.media_by_id[audio.media_id], audio, audio, has_picture=False)

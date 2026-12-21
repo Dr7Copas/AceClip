@@ -18,6 +18,7 @@ from app.application.use_cases import (
     ExportService,
     FootageAnalysis,
     HighlightFinder,
+    LibraryUseCases,
     MediaImporter,
     ModelManager,
     MusicAnalysis,
@@ -40,6 +41,7 @@ from app.infrastructure.ffmpeg import (
     locate_ffmpeg,
 )
 from app.infrastructure.filesystem import AppPaths, resolve_app_paths_with_fallback
+from app.infrastructure.library import JsonLibraryStore
 from app.infrastructure.logging.qt_messages import install_qt_message_handler
 from app.infrastructure.models import FileModelStore
 from app.infrastructure.preferences import JsonPreferencesStore
@@ -70,6 +72,7 @@ class AppContext:
     model_tasks: TaskManager
     footage: FootageAnalysis
     footage_tasks: TaskManager
+    library: LibraryUseCases
 
 
 @dataclass(frozen=True)
@@ -218,4 +221,6 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         # leitura dos trechos (~2 a 4 min por hora de vídeo): não atrasa importação, música
         # nem transcrição
         footage_tasks=TaskManager(max_workers=1),
+        # efeitos sonoros: índice e efeitos gerados na pasta de dados (nada criado ao abrir)
+        library=LibraryUseCases(JsonLibraryStore(paths.data_dir / "library")),
     )

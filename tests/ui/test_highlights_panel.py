@@ -120,7 +120,12 @@ def analyze(qtbot, window):
 def test_tab_sits_beside_media_and_needs_a_selection(make_window):
     window = make_window(FakeFinder())
     tabs = window.editor_screen.left_tabs
-    assert [tabs.tabText(i) for i in range(tabs.count())] == ["Mídia", "Destaques", "Legendas"]
+    assert [tabs.tabText(i) for i in range(tabs.count())] == [
+        "Mídia",
+        "Destaques",
+        "Legendas",
+        "Biblioteca",
+    ]
     panel = panel_of(window)
     window.editor_screen.media_panel.media_list.setCurrentRow(-1)
     assert not panel.analyze_button.isEnabled()

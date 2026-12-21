@@ -1,0 +1,24 @@
+"""Porta da biblioteca (implementada por ``JsonLibraryStore``)."""
+
+from pathlib import Path
+from typing import Protocol
+
+from app.domain.library import BuiltinSound, LibraryItem
+
+
+class LibraryStore(Protocol):
+    def user_items(self) -> list[LibraryItem]:
+        """Itens do usuário guardados (um índice ilegível vira lista vazia, com aviso no log)."""
+        ...
+
+    def save_user_items(self, items: list[LibraryItem]) -> None:
+        """Levanta ``LibraryError`` se não der para gravar."""
+        ...
+
+    def builtin_path(self, sound: BuiltinSound) -> Path:
+        """Onde o efeito gerado fica (pode ainda não existir)."""
+        ...
+
+    def ensure_builtin(self, sound: BuiltinSound) -> Path:
+        """Gera o arquivo do efeito, se ainda não existir. Levanta ``LibraryError``."""
+        ...

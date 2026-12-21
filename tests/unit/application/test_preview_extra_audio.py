@@ -6,6 +6,7 @@ from tests.unit.application.test_preview import add, media, project
 from app.application.commands.timeline import (
     AddAudioAtCursor,
     AddMediaToTimeline,
+    MoveClip,
     SetTrackFlags,
     add_media_command,
     execute,
@@ -141,3 +142,21 @@ def test_add_media_command_chooses_by_file_and_timeline():
     add(target, video)
     assert add_media_command(target, song.media_id, 40) == AddAudioAtCursor(song.media_id, 40)
     assert isinstance(add_media_command(target, video.media_id, 40), AddMediaToTimeline)
+
+
+def test_short_sound_effect_never_takes_the_music_out_of_the_preview():
+    video, song = media("jogo.mp4", duration=20), media("musica.mp3", video=False, duration=40)
+    whoosh = media("whoosh.wav", video=False, duration=1)
+    target = project(video, song, whoosh)
+    add(target, video)
+    music_under(target, song, start=0)  # trilha 2: a 1 está com o som do jogo
+    music_under(target, whoosh, start=700)  # depois do vídeo
+    music_under(target, whoosh, start=300)  # com vídeo
+    late = next(c for c in target.timeline.clips() if c.start == 700)
+    execute(target, MoveClip(late.clip_id, 700, audio_tracks(target)[0].track_id))
+    assert audio_tracks(target)[0].clips[-1].media_id == whoosh.media_id  # acima da música
+    _, second = preview_sources_at(target, 710, two_players=True)
+    assert second.media.media_id == song.media_id
+    assert preview_at(target, 710).media.media_id == song.media_id
+    assert extra_audio_at(target, 310).media.media_id == song.media_id
+    assert extra_audio_at(target, 900) is None and preview_at(target, 900).media is song

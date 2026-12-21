@@ -1,0 +1,147 @@
+"""Aba Biblioteca: ouvir, pôr efeitos no cursor (um passo de desfazer), adicionar e tirar
+os seus sons. Nada acontece sem clique."""
+
+import pytest
+from tests.conftest import FakeProber
+from tests.ui.test_main_window import (
+    WAIT_MS,
+    create_project,
+    new_requests,
+    services,
+    settings_choices,
+    window,
+)
+
+from app.application.use_cases import LibraryUseCases
+from app.domain.library import BUILTIN_SOUNDS
+from app.domain.timeline import TrackKind
+from app.infrastructure.library import JsonLibraryStore
+from app.ui.library.controller import NO_PROJECT
+
+pytestmark = pytest.mark.ui
+__all__ = ["new_requests", "services", "settings_choices", "window"]  # fixtures reaproveitadas
+
+
+class SoundProber(FakeProber):
+    """Como o falso de sempre, mas ``.wav`` também é só áudio."""
+
+    def probe(self, path, check_cancelled=None):
+        from dataclasses import replace
+
+        source = super().probe(path, check_cancelled)
+        if path.suffix == ".wav":
+            return replace(source, info=replace(source.info, video=None, duration=1))
+        return source
+
+
+@pytest.fixture
+def prober():
+    return SoundProber()
+
+
+class FakeAudition:
+    def __init__(self, on_stopped, parent):
+        self.played, self.on_stopped = [], on_stopped
+
+    def play(self, path):
+        self.played.append(path)
+
+    def stop(self):
+        self.on_stopped()
+
+
+@pytest.fixture
+def library(window, tmp_path):
+    controller = window.library
+    controller._library = LibraryUseCases(JsonLibraryStore(tmp_path / "biblioteca"))
+    auditions = []
+
+    def audition(on_stopped, parent):
+        auditions.append(FakeAudition(on_stopped, parent))
+        return auditions[-1]
+
+    controller._make_audition = audition
+    controller.refresh()
+    controller.auditions = auditions
+    return controller
+
+
+def panel_of(window):
+    return window.editor_screen.library_panel
+
+
+def rows(window):
+    lst = panel_of(window).list
+    return [lst.item(i).text() for i in range(lst.count())]
+
+
+def audio_clips(window):
+    timeline = window.workspace.document.project.timeline
+    return [c for c in timeline.clips() if c.kind is TrackKind.AUDIO]
+
+
+def test_tab_lists_aceclip_effects_and_needs_a_project_to_place(window, library):
+    panel = panel_of(window)
+    assert len(rows(window)) == len(BUILTIN_SOUNDS) and all("AceClip" in r for r in rows(window))
+    assert not panel.place_button.isEnabled() and panel.listen_button.isEnabled()
+    assert not panel.remove_button.isEnabled()  # os do AceClip não saem
+    assert not library.place(BUILTIN_SOUNDS[0].item_id)
+    assert panel.status_label.text() == NO_PROJECT
+
+
+def test_listen_plays_the_effect_alone(window, library):
+    panel = panel_of(window)
+    panel.listen_button.click()
+    (audition,) = library.auditions
+    assert audition.played[0].name.startswith(BUILTIN_SOUNDS[0].item_id)
+    assert audition.played[0].is_file() and panel.listen_button.text() == "Parar"
+    panel.listen_button.click()
+    assert panel.listen_button.text() == "Ouvir"
+    assert window.workspace.document is None  # ouvir não mexe em projeto nenhum
+
+
+def test_placing_imports_once_and_puts_the_effect_at_the_playhead(
+    window, library, new_requests, prompts, tmp_path, qtbot
+):
+    create_project(window, new_requests)
+    project = window.workspace.document.project
+    panel = panel_of(window)
+    window.import_paths([tmp_path / "jogo.mp4"])
+    qtbot.waitUntil(lambda: len(project.media) == 1, timeout=WAIT_MS)
+    window.add_to_timeline(project.media[0].media_id)
+    before = len(audio_clips(window))
+    view = window.editor_screen.timeline_panel.view
+    view.set_playhead(100)
+    panel.list.setCurrentRow(1)
+    panel.place_button.click()
+    qtbot.waitUntil(lambda: len(audio_clips(window)) == before + 1, timeout=WAIT_MS)
+    added = [c for c in audio_clips(window) if c.start == 100]
+    assert len(added) == 1 and len(project.media) == 2
+    assert "no cursor" in panel.status_label.text()
+    view.set_playhead(300)
+    panel.place_button.click()  # já importado: vai direto, sem importar de novo
+    assert len(project.media) == 2 and len(audio_clips(window)) == before + 2
+    assert window.workspace.undo() and len(audio_clips(window)) == before + 1  # um passo
+
+
+def test_user_sounds_are_added_marked_missing_and_removed_without_deleting(
+    window, library, prompts, tmp_path
+):
+    mine = tmp_path / "meu_efeito.wav"
+    mine.write_bytes(b"RIFF")
+    prompts.media_paths.append([mine, tmp_path / "foto.png"])
+    panel = panel_of(window)
+    panel.add_button.click()
+    assert rows(window)[-1] == "meu_efeito  ·  seu", panel.status_label.text()
+    assert "1 som(ns) adicionado(s)" in panel.status_label.text() and "foto.png" in (
+        panel.status_label.text()
+    )
+    mine.rename(tmp_path / "movido.wav")
+    library.refresh()
+    assert rows(window)[-1].endswith("arquivo não encontrado")
+    panel.list.setCurrentRow(panel.list.count() - 1)
+    panel.listen_button.click()
+    assert "não está mais" in panel.status_label.text() and panel.listen_button.text() == "Ouvir"
+    assert panel.remove_button.isEnabled()
+    panel.remove_button.click()
+    assert len(rows(window)) == len(BUILTIN_SOUNDS) and (tmp_path / "movido.wav").is_file()

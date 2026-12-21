@@ -31,7 +31,6 @@ from app.application.commands.timeline import (
 from app.application.ports import ThumbnailProvider, UserPrompts, WaveformProvider
 from app.application.task_manager import TaskHandle, TaskManager
 from app.application.use_cases import (
-    CaptionGenerator,
     ExportService,
     HighlightFinder,
     ImportBatch,
@@ -45,13 +44,10 @@ from app.application.use_cases import (
     RecentProjectsUseCases,
     SettingsUseCases,
     Workspace,
-    gameplay_clips,
-    music_edits,
 )
 from app.domain.models import CATALOG
 from app.domain.preferences import AppSettings
 from app.domain.project import Resolution
-from app.ui.captions import CaptionsController
 from app.ui.dialogs import (
     NewProjectDialog,
     NewProjectRequest,
@@ -61,13 +57,12 @@ from app.ui.dialogs import (
 )
 from app.ui.dialogs.format_dialog import FormatChoice, FormatDialog
 from app.ui.export_controller import ExportController
-from app.ui.gameplay import GameplayFlow
-from app.ui.highlights import HighlightsController
+from app.ui.gameplay.wiring import build_gameplay_tools
 from app.ui.media_import import MediaImportController
 from app.ui.media_thumbnails import MediaThumbnails
 from app.ui.models import ModelsController, ModelsDialog
-from app.ui.music import BeatsController, MontageController, MusicController
-from app.ui.music.flow import MusicEditsFlow
+from app.ui.music import MusicController
+from app.ui.music.wiring import build_music_tools
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.captions import LiveCaptions
 from app.ui.preview.exact import ExactFrames
@@ -204,44 +199,34 @@ class MainWindow(QMainWindow):
         finder = highlights or HighlightFinder(None, "Análise indisponível.")
         # destaques e legendas transcrevem: uma fila só, nunca duas transcrições ao mesmo tempo
         self._analysis_runner = TaskRunner(analysis_tasks or tasks, self)
-        self.highlights = HighlightsController(
-            self.editor_screen.highlights_panel,
-            finder,
-            self._analysis_runner,
-            self.workspace,
-            self.editor_screen.timeline_panel.view,
-            self,
-            model_missing=lambda: models is not None and models.can_install and finder.needs_model,
-        )
-        self.captions = CaptionsController(
-            self.editor_screen.captions_panel,
-            CaptionGenerator(finder),
-            self._analysis_runner,
-            self.workspace,
-            self.editor_screen.timeline_panel.view,
-            self._prompts,
-            self,
-            model_missing=lambda: models is not None and models.can_install and finder.needs_model,
-        )
-        self.editor_screen.captions_panel.models_requested.connect(self.show_models)
-        self.gameplay = GameplayFlow(
-            self.start_screen,
-            self._prompts,
-            self.workspace,
-            self.highlights,
-            self.captions,
+
+        def model_missing() -> bool:
+            return models is not None and models.can_install and finder.needs_model
+
+        def other_unavailable() -> tuple[str | None, str | None]:
+            return (
+                None if self._importer.available else self._importer.unavailable_reason,
+                None if self._export.available else self._export.unavailable_reason,
+            )
+
+        gameplay = build_gameplay_tools(
+            finder=finder,
+            runner=self._analysis_runner,
+            workspace=self.workspace,
+            start_screen=self.start_screen,
+            editor_screen=self.editor_screen,
+            prompts=self._prompts,
+            model_missing=model_missing,
             frame_rate=lambda: self._settings.current.new_project_frame_rate,
             import_paths=self.import_paths,
             open_highlights=self._open_highlights,
             export=self.export_video,
-            unavailable=lambda: gameplay_clips.unavailable_reason(
-                None if self._importer.available else self._importer.unavailable_reason,
-                finder.unavailable_reason,
-                None if self._export.available else self._export.unavailable_reason,
-            ),
-            model_missing=lambda: models is not None and models.can_install and finder.needs_model,
+            other_unavailable=other_unavailable,
             parent=self,
         )
+        self.highlights, self.captions = gameplay.highlights, gameplay.captions
+        self.gameplay = gameplay.flow
+        self.editor_screen.captions_panel.models_requested.connect(self.show_models)
         self.start_screen.models_requested.connect(self.show_models)
         self._models = models
         self._model_runner = TaskRunner(model_tasks or tasks, self)
@@ -260,33 +245,19 @@ class MainWindow(QMainWindow):
         self._connect_media_panel()
         self.workspace.subscribe(self._on_document_changed)
         # depois da janela: ela esquece os mapas do projeto anterior antes do cache voltar
-        self.beats = BeatsController(
-            self.music,
-            music,
-            self.workspace,
-            self.editor_screen.media_panel,
-            self.editor_screen.timeline_panel.view,
-            parent=self,
-        )
-        self.montage = MontageController(
-            self.music, self.workspace, self.editor_screen.media_panel, parent=self
-        )
-        self.music_edits = MusicEditsFlow(
-            self.start_screen,
-            self._prompts,
-            self.workspace,
-            self.music,
-            self.montage,
-            self.editor_screen.media_panel,
+        tools = build_music_tools(
+            music=self.music,
+            analysis=music,
+            workspace=self.workspace,
+            start_screen=self.start_screen,
+            editor_screen=self.editor_screen,
+            prompts=self._prompts,
             frame_rate=lambda: self._settings.current.new_project_frame_rate,
             import_paths=self.import_paths,
-            unavailable=lambda: music_edits.unavailable_reason(
-                None if self._importer.available else self._importer.unavailable_reason,
-                self.music.unavailable_reason,
-                None if self._export.available else self._export.unavailable_reason,
-            ),
+            other_unavailable=other_unavailable,
             parent=self,
         )
+        self.beats, self.montage, self.music_edits = tools.beats, tools.montage, tools.flow
         self._on_document_changed(None)
         self.exporter.check()
 

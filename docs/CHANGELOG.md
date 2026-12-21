@@ -2,6 +2,12 @@
 
 ## Não lançado
 
+### Fase 5 — Etapa 5.9 (fechamento da Fase 5)
+- Teste de ponta a ponta com os serviços reais do app e o diálogo da montagem de verdade: cartão Music Edits → análise → trecho e estilo impacto → montagem → nova variação → desfazer (a montagem do fluxo são dois passos) → ajustar batidas → salvar, fechar e reabrir (formato v6, cortes, zoom, fades e correção das batidas preservados; análise do cache) → exportação. No arquivo exportado, o som começa no ponto certo da música (um apito fora das batidas chega no tempo exato), cada corte da imagem cai num bumbo que se ouve nele, e o som dos clipes sai a −12 dB (25%) embaixo da música.
+- Conferido com as músicas e gravações do usuário (só números, nada versionado): da escolha dos arquivos à montagem em ~3,4 s, exportação de ~65 a 70 s por minuto de edit vertical, e o preview tocando uma montagem densa numa janela de verdade sem telas pretas nos cortes (as únicas vieram das próprias gravações).
+- A janela principal foi dividida: as peças de música (`ui/music/wiring.py`) e de gameplay (`ui/gameplay/wiring.py`) são montadas fora dela.
+- Fase 5 marcada como concluída no ROADMAP, com o que não entra.
+
 ### Fase 5 — Etapa 5.8 (fluxo Music Edits)
 - Cartão **Music Edits** na tela inicial (o cartão voltou porque o fluxo funciona): escolha o formato (Vertical 9:16 ou Horizontal 16:9), a música e os clipes; o AceClip cria o projeto, importa, analisa a música (ou usa a análise guardada) e abre "Montar nas batidas" com um campo novo, **Trecho da música** (para um Short, uns 30 a 60 s; o começo e o fim caem nas batidas). O trecho vai para o começo da timeline e a montagem é feita em cima dele.
 - O fluxo termina no editor para o ajuste: o aviso aponta "Nova variação da montagem" e Exportar. Num projeto ainda não salvo, Exportar sugere a pasta das mídias (antes, a pasta do usuário), nunca com o nome de um arquivo original (a exportação também recusa gravar por cima de um).

@@ -50,3 +50,40 @@ Medido em 2026-12-19 (Etapa 4.1) com uma live real de 100 min (1080p ~60 fps, um
 - Instalado = arquivo no lugar com o tamanho do catálogo. O SHA-256 é conferido na instalação, não a cada abertura.
 - Os destaques passam a funcionar (ou deixam de funcionar) logo após instalar ou remover, sem reiniciar.
 - Catálogo atual: só o Whisper large-v3-turbo q5_0. O VAD Silero ficou de fora: deixava a transcrição 30 a 100× mais lenta.
+
+## Análise musical (Etapa 5.1, medição)
+Medido em 2026-12-20 com áudio sintético gerado na hora (batidas com tempo exato) e conferido de ouvido pelo usuário em 3 músicas reais (MP3 estéreo 44,1 kHz, 1:42 a 3:30); protótipo fora do repositório, refeito com testes nas camadas do app na 5.2.
+
+**Opção escolhida: só FFmpeg + Python puro, sem dependência nova.** numpy e librosa não foram medidos porque esta opção passou nos critérios dos sintéticos e das músicas reais; ficam como alternativa se surgir música em que falhe (download pedido antes, com nome, origem e tamanho).
+
+**Como funciona:**
+- O FFmpeg converte para mono 22 050 Hz, quadros de 256 amostras (11,6 ms; `asetnsamples` antes do `asplit`), e mede o volume (`RMS_level` do `astats` com `metadata=1:reset=1`, lido pelo `ametadata=mode=print`) em três faixas: graves (`lowpass` 150 Hz), médios (`bandpass` 800 Hz, 2 oitavas) e agudos (`highpass` 3 kHz), mais a faixa inteira. `-inf` e valores abaixo de −80 dB viram −80 dB.
+- O `flux` do `aspectralstats` foi descartado: conta tanto o começo quanto o fim de um som (um clique de 50 ms dá dois picos).
+- Sinal de ataque: soma das subidas de volume (dB, quadro a quadro, só as positivas) de cada faixa, graves com peso 2; menos a média de uma janela de 1 s centrada no quadro (sem deixar negativo); dividido pela raiz da média dos quadrados.
+- Andamento global: autocorrelação do sinal (sem a média) nos atrasos de 60 a 200 BPM, multiplicada por um peso log-normal centrado em 120 BPM (desvio de 1 oitava), somando 0,5 × a autocorrelação no dobro do atraso; atraso fracionário por interpolação parabólica.
+- Andamento local: o mesmo em janelas de 8 s a cada 2 s, com o peso centrado no andamento global e desvio de 0,5 oitava; interpolado linearmente entre os centros das janelas.
+- Batidas: programação dinâmica (Ellis, 2007) com o período local p: pontuação(t) = ataque(t) + melhor anterior, buscando de p/2 a 2p quadros antes, com penalidade 100 × ln(distância/p)²; só liga ao anterior se a melhor pontuação dele for positiva. O caminho volta a partir da maior pontuação do último período.
+- Drops: maior subida do volume da faixa inteira medido por batida (4 batidas depois contra a mediana das 8 antes, pelo menos 4 dB, separados por 16 batidas). O início do compasso vem do drop mais forte (drops caem no começo do compasso).
+
+**Critérios definidos antes de medir e resultado:**
+
+| Medida | Critério | Resultado |
+|---|---|---|
+| Andamento, sintéticos estáveis (70, 100, 128, 174 BPM, com ruído) | erro ≤ 2% | ≤ 0,6% |
+| Batidas certas (±70 ms), sintéticos estáveis | ≥ 95% (F) | 99% a 100% |
+| Atraso mediano das batidas | < 20 ms | 2 a 6 ms adiantadas (sem correção) |
+| Batidas certas, música sintética inteira (introdução só com chimbal no contratempo) | — | 76% a 78% (97% a 100% fora da introdução) |
+| Erros de oitava (contados à parte) | — | 1: padrão trap de meio-tempo a 140 BPM lido como 70 (todas as batidas achadas são certas, falta uma em cada duas) |
+| Mudança de andamento 100 → 128 | — | 99% a 100% com o andamento por janelas (54% com um andamento só) |
+| Tempo de análise, 3 min AAC estéreo 44,1 kHz | < ~5 s | 2,2 s (FFmpeg 1,6 s + Python 0,5 s) |
+| Drops na música sintética (dois drops) | dentro de 1 compasso | 2 de 2 no tempo exato, 0 falsos (e 0 nas faixas sem drop) |
+| Início do compasso | — | certo fora da introdução ambígua (74% a 77% no total) |
+| Músicas reais, versão com cliques nas batidas | soar na batida em ≥ 2 de 3 | 3 de 3, segundo o usuário (andamentos achados ~92, ~110 e ~120 BPM; o de 120 bate com o conhecido da música) |
+| Tempo de análise, músicas reais | < ~5 s | 1,3 s (1:42), 2,6 s (3:25), 2,7 s (3:30) |
+| Drops e início do compasso nas músicas reais | dentro de 1 compasso das marcas do usuário | **não conferidos** (o usuário avaliou só as batidas) |
+
+**Limitações vistas:**
+- Uma introdução só com chimbal no contratempo sai com as batidas meia batida fora, até entrar o bumbo. É ambíguo de verdade; a correção manual fica para a 5.4.
+- Meio-tempo × tempo inteiro e tempo × dobro são ambíguos: o peso maior nos graves troca um erro pelo outro (sem ele, 100 BPM com chimbal em colcheias vira 200). A 5.4 deve permitir dobrar ou dividir o andamento.
+- Drops e início do compasso foram ajustados na mesma música sintética em que foram medidos e não foram conferidos nas músicas reais: a 5.2 pode calculá-los, mas o app só os usa como sugestão depois de conferidos.
+- Na música mais lenta (versão slowed), o andamento por janela oscilou entre 73 e 142 BPM em alguns trechos (meio/dobro); as batidas ainda soaram certas para o usuário.

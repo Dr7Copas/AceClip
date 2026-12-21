@@ -14,7 +14,7 @@
   - **Qualidade das sugestões:** na live de 114 min, 5 dos 12 momentos marcados pelo usuário estão entre as 40 sugestões (medido na 4.7; a detecção não mudou depois). As sugestões continuam precisando de revisão.
   - **Não conferido manualmente:** o cartão Gameplay Clips no app de verdade, com as janelas do Windows para escolher arquivos (nos testes, as respostas são simuladas; a análise, as legendas e a exportação são reais); o instalador (Fase 8; o executável do PyInstaller leva a fonte, conferido na 4.11).
   - **Dívida técnica:** arquivos de interface grandes: `ui/timeline/widget.py` (761 linhas), `ui/main_window.py` (671) e `ui/screens/inspector.py` (661). A janela principal chegou a 826 linhas na 4.10 e voltou a ~670 na 4.11 (exportação, importação e miniaturas em módulos próprios), mas ainda é grande.
-- **Fase 5 — Music Edits:** análise musical, mapa de beats, montagem automática, estilos e variações.
+- **Fase 5 — Music Edits:** análise musical, mapa de beats, montagem automática, estilos e variações. 🚧 **Em andamento:** 5.1 medição ✅ (batidas e andamento só com FFmpeg + Python, sem dependência nova; drops e início do compasso ainda não conferidos; ver `AI_SYSTEM.md`).
 - **Fase 6 — Biblioteca/IA:** assets com licença, AI Engine e gestão de modelos.
 - **Fase 7 — Otimização:** cache, proxies, GPU, arquivos longos e recuperação.
 - **Fase 8 — Distribuição:** PyInstaller, Inno Setup, testes em Windows limpo e release.

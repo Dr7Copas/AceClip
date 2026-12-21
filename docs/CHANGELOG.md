@@ -2,6 +2,9 @@
 
 ## Não lançado
 
+### Fase 5 — Etapa 5.1 (medição da análise musical)
+- Medido como achar andamento e batidas só com o FFmpeg e Python, sem biblioteca nova: passou nos critérios definidos antes da medição, em áudio sintético e de ouvido em 3 músicas reais. Detalhes, limitações e o que falta conferir (drops e início do compasso) em `AI_SYSTEM.md`. Nada muda no app nesta etapa.
+
 ### Fase 4 — Etapa 4.11 (fechamento da Fase 4)
 - Teste de ponta a ponta com os serviços reais do app: cartão Gameplay Clips → análise pelo Whisper → clipe → edição do texto e do tempo de uma legenda → desfazer e refazer → salvar, fechar e reabrir (formato v5, 1080×1920, zoom de preenchimento e legenda editada preservados) → exportação conferida (tamanho, número de quadros, áudio e a legenda editada gravada no tempo certo).
 - O texto de progresso da análise diz o tempo esperado (1 a 2 minutos por hora de gravação com a placa de vídeo, quase uma hora sem ela), no lugar de "alguns minutos".

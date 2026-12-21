@@ -270,5 +270,11 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Limitações: a taxa do projeto é a padrão das configurações (30 quadros/s), não a da gravação; criar um segundo clipe da mesma gravação pergunta se substitui as legendas (sim apaga as edições feitas nas do primeiro); "Criar clipe" são dois passos de desfazer (clipe e legendas).
 - Medido na live de teste (114 min, local, nada versionado): análise 149 s na GPU, legendas instantâneas (transcrição em cache), exportação de 59 s de clipe 1080×1920 em 32 s.
 
+## Mapa da música (Fase 5.2)
+- `domain/music`: `BandLevels` (dB por quadro de 11,6 ms nos graves, médios, agudos e faixa inteira) → `onset_envelope` → `best_period`/`local_periods` (andamento global e por janelas de 8 s) → `track_beats` (programação dinâmica) → `beat_loudness` e sugestões (`drop_suggestions`, `downbeat_phase`). `analyze_levels` monta o `MusicMap` (BPM, batidas em ms, volume por batida, curva de andamento, sugestões).
+- `application/ports/music_analysis.py` (`MusicAnalyzer`) e `use_cases/music.py` (`MusicAnalysis`, com disponibilidade e motivo).
+- `infrastructure/ffmpeg/music.py` (`FFmpegMusicAnalyzer`): uma passada do FFmpeg na primeira faixa de áudio (`aformat` mono 22 050 Hz → `asetnsamples` 256 → `asplit` → filtros de faixa → `astats` → `ametadata` em arquivos, com a pasta temporária como pasta de trabalho), progresso pelo `-progress` (75% da barra; o resto é a parte em Python, que também consulta o cancelamento), cache em `cache/music`. Até 60 min de áudio (1 h medida em ~47 s).
+- Interface: "Analisar música (andamento e batidas)" no menu de cada mídia da lista (`ui/music/controller.py`, fila geral de tarefas, uma análise por vez, com "Cancelar análise"); o resultado aparece na linha de status do painel ("~120 BPM · 406 batidas") e fica guardado por mídia para a 5.4. Drops e início do compasso não aparecem.
+
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.

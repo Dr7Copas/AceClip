@@ -46,6 +46,7 @@ def create_main_window(context: AppContext) -> MainWindow:
         export=context.export,
         export_tasks=context.export_tasks,
         highlights=context.highlights,
+        music=context.music,
         analysis_tasks=context.analysis_tasks,
         models=context.models,
         model_tasks=context.model_tasks,

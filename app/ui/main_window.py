@@ -37,6 +37,7 @@ from app.application.use_cases import (
     ImportBatch,
     MediaImporter,
     ModelManager,
+    MusicAnalysis,
     PreferencesOperationError,
     ProjectDocument,
     ProjectUseCases,
@@ -64,6 +65,7 @@ from app.ui.highlights import HighlightsController
 from app.ui.media_import import MediaImportController
 from app.ui.media_thumbnails import MediaThumbnails
 from app.ui.models import ModelsController, ModelsDialog
+from app.ui.music import MusicController
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.captions import LiveCaptions
 from app.ui.preview.exact import ExactFrames
@@ -122,6 +124,7 @@ class MainWindow(QMainWindow):
         export_tasks: TaskManager | None = None,
         highlights: HighlightFinder | None = None,
         analysis_tasks: TaskManager | None = None,
+        music: MusicAnalysis | None = None,
         models: ModelManager | None = None,
         model_tasks: TaskManager | None = None,
         stills_folder: Path | None = None,
@@ -168,6 +171,13 @@ class MainWindow(QMainWindow):
             self,
         )
         self.importing.changed.connect(self._update_import_controls)
+        self.music = MusicController(
+            self.editor_screen.media_panel,
+            music or MusicAnalysis(None),
+            self._runner,
+            self.workspace,
+            self,
+        )
         self.media_thumbnails = MediaThumbnails(
             self._thumbnails, self._thumbnail_runner, self.editor_screen.media_panel, self
         )
@@ -623,6 +633,8 @@ class MainWindow(QMainWindow):
         if document is not self._shown_document:
             # Outro projeto (ou nenhum): a leitura em andamento não interessa mais.
             self.cancel_import()
+            self.music.cancel()
+            self.music.forget()
             self._reset_thumbnails()
             self.clip_visuals.reset()
             self.highlights.reset()

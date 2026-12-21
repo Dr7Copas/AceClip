@@ -19,6 +19,7 @@ from app.application.use_cases import (
     HighlightFinder,
     MediaImporter,
     ModelManager,
+    MusicAnalysis,
     ProjectUseCases,
     RecentProjectsUseCases,
     SettingsUseCases,
@@ -26,6 +27,7 @@ from app.application.use_cases import (
 from app.core.logging_bootstrap import setup_logging
 from app.domain.models import CATALOG, WHISPER_TURBO, ModelSpec
 from app.infrastructure.ffmpeg import (
+    FFmpegMusicAnalyzer,
     FFmpegNotFoundError,
     FFmpegRenderer,
     FFmpegThumbnailer,
@@ -61,6 +63,7 @@ class AppContext:
     export_tasks: TaskManager
     highlights: HighlightFinder
     analysis_tasks: TaskManager
+    music: MusicAnalysis
     models: ModelManager
     model_tasks: TaskManager
 
@@ -72,6 +75,7 @@ class _MediaServices:
     export: ExportService
     waveforms: WaveformProvider | None
     highlights: HighlightFinder
+    music: MusicAnalysis
 
 
 _SOURCE_ROOT = Path(__file__).resolve().parents[2]  # rodando do código-fonte
@@ -143,6 +147,7 @@ def _media_services(
             ExportService(None, f"Exportação desabilitada: {error}"),
             None,
             HighlightFinder(None, f"Destaques desabilitados: {error}"),
+            MusicAnalysis(None, f"Análise de música desabilitada: {error}"),
         )
     return _MediaServices(
         MediaImporter(FFprobeMediaProber(binaries.ffprobe)),
@@ -156,6 +161,7 @@ def _media_services(
         ),
         FFmpegWaveforms(binaries.ffmpeg, paths.cache_dir),
         _highlights(binaries, models, paths),
+        MusicAnalysis(FFmpegMusicAnalyzer(binaries.ffmpeg, paths.cache_dir)),
     )
 
 
@@ -196,6 +202,7 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         visual_tasks=TaskManager(max_workers=1),  # ondas e tiras: não atrasam miniaturas
         export=media.export,
         highlights=media.highlights,
+        music=media.music,
         analysis_tasks=TaskManager(max_workers=1),  # longa (~3 min por hora de vídeo, na GPU)
         export_tasks=TaskManager(max_workers=1),  # longa: não ocupa as demais
         models=models,

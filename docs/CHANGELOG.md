@@ -2,6 +2,12 @@
 
 ## Não lançado
 
+### Fase 5 — Etapa 5.2 (mapa da música)
+- **Analisar música (andamento e batidas)** no menu de cada mídia da lista: roda em segundo plano, com progresso e "Cancelar análise", e mostra o andamento e o número de batidas ("~120 BPM · 406 batidas"). Fica em cache: a segunda vez é imediata. Aceita até 60 minutos de áudio (1 hora leva ~47 s).
+- A análise usa só o FFmpeg e Python, sem biblioteca nova, com os mesmos resultados da medição da 5.1. Drops e início do compasso são calculados, mas ainda não aparecem: faltam conferir com músicas reais.
+- As batidas ainda não aparecem na timeline (Etapa 5.4).
+- 26 novos testes, incluindo a análise com o FFmpeg real sobre batidas sintéticas, também pelos serviços montados na abertura do app.
+
 ### Fase 5 — Etapa 5.1 (medição da análise musical)
 - Medido como achar andamento e batidas só com o FFmpeg e Python, sem biblioteca nova: passou nos critérios definidos antes da medição, em áudio sintético e de ouvido em 3 músicas reais. Detalhes, limitações e o que falta conferir (drops e início do compasso) em `AI_SYSTEM.md`. Nada muda no app nesta etapa.
 

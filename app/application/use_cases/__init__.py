@@ -13,6 +13,7 @@ from app.application.use_cases.media_import import (
     MediaImporter,
 )
 from app.application.use_cases.models import ModelManager, ModelState
+from app.application.use_cases.music import MusicAnalysis
 from app.application.use_cases.preferences import (
     PreferencesOperationError,
     RecentProjectEntry,
@@ -43,6 +44,7 @@ __all__ = [
     "MediaImporter",
     "ModelManager",
     "ModelState",
+    "MusicAnalysis",
     "PreferencesOperationError",
     "PreviewSource",
     "ProjectDocument",

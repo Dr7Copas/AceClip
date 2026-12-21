@@ -51,7 +51,7 @@ Medido em 2026-12-19 (Etapa 4.1) com uma live real de 100 min (1080p ~60 fps, um
 - Os destaques passam a funcionar (ou deixam de funcionar) logo após instalar ou remover, sem reiniciar.
 - Catálogo atual: só o Whisper large-v3-turbo q5_0. O VAD Silero ficou de fora: deixava a transcrição 30 a 100× mais lenta.
 
-## Análise musical (Etapa 5.1, medição)
+## Análise musical (Etapa 5.1, medição; no app desde a 5.2)
 Medido em 2026-12-20 com áudio sintético gerado na hora (batidas com tempo exato) e conferido de ouvido pelo usuário em 3 músicas reais (MP3 estéreo 44,1 kHz, 1:42 a 3:30); protótipo fora do repositório, refeito com testes nas camadas do app na 5.2.
 
 **Opção escolhida: só FFmpeg + Python puro, sem dependência nova.** numpy e librosa não foram medidos porque esta opção passou nos critérios dos sintéticos e das músicas reais; ficam como alternativa se surgir música em que falhe (download pedido antes, com nome, origem e tamanho).
@@ -87,3 +87,5 @@ Medido em 2026-12-20 com áudio sintético gerado na hora (batidas com tempo exa
 - Meio-tempo × tempo inteiro e tempo × dobro são ambíguos: o peso maior nos graves troca um erro pelo outro (sem ele, 100 BPM com chimbal em colcheias vira 200). A 5.4 deve permitir dobrar ou dividir o andamento.
 - Drops e início do compasso foram ajustados na mesma música sintética em que foram medidos e não foram conferidos nas músicas reais: a 5.2 pode calculá-los, mas o app só os usa como sugestão depois de conferidos.
 - Na música mais lenta (versão slowed), o andamento por janela oscilou entre 73 e 142 BPM em alguns trechos (meio/dobro); as batidas ainda soaram certas para o usuário.
+
+**No app (Etapa 5.2):** o código está em `app/domain/music` (números iguais aos de cima) e `infrastructure/ffmpeg/music.py`. Conferido nas mesmas 3 músicas: mesmo BPM e as mesmas batidas do protótipo (todas a menos de 12 ms). Uma mudança, só nas sugestões de drop: a entrada é a batida com o maior salto de volume dentro da subida quase igual (até 0,5 dB), porque o protótipo escolhia até 3 batidas depois numa subida em degrau; nas músicas, um drop sugerido ficou ~1,3 s mais cedo e outro ~0,5 s mais tarde. Arquivo longo sintético: 30 min em 23 s e 60 min em 47 s (FFmpeg ~78%, Python ~22%), tempo proporcional à duração; o app aceita até 60 min.

@@ -39,6 +39,8 @@ class MediaPanel(QWidget):
     cancel_requested = Signal()
     remove_requested = Signal(str)  # media_id
     add_to_timeline_requested = Signal(str)  # media_id
+    analyze_music_requested = Signal(str)  # media_id
+    cancel_music_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -61,8 +63,12 @@ class MediaPanel(QWidget):
         self.cancel_button = QPushButton("Cancelar")
         self.cancel_button.clicked.connect(self.cancel_requested)
         self.cancel_button.hide()
+        self.music_cancel_button = QPushButton("Cancelar análise")
+        self.music_cancel_button.clicked.connect(self.cancel_music_requested)
+        self.music_cancel_button.hide()
         buttons.addWidget(self.import_button)
         buttons.addWidget(self.cancel_button)
+        buttons.addWidget(self.music_cancel_button)
         buttons.addWidget(self.add_button)
         buttons.addStretch()
         layout.addLayout(buttons)
@@ -74,6 +80,7 @@ class MediaPanel(QWidget):
         self.status_label.hide()
         layout.addWidget(self.status_label)
 
+        self._music_reason: str | None = None
         self._thumbnails: dict[str, QIcon] = {}
         self._missing: set[str] = set()
         self._shown: tuple | None = None  # evita reconstruir a lista a cada edição
@@ -92,6 +99,11 @@ class MediaPanel(QWidget):
         add_action = QAction("Adicionar à timeline", self.media_list)
         add_action.triggered.connect(self._on_add_selected)
         self.media_list.addAction(add_action)
+        self.analyze_music_action = QAction(
+            "Analisar música (andamento e batidas)", self.media_list
+        )
+        self.analyze_music_action.triggered.connect(self._on_analyze_selected)
+        self.media_list.addAction(self.analyze_music_action)
         remove_action = QAction("Remover do projeto", self.media_list)
         remove_action.triggered.connect(self._on_remove_selected)
         self.media_list.addAction(remove_action)
@@ -167,6 +179,18 @@ class MediaPanel(QWidget):
         self.cancel_button.setVisible(busy)
         self.set_status(message)
 
+    def set_music_busy(self, busy: bool, message: str | None = None) -> None:
+        """``message`` None mantém a linha de status como está."""
+        self.music_cancel_button.setVisible(busy)
+        self.analyze_music_action.setEnabled(not busy and self._music_reason is None)
+        if message is not None:
+            self.set_status(message)
+
+    def set_music_unavailable(self, reason: str | None) -> None:
+        self._music_reason = reason
+        self.analyze_music_action.setEnabled(reason is None)
+        self.analyze_music_action.setToolTip(reason or "")
+
     def set_status(self, message: str) -> None:
         self.status_label.setText(message)
         self.status_label.setVisible(bool(message))
@@ -179,6 +203,11 @@ class MediaPanel(QWidget):
         media_id = self.selected_media_id()
         if media_id is not None:
             self.add_to_timeline_requested.emit(media_id)
+
+    def _on_analyze_selected(self) -> None:
+        media_id = self.selected_media_id()
+        if media_id is not None:
+            self.analyze_music_requested.emit(media_id)
 
     def _on_remove_selected(self) -> None:
         media_id = self.selected_media_id()

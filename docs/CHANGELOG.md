@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+### Fase 6 — Etapa 6.4 (transições)
+- Seis transições novas no painel do clipe: **Escurecer** (passa pelo preto), **Clarão** (passa pelo branco), **Zoom**, **Desfoque**, **Pixelizar** e **Círculo**. A direção só aparece habilitada onde existe (Limpar e Deslizar).
+- Botões **Em todos os cortes** (usa a transição escolhida em todos os cortes da trilha) e **Tirar de todos**, num passo de desfazer. Cortes sem espaço nos clipes ou sem sobra do arquivo ficam como estavam, e a barra de status diz quantos (ex.: "Transição aplicada em 24 de 30 cortes. 6 sem espaço…"). Nada é aplicado sozinho.
+- Formato do projeto **v7** (só aceita os tipos novos; projetos v6 abrem e são gravados como v7, com backup do original).
+- Conferido em exportação real: cada tipo novo no meio da janela, e o quadro do preview pausado igual ao exportado em todos os nove tipos.
+- Medido (sintético, 1080p, 31 planos de 0,67 s): exportar 20,7 s levou 12,6 s sem transições e 31–33 s com transição de 0,5 s nos 30 cortes.
+- Limites: transições aparecem com o preview pausado e na exportação, não tocando; o áudio continua cortando seco no corte. Escolher o tipo já aplica no corte do clipe selecionado (como antes) e é um passo de desfazer à parte; se ali ela não couber, o AceClip recusa e o botão "Em todos os cortes" não fica disponível: escolha a transição num clipe em que ela caiba.
+
 ### Fase 6 — Etapa 6.3 (biblioteca e efeitos sonoros)
 - Nova aba **Biblioteca** no editor, com quatro efeitos sonoros gerados pelo próprio AceClip (Whoosh, Impacto, Subida, Estalo; sem licença de terceiros) e os seus sons.
 - **Ouvir** toca o efeito sozinho. **Pôr na timeline** (ou duplo clique) importa o arquivo para o projeto e coloca o som no cursor, numa trilha de áudio livre, num passo de desfazer.

@@ -11,6 +11,7 @@ from app.domain.media import (
     new_media_id,
 )
 from app.domain.project import AceClipProject
+from app.domain.timeline import TransitionKind
 from app.infrastructure.project_files import (
     MAX_PROJECT_FILE_BYTES,
     JsonProjectRepository,
@@ -43,14 +44,22 @@ def test_save_and_load_round_trip(repo, tmp_path, reference_project):
 
 
 def test_saved_document_matches_reference_format(
-    reference_v6_project, reference_v6_path, project_dir
+    reference_v7_project, reference_v7_path, project_dir
 ):
-    """Protege o formato v6: mudar a saída exige nova versão e migração.
+    """Protege o formato v7: mudar a saída exige nova versão e migração.
 
     Usa uma pasta de projeto fixa para o caminho relativo não depender da máquina.
     """
-    data = encode_project(reference_v6_project, project_dir)
-    assert data == reference_v6_path.read_bytes().replace(b"\r\n", b"\n")
+    data = encode_project(reference_v7_project, project_dir)
+    assert data == reference_v7_path.read_bytes().replace(b"\r\n", b"\n")
+
+
+def test_reference_v7_keeps_the_new_transition_kind(repo, tmp_path, reference_v7_path):
+    loaded = repo.load(reference_v7_path)
+    first = loaded.timeline.tracks[0].clips[0]
+    assert first.transition_out.kind is TransitionKind.FLASH
+    repo.save(loaded, tmp_path / "p.aceclip")
+    assert repo.load(tmp_path / "p.aceclip").timeline == loaded.timeline
 
 
 def test_reference_v6_loads_and_round_trips_exactly(

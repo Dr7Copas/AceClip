@@ -277,6 +277,17 @@ def test_color_changes_the_export_and_the_paused_frame_matches(binaries, make, t
     assert max(red, green, blue) - min(red, green, blue) <= 4  # cinza, como na exportação
 
 
+def still_gray(binaries, path, x, y):
+    """Brilho de um ponto da imagem do preview pausado (menor que a exportação: volta a
+    1280x720 para usar os mesmos pontos)."""
+    raw = subprocess.run(
+        [str(binaries.ffmpeg), "-v", "error", "-i", str(path), "-vf",
+         f"scale=1280:720,crop=4:4:{x}:{y},format=gray", "-f", "rawvideo", "-"],
+        check=True, capture_output=True,
+    ).stdout  # fmt: skip
+    return sum(raw) / len(raw)
+
+
 def gray_at(binaries, path, frame, x, y):
     """Brilho de um ponto num quadro exato do vídeo exportado (30 fps)."""
     raw = subprocess.run(
@@ -294,6 +305,12 @@ def gray_at(binaries, path, frame, x, y):
         (TransitionKind.FADE, Direction.LEFT, "middle_gray"),
         (TransitionKind.WIPE, Direction.LEFT, "new_on_the_right"),
         (TransitionKind.SLIDE, Direction.UP, "new_at_the_bottom"),
+        (TransitionKind.FADE_BLACK, Direction.LEFT, "dark_longer"),
+        (TransitionKind.FLASH, Direction.LEFT, "middle_bright"),
+        (TransitionKind.CIRCLE, Direction.LEFT, "center_first"),
+        (TransitionKind.ZOOM, Direction.LEFT, "dark_longer"),
+        (TransitionKind.PIXELATE, Direction.LEFT, "blend"),
+        (TransitionKind.BLUR, Direction.LEFT, "blend"),
     ],
 )
 def test_transition_between_black_and_white(binaries, make, tmp_path, kind, direction, check):
@@ -326,9 +343,27 @@ def test_transition_between_black_and_white(binaries, make, tmp_path, kind, dire
     elif check == "new_on_the_right":
         assert gray_at(binaries, output, middle, 1200, 360) > 200
         assert gray_at(binaries, output, middle, 60, 360) < 40
-    else:
+    elif check == "new_at_the_bottom":
         assert gray_at(binaries, output, middle, 640, 680) > 200
         assert gray_at(binaries, output, middle, 640, 40) < 40
+    elif check == "dark_longer":  # segura o escuro bem mais que o esmaecer (que dá ~128)
+        assert gray_at(binaries, output, 24, 640, 360) < 20
+        assert gray_at(binaries, output, middle, 640, 360) < 100
+        assert gray_at(binaries, output, 37, 640, 360) > 150  # e chega ao branco
+    elif check == "middle_bright":  # passa pelo branco
+        assert gray_at(binaries, output, middle, 640, 360) > 200
+        assert gray_at(binaries, output, 24, 640, 360) > 60  # clareia antes do meio
+    elif check == "center_first":  # o novo abre do centro
+        assert gray_at(binaries, output, middle, 640, 360) > 200
+        assert gray_at(binaries, output, middle, 20, 20) < 40
+    else:  # mistura: nem o primeiro nem o segundo no meio da janela
+        assert 30 < gray_at(binaries, output, middle, 640, 360) < 225
+    # o preview pausado mostra o mesmo quadro da exportação (centro, canto e lado)
+    still = FFmpegRenderer(binaries.ffmpeg).render_still(
+        build_still_plan(project, middle), tmp_path / "quadros"
+    )
+    for x, y in ((640, 360), (20, 20), (1200, 360)):
+        assert abs(still_gray(binaries, still, x, y) - gray_at(binaries, output, middle, x, y)) < 16
 
 
 def test_fades_inside_a_transition_window_export_cleanly(binaries, make, tmp_path):

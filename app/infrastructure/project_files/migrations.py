@@ -86,6 +86,11 @@ def _v5_to_v6(document: Document) -> Document:
     return {**document, "format_version": 6, "beat_corrections": []}
 
 
+def _v6_to_v7(document: Document) -> Document:
+    """A v7 só aceita mais tipos de transição: um projeto v6 vale como está."""
+    return {**document, "format_version": 7}
+
+
 def _add_defaults(target: Document, defaults: Document, version: int = 2) -> None:
     present = sorted(key for key in defaults if key in target)
     if present:  # versões antigas recusavam campos desconhecidos: não sobrescrever em silêncio
@@ -100,6 +105,7 @@ MIGRATIONS: Mapping[int, Migration] = {
     3: _v3_to_v4,
     4: _v4_to_v5,
     5: _v5_to_v6,
+    6: _v6_to_v7,
 }
 
 

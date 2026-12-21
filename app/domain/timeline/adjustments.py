@@ -35,6 +35,18 @@ class TransitionKind(StrEnum):
     FADE = "fade"  # um clipe esmaece no outro
     WIPE = "wipe"
     SLIDE = "slide"
+    # Etapa 6.4 (formato v7)
+    FADE_BLACK = "fade_black"  # passa pelo preto
+    FLASH = "flash"  # passa pelo branco
+    ZOOM = "zoom"  # o primeiro cresce até sumir no segundo
+    PIXELATE = "pixelate"
+    CIRCLE = "circle"  # o segundo abre num círculo do centro
+    BLUR = "blur"  # desfoque horizontal
+
+    @property
+    def directional(self) -> bool:
+        """Só limpar e deslizar usam a direção."""
+        return self in (TransitionKind.WIPE, TransitionKind.SLIDE)
 
 
 class Direction(StrEnum):

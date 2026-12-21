@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from app.infrastructure.project_files import (
     CURRENT_FORMAT_VERSION,
@@ -40,8 +41,8 @@ def test_real_v1_to_v2_adds_empty_media_and_timeline(v1_document):
 
     result = migrate_to_current(v1_document)
 
-    assert (result.source_version, result.applied) == (1, (1, 2, 3, 4, 5))
-    assert result.document["format_version"] == 6
+    assert (result.source_version, result.applied) == (1, (1, 2, 3, 4, 5, 6))
+    assert result.document["format_version"] == 7
     assert result.document["media"] == []
     assert result.document["timeline"] == {"tracks": []}
     assert result.document["markers"] == []
@@ -54,7 +55,7 @@ def test_v4_to_v5_adds_no_captions_and_refuses_an_unknown_field(valid_document):
     del valid_document["captions"], valid_document["beat_corrections"]
     valid_document["format_version"] = 4
     result = migrate_to_current(valid_document)
-    assert result.applied == (4, 5) and result.document["captions"] == []
+    assert result.applied == (4, 5, 6) and result.document["captions"] == []
     valid_document["captions"] = []
     with pytest.raises(ProjectFormatError, match="campo desconhecido na versão 4: captions"):
         migrate_to_current(valid_document)
@@ -64,7 +65,7 @@ def test_v5_to_v6_adds_no_corrections_and_refuses_an_unknown_field(valid_documen
     del valid_document["beat_corrections"]
     valid_document["format_version"] = 5
     result = migrate_to_current(valid_document)
-    assert result.applied == (5,) and result.document["beat_corrections"] == []
+    assert result.applied == (5, 6) and result.document["beat_corrections"] == []
     valid_document["beat_corrections"] = []
     with pytest.raises(
         ProjectFormatError, match="campo desconhecido na versão 5: beat_corrections"
@@ -196,7 +197,7 @@ def test_v2_to_v3_adds_neutral_values_without_touching_the_original():
 
     result = migrate_to_current(v2)
 
-    assert result.applied == (2, 3, 4, 5)
+    assert result.applied == (2, 3, 4, 5, 6)
     clip = result.document["timeline"]["tracks"][0]["clips"][0]
     assert clip["speed"] == {"numerator": 1, "denominator": 1}
     assert clip["volume"] == {"base": 100, "keyframes": []}
@@ -226,8 +227,8 @@ def test_v3_to_v4_adds_neutral_framing_without_touching_the_original():
 
     result = migrate_to_current(v3)
 
-    assert (result.source_version, result.applied) == (3, (3, 4, 5))
-    assert result.document["format_version"] == 6
+    assert (result.source_version, result.applied) == (3, (3, 4, 5, 6))
+    assert result.document["format_version"] == 7
     for track in result.document["timeline"]["tracks"]:
         for clip in track["clips"]:
             assert clip["zoom"] == {"base": 100, "keyframes": []}
@@ -240,3 +241,21 @@ def test_v3_with_v4_field_is_not_overwritten():
     v3["timeline"]["tracks"][0]["clips"][0]["zoom"] = {"base": 200, "keyframes": []}
     with pytest.raises(ProjectFormatError, match="campo desconhecido na versão 3: zoom"):
         migrate_to_current(v3)
+
+
+def test_v6_to_v7_keeps_everything_and_only_bumps_the_version():
+    v6 = json.loads((FIXTURES / "v6_reference.aceclip").read_text(encoding="utf-8"))
+    original = copy.deepcopy(v6)
+    result = migrate_to_current(v6)
+    assert (result.source_version, result.applied) == (6, (6,))
+    assert {**result.document, "format_version": 6} == original and v6 == original
+
+
+def test_new_transition_kinds_are_refused_in_a_v6_file():
+    v6 = json.loads((FIXTURES / "v6_reference.aceclip").read_text(encoding="utf-8"))
+    clip = next(c for t in v6["timeline"]["tracks"] for c in t["clips"] if c["transition_out"])
+    clip["transition_out"]["kind"] = "flash"
+    from app.infrastructure.project_files.schema_v6 import ProjectDocumentV6
+
+    with pytest.raises(ValidationError):
+        ProjectDocumentV6.model_validate(v6)  # por isso a versão 7

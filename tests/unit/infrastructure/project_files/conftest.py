@@ -34,7 +34,7 @@ REFERENCE_V1 = FIXTURES / "v1_reference.aceclip"
 
 VALID_DOCUMENT = {
     "format_name": "AceClip",
-    "format_version": 6,
+    "format_version": 7,
     "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
     "name": "Projeto",
     "created_at": "2026-12-05T12:00:00Z",
@@ -68,6 +68,7 @@ REFERENCE_V3 = FIXTURES / "v3_reference.aceclip"
 REFERENCE_V4 = FIXTURES / "v4_reference.aceclip"
 REFERENCE_V5 = FIXTURES / "v5_reference.aceclip"
 REFERENCE_V6 = FIXTURES / "v6_reference.aceclip"
+REFERENCE_V7 = FIXTURES / "v7_reference.aceclip"
 PROJECT_DIR = Path(r"C:\Projetos\AceClip")
 
 
@@ -251,6 +252,22 @@ def reference_v6_project(reference_v5_project):
 @pytest.fixture
 def reference_v6_path():
     return REFERENCE_V6
+
+
+@pytest.fixture
+def reference_v7_project(reference_v6_project):
+    """A referência v6 com um tipo de transição que só a v7 aceita (clarão)."""
+    project = reference_v6_project
+    video_track, *others = project.timeline.tracks
+    first, *rest = video_track.clips
+    first = replace(first, transition_out=Transition(TransitionKind.FLASH, 8, Direction.LEFT))
+    timeline = Timeline((replace(video_track, clips=(first, *rest)), *others))
+    return replace(project, timeline=timeline)
+
+
+@pytest.fixture
+def reference_v7_path():
+    return REFERENCE_V7
 
 
 @pytest.fixture

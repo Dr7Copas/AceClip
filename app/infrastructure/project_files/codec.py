@@ -21,9 +21,9 @@ from app.infrastructure.project_files.errors import (
     UnsupportedProjectVersionError,
 )
 from app.infrastructure.project_files.schema_v1 import FORMAT_NAME
-from app.infrastructure.project_files.schema_v6 import FORMAT_VERSION_6, ProjectDocumentV6
+from app.infrastructure.project_files.schema_v7 import FORMAT_VERSION_7, ProjectDocumentV7
 
-CURRENT_FORMAT_VERSION = FORMAT_VERSION_6
+CURRENT_FORMAT_VERSION = FORMAT_VERSION_7
 MAX_ERRORS_IN_MESSAGE = 5
 
 
@@ -122,7 +122,7 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
         )
 
     try:
-        document = ProjectDocumentV6.model_validate(data)
+        document = ProjectDocumentV7.model_validate(data)
     except ValidationError as error:
         raise ProjectFormatError(_describe_validation_error(error), path) from error
 

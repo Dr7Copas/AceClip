@@ -59,7 +59,7 @@ class TransitionSegment:
     frames: int
     left: VideoSegment
     right: VideoSegment
-    kind: str  # "fade", "wipe" ou "slide"
+    kind: str  # valor de ``TransitionKind`` ("fade", "wipe", "slide", "flash"...)
     direction: str  # "left", "right", "up" ou "down" (ignorada no fade)
 
 

@@ -26,8 +26,8 @@ from app.domain.timeline import (
     TransitionKind,
 )
 from app.infrastructure.project_files.schema_v2 import FractionV2, MediaV2
-from app.infrastructure.project_files.schema_v3 import AnimatedValueV3, TransitionV3
-from app.infrastructure.project_files.schema_v4 import TimelineV4
+from app.infrastructure.project_files.schema_v3 import AnimatedValueV3
+from app.infrastructure.project_files.schema_v7 import TimelineV7, TransitionV7
 
 
 def media_to_document(source: MediaSource, base_dir: Path | None) -> dict[str, Any]:
@@ -155,7 +155,7 @@ def _animated_to_document(value: AnimatedValue) -> dict[str, Any]:
     }
 
 
-def document_to_timeline(document: TimelineV4) -> Timeline:
+def document_to_timeline(document: TimelineV7) -> Timeline:
     tracks = []
     for track in document.tracks:
         kind = TrackKind(track.kind)
@@ -197,7 +197,7 @@ def _to_animated(value: AnimatedValueV3) -> AnimatedValue:
     )
 
 
-def _to_transition(value: TransitionV3 | None) -> Transition | None:
+def _to_transition(value: TransitionV7 | None) -> Transition | None:
     if value is None:
         return None
     return Transition(TransitionKind(value.kind), value.duration, Direction(value.direction))

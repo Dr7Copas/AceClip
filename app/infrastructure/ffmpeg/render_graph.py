@@ -11,6 +11,7 @@ from pathlib import Path
 
 from app.domain.export.plan import (
     AudioPiece,
+    RenderError,
     RenderPlan,
     TransitionSegment,
     VideoSegment,
@@ -246,9 +247,27 @@ def _video_fades(plan: RenderPlan, segment: VideoSegment) -> str:
     return ",".join(chain) + ","
 
 
+# nomes do ``xfade`` conferidos no FFmpeg 9.1 (``ffmpeg -h filter=xfade``)
+_XFADE = {
+    "fade": "fade",
+    "fade_black": "fadeblack",
+    "flash": "fadewhite",
+    "zoom": "zoomin",
+    "pixelate": "pixelize",
+    "circle": "circleopen",
+    "blur": "hblur",
+}
+_XFADE_DIRECTIONAL = {"wipe": "wipe", "slide": "slide"}
+
+
 def _xfade_name(segment: TransitionSegment) -> str:
-    # nomes conferidos: "wipeleft" move para a esquerda (o novo entra pela direita)
-    return "fade" if segment.kind == "fade" else f"{segment.kind}{segment.direction}"
+    # "wipeleft" move para a esquerda (o novo entra pela direita)
+    if segment.kind in _XFADE_DIRECTIONAL:
+        return f"{_XFADE_DIRECTIONAL[segment.kind]}{segment.direction}"
+    try:
+        return _XFADE[segment.kind]
+    except KeyError:
+        raise RenderError(f"Transição desconhecida: {segment.kind}") from None
 
 
 def _slower(speed: Fraction) -> str:

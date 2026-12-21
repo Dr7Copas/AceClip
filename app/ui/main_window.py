@@ -74,6 +74,7 @@ from app.ui.screens import EditorScreen, StartScreen
 from app.ui.style import WINDOW_STYLESHEET
 from app.ui.tasks import TaskRunner
 from app.ui.timeline.visuals import ClipVisuals
+from app.ui.track_transitions import connect_track_transitions
 
 APP_TITLE = "AceClip"
 
@@ -367,6 +368,10 @@ class MainWindow(QMainWindow):
                 inspector.refresh()  # recusada: o controle volta ao que o projeto tem
 
         inspector.transition_changed.connect(change_transition)
+        connect_track_transitions(
+            inspector.transition, self.workspace, self._prompts,
+            lambda text: self.statusBar().showMessage(text, 15_000),
+        )  # fmt: skip
 
         def change_animation(clip_id: str, name: str, value: object) -> None:
             if not self.workspace.run_timeline(SetAnimation(clip_id, name, value)):

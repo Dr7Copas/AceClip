@@ -39,6 +39,7 @@ from app.domain.timeline import (
     trim_end,
     trim_start,
 )
+from app.domain.timeline.track_transitions import TrackTransitions, set_track_transitions
 from app.domain.timing import Rounding, seconds_to_frames
 
 
@@ -350,6 +351,26 @@ class SetTransition:
 
     def apply(self, project: AceClipProject) -> Timeline:
         return set_transition(project.timeline, self.clip_id, self.transition)
+
+
+@dataclass(frozen=True)
+class SetTrackTransitions:
+    """A mesma transição (ou nenhuma) em todos os cortes da trilha de vídeo do clipe."""
+
+    label: ClassVar[str] = "transição em todos os cortes"
+
+    clip_id: str
+    transition: Transition | None
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return self.result(project).timeline
+
+    def result(self, project: AceClipProject) -> TrackTransitions:
+        """Também conta os cortes mudados e os pulados (para a linha de status)."""
+        return set_track_transitions(
+            project.timeline, self.clip_id, self.transition, project.media_by_id,
+            project.frame_rate,
+        )  # fmt: skip
 
 
 @dataclass(frozen=True)

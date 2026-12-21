@@ -10,9 +10,16 @@ Documento JSON UTF-8 com extensão `.aceclip`. Campos obrigatórios: `format_nam
 - **Versão 3 (Etapa 3.4):** velocidade, ajustes, transições, opções de trilha e marcadores.
 - **Versão 4 (Etapa 4.4):** enquadramento dos clipes de vídeo (zoom e ponto de foco).
 - **Versão 5 (Etapa 4.8):** legendas.
-- **Versão 6 (Etapa 5.4, atual):** correções de batidas das músicas.
+- **Versão 6 (Etapa 5.4):** correções de batidas das músicas.
+- **Versão 7 (Etapa 6.4, atual):** mais tipos de transição.
 
-## Versão 6 (atual)
+## Versão 7 (atual)
+
+Exemplo completo: `tests/fixtures/projects/v7_reference.aceclip` (a referência v6 com o primeiro corte em clarão). Igual à v6, mas `transition_out.kind` aceita também `fade_black` (escurecer, passa pelo preto), `flash` (clarão, passa pelo branco), `zoom`, `pixelate`, `circle` e `blur`. `direction` continua obrigatório; só `wipe` e `slide` o usam (os outros gravam `left`).
+
+Migração v6→v7: só troca `format_version` (todo arquivo v6 é um v7 válido). Um AceClip anterior recusa um v7 pedindo atualização, em vez de falhar num tipo de transição desconhecido.
+
+## Versão 6 (antiga, só leitura)
 
 Exemplo completo: `tests/fixtures/projects/v6_reference.aceclip` (um teste garante que o AceClip gera exatamente esse conteúdo). Acrescenta à v5 a lista obrigatória `beat_corrections` (pode ser vazia), no máximo uma por mídia, em ordem de `media_id`. Cada correção:
 

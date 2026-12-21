@@ -2,10 +2,9 @@
 
 - `app/ui`: interface Qt; sem regras de negócio.
 - `app/application`: casos de uso, orquestração e tarefas.
-- `app/domain`: projeto, timeline, mídia, efeitos, áudio, legendas e exportação.
-- `app/infrastructure`: FFmpeg, decodificação, GPU, banco, arquivos, cache e logs.
-- `app/modules`: Gameplay Clips, Music Edits, Manual Editor, legendas, reframe, biblioteca e exportação.
-- `app/ai`: engine, providers, serviços e gerenciador de modelos.
+- `app/domain`: projeto, timeline, mídia, legendas, fala, destaques, música, modelos, exportação e preferências.
+- `app/infrastructure`: FFmpeg (leitura, análise, transcrição e exportação), arquivos de projeto, modelos, preferências, pastas do app e logs.
+- Não há camadas `app/modules` nem `app/ai`: as pastas vazias criadas na Fase 0 saíram na Etapa 6.1. Cada análise de IA segue o padrão das outras (porta em `application/ports`, adaptador em `infrastructure`). O teste de arquitetura continua com regras para `app.modules` e `app.ai`, que valem se elas voltarem.
 
 - `app/core`: raiz de composição (inicialização, `AppContext`, CLI de diagnóstico); pode importar todas as camadas.
 

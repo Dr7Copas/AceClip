@@ -89,3 +89,32 @@ Medido em 2026-12-20 com áudio sintético gerado na hora (batidas com tempo exa
 - Na música mais lenta (versão slowed), o andamento por janela oscilou entre 73 e 142 BPM em alguns trechos (meio/dobro); as batidas ainda soaram certas para o usuário.
 
 **No app (Etapa 5.2):** o código está em `app/domain/music` (números iguais aos de cima) e `infrastructure/ffmpeg/music.py`. Conferido nas mesmas 3 músicas: mesmo BPM e as mesmas batidas do protótipo (todas a menos de 12 ms). Uma mudança, só nas sugestões de drop: a entrada é a batida com o maior salto de volume dentro da subida quase igual (até 0,5 dB), porque o protótipo escolhia até 3 batidas depois numa subida em degrau; nas músicas, um drop sugerido ficou ~1,3 s mais cedo e outro ~0,5 s mais tarde. Arquivo longo sintético: 30 min em 23 s e 60 min em 47 s (FFmpeg ~78%, Python ~22%), tempo proporcional à duração; o app aceita até 60 min.
+
+## Trechos inúteis nas gravações (Etapa 6.1, medição)
+Medido em 2026-12-21 com as gravações do usuário (duas de jogo editadas, 79 s e 59 s, 1080p30, quadro-chave a cada 3–5 s; uma live de 114 min, 1080p60, quadro-chave a cada 2 s), mesma máquina da 4.1. Protótipo fora do repositório, só com o FFmpeg; nada versionado. Rótulos feitos olhando miniaturas no computador do usuário (imagens temporárias, apagadas ao fim; nada enviado).
+
+**Sinais por amostra** (imagem reduzida a 64×36 em cinza, 2 amostras por segundo): brilho médio (0–255), espalhamento (desvio-padrão) e variação em relação à amostra anterior (diferença média). No app, o FFmpeg dá os mesmos números, sem conta pixel a pixel em Python: `-skip_frame noref` e `fps=2,scale=64:36:flags=area,format=gray,signalstats,metadata=print` (`YAVG` = brilho, `YDIF` = variação; conferido amostra por amostra, valores iguais). Sem o `format=gray`, o `YAVG` sai ~2 pontos acima nesta gravação, e o limite teria de mudar.
+
+**Ajuste nas duas gravações curtas, conferência na live (que não entrou no ajuste); leitura com `-skip_frame noref`:**
+
+| Sinal | Regra | Nas gravações curtas (ajuste) | Na live (conferência) |
+|---|---|---|---|
+| Escuro | brilho < 12 por 1 s seguido ou mais | 30 de 30 amostras ruins achadas; 8 de ~250 boas marcadas, todas quase pretas (clarões e transições) | 2 trechos (6 s no total); o visto era tela preta |
+| Parado | variação < 1 em todas as amostras de 2 s | nada marcado (as duas não têm menus) | 136 trechos (1303 s). Nos primeiros 17 min, quase só mapa, tela de intervalo da transmissão, tela de título, carregamento e menus. Depois disso, 67 de 97 trechos (contados por um quadro do meio de cada um, não pela duração) são menus, saguões, telas de resultado e carregamento; os outros 30 são jogatina de jogos com câmera fixa (esporte, palco) |
+| Plano + parado | espalhamento < 6 e variação < 2 | nada marcado | nada marcado: menus e telas de carregamento têm texto e desenho, não são lisos |
+
+- **Perdidos pela regra "parado"** (amostras de 1 s não marcadas, sorteadas): 2 de 60 entre 17 e 43 min, ~7 de 60 depois (menus com personagens animados e vinhetas de replay). O resto é jogatina.
+- **Margem do limite de escuro** (amostra por amostra, nas gravações curtas): 10 → 5 perdidas e 4 falsas; 12 → 0 perdidas e 8 falsas; 14 → 0 perdidas e 16 falsas. É estreito: cenas noturnas e cinemáticas escuras ficam entre 15 e 30.
+- **Diferença do `freezedetect` descartado na 4.1** (127 disparos em 5 min de gameplay): aquele olha a imagem inteira em resolução cheia, quadro a quadro, com tolerância de ruído; aqui a imagem é reduzida (o ruído some) e a regra exige 2 s seguidos. Ainda assim, "parado" não separa menu de jogo com câmera fixa.
+
+**Custo (live de 114 min; para 10 min de trecho, 2 amostras por segundo):**
+
+| Leitura | Tempo por hora de vídeo | Observação |
+|---|---|---|
+| Só quadros-chave, processador | ~32 s | Insuficiente: nas gravações editadas o quadro-chave vem a cada 3–5 s e o corte para preto de ~2 s não foi visto |
+| Só quadros-chave, placa (`d3d11va`) | ~9 s | Idem |
+| 2 por segundo, processador | ~4,0 min | |
+| 2 por segundo, placa (`d3d11va` / `cuda`) | ~4,0 / ~2,4 min | |
+| 2 por segundo, processador, `-skip_frame noref` | ~1,9 min na live | Nas gravações curtas não ganhou nada: depende de como o arquivo foi codificado (sem quadros fora da referência, volta a ~4 min por hora). Mesmos trechos que a leitura completa (1284 de 1303 s em comum no "parado"; escuro igual na live); um corte para preto de ~1,8 s ficou 2 amostras menor |
+
+**Conclusão para a 6.2:** o FFmpeg sozinho basta; nenhum modelo nem biblioteca nova. "Escuro" é confiável e pode excluir trechos da montagem (com folga de ~0,5 s antes e depois, a resolução das amostras). "Parado" acerta ~70% dos trechos que marca (por trecho, não por duração) e deve só baixar a preferência por um trecho, não excluí-lo. Leitura recomendada: 2 por segundo com `-skip_frame noref` pelo processador (~2 min por hora na live; até ~4 min em arquivos que não ganham com isso), em segundo plano e com cache.

@@ -12,6 +12,7 @@ import pytest
 APP_ROOT = Path(__file__).resolve().parents[2] / "app"
 
 # camada -> prefixos de módulos do app que ela NÃO pode importar
+# (app.modules e app.ai não existem desde a Etapa 6.1; as regras ficam para se voltarem)
 FORBIDDEN = {
     "app.domain": (
         "app.application",

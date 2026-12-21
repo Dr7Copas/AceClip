@@ -2,6 +2,10 @@
 
 ## Não lançado
 
+### Fase 6 — Etapa 6.1 (medição dos trechos inúteis)
+- Medido nas gravações do usuário, só com o FFmpeg, o que marca trechos que não servem para a montagem (ver `AI_SYSTEM.md`): tela escura é achada com segurança; imagem parada acha menus, saguões e telas de carregamento, mas também marca jogos com câmera fixa, então vai servir só como preferência. Nenhum modelo ou biblioteca nova é necessário. A leitura escolhida custa ~2 min por hora na live (até ~4 min, conforme a codificação do arquivo).
+- Removidas as pastas vazias criadas na Fase 0 (`app/ai`, `app/modules`, `app/plugins` e outras em `domain` e `infrastructure`) e as dependências opcionais nunca usadas (`media`: av, opencv, scenedetect; `audio`: librosa, soundfile). A arquitetura descrita agora corresponde ao código.
+
 ### Fase 5 — Etapa 5.9 (fechamento da Fase 5)
 - Teste de ponta a ponta com os serviços reais do app e o diálogo da montagem de verdade: cartão Music Edits → análise → trecho e estilo impacto → montagem → nova variação → desfazer (a montagem do fluxo são dois passos) → ajustar batidas → salvar, fechar e reabrir (formato v6, cortes, zoom, fades e correção das batidas preservados; análise do cache) → exportação. No arquivo exportado, o som começa no ponto certo da música (um apito fora das batidas chega no tempo exato), cada corte da imagem cai num bumbo que se ouve nele, e o som dos clipes sai a −12 dB (25%) embaixo da música.
 - Conferido com as músicas e gravações do usuário (só números, nada versionado): da escolha dos arquivos à montagem em ~3,4 s, exportação de ~65 a 70 s por minuto de edit vertical, e o preview tocando uma montagem densa numa janela de verdade sem telas pretas nos cortes (as únicas vieram das próprias gravações).

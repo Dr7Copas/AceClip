@@ -16,8 +16,9 @@
 - **Taxa de quadros como fração exata** e **resolução com dimensões pares** (2026-12-05): evita desvio de timecode com `float` e incompatibilidade com H.264/HEVC yuv420. Detalhes em `PROJECT_FORMAT.md`.
 - **Campos sem modelo definido foram removidos** (2026-12-05): `media`, `tracks` e `markers` eram `list[dict]` sem estrutura; voltam tipados na Fase 2.
 - **Regras de dependência entre camadas** são verificadas por `tests/unit/test_architecture.py` (detalhes em `ARCHITECTURE.md`).
-- **`app/modules`** são áreas por funcionalidade (Gameplay Clips, Music Edits...). Podem usar `domain`, `application` e `ui`, mas não `infrastructure` nem `core`; serviços concretos chegam por injeção a partir de `core/bootstrap.py`.
+- **`app/modules`** são áreas por funcionalidade (Gameplay Clips, Music Edits...). Podem usar `domain`, `application` e `ui`, mas não `infrastructure` nem `core`; serviços concretos chegam por injeção a partir de `core/bootstrap.py`. Desde a Etapa 6.1 a pasta não existe (só tinha pacotes vazios); a regra volta a valer se um módulo for criado.
 - Imports sempre absolutos (`from app...`).
+- **Pastas vazias e extras não usados removidos** (2026-12-21, Etapa 6.1): `app/ai`, `app/modules`, `app/plugins`, `domain/audio`, `domain/effects`, `domain/presets`, `domain/subtitles` e `infrastructure/cache`, `database`, `decoding` e `gpu` tinham só `__init__.py` vazio desde a Fase 0 e davam a impressão de algo pronto. Os extras `media` (av, opencv, scenedetect) e `audio` (librosa, soundfile) do `pyproject.toml` nunca foram instalados nem usados: tudo é feito pelo FFmpeg. Instalar qualquer um deles depende de autorização.
 
 - **Preferências como tipos do domínio** (2026-12-11, Etapa 1.6): `AppSettings` e `RecentProjects` ficam em `app/domain/preferences/` (só biblioteca padrão), porque a infraestrutura não pode importar a aplicação e precisa construí-los ao ler os arquivos. O esquema pydantic fica na infraestrutura.
 - **Só preferências com consumidor real**: cada configuração nova exige quem a use e nova versão de `settings.json`. Hoje: taxa de quadros e resolução padrão de novos projetos e limite de projetos recentes.

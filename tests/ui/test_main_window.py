@@ -19,6 +19,7 @@ from app.application.use_cases import (
 from app.domain.export.plan import RenderError
 from app.domain.media import AudioStreamInfo, MediaInfo, MediaSource, ThumbnailError
 from app.domain.project import FrameRate, Resolution
+from app.domain.timeline import TrackKind
 from app.infrastructure.preferences import JsonPreferencesStore
 from app.infrastructure.project_files import JsonProjectRepository
 from app.ui.dialogs import NewProjectRequest, SettingsChoice, SettingsDialog
@@ -688,6 +689,26 @@ def test_add_media_to_timeline_and_edit(qtbot, window, new_requests, prompts, tm
     assert window.workspace.open_project(tmp_path / "p.aceclip")
     assert len(timeline_clips(window)) == 4
     assert view.playhead == 0
+
+
+def test_music_is_added_under_the_video_at_the_playhead(
+    qtbot, window, new_requests, prompts, tmp_path
+):
+    create_project(window, new_requests)
+    import_files(qtbot, window, prompts, tmp_path / "a.mp4", tmp_path / "musica.mp3")
+    panel = window.editor_screen.media_panel
+    panel.media_list.setCurrentRow(0)
+    panel.add_button.click()
+    view = window.editor_screen.timeline_panel.view
+    view.set_playhead(50)
+    panel.media_list.setCurrentRow(1)
+    panel.add_button.click()
+    project = window.workspace.document.project
+    audio = [t for t in project.timeline.tracks if t.kind is TrackKind.AUDIO]
+    assert len(audio) == 2
+    music = audio[1].clips[0]
+    assert music.start == 50 and project.media_by_id[music.media_id].path.name == "musica.mp3"
+    assert window.workspace.history.undo_label == "adicionar áudio no cursor"
 
 
 def test_removing_media_in_use_shows_domain_message(qtbot, window, new_requests, prompts, tmp_path):

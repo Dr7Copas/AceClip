@@ -109,6 +109,64 @@ class AddMediaToTimeline:
 
 
 @dataclass(frozen=True)
+class AddAudioAtCursor:
+    """Arquivo só de áudio (ex.: música) no cursor, numa trilha de áudio livre nesse trecho:
+    a primeira destravada sem clipe ali, ou uma nova. Assim a música fica embaixo do vídeo
+    em vez de ir para o fim da timeline. Cada faixa do arquivo vai para uma trilha."""
+
+    label: ClassVar[str] = "adicionar áudio no cursor"
+
+    media_id: str
+    start: int
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        source = project.media_by_id.get(self.media_id)
+        if source is None:
+            raise TimelineError("Mídia não encontrada no projeto")
+        if source.info.video is not None or not source.info.audio:
+            raise TimelineError("Só arquivos de áudio vão para uma trilha livre no cursor")
+        duration = AddMediaToTimeline(self.media_id)._duration(source, project)
+        end = self.start + duration
+        tracks = list(project.timeline.tracks)
+        taken: set[str] = set()
+        link_id = new_id() if len(source.info.audio) > 1 else None
+        entries = []
+        for stream in source.info.audio:
+            track = next(
+                (
+                    t
+                    for t in tracks
+                    if t.kind is TrackKind.AUDIO
+                    and not t.locked
+                    and t.track_id not in taken
+                    and all(c.end <= self.start or c.start >= end for c in t.clips)
+                    # nunca a trilha do som de uma gravação: silenciar o jogo calaria a música
+                    and all(project.media_by_id[c.media_id].info.video is None for c in t.clips)
+                ),
+                None,
+            )
+            if track is None:
+                track = Track(new_id(), TrackKind.AUDIO)
+                tracks.append(track)
+            taken.add(track.track_id)
+            clip = Clip(new_id(), source.media_id, TrackKind.AUDIO, stream.index, self.start,
+                        duration, Fraction(0), link_id)  # fmt: skip
+            entries.append((track.track_id, clip))
+        return add_clips(Timeline(tuple(tracks)), entries)
+
+
+def add_media_command(
+    project: AceClipProject, media_id: str, cursor: int
+) -> "AddMediaToTimeline | AddAudioAtCursor":
+    """ "Adicionar à timeline": arquivo só de áudio com a timeline já em uso vai para o
+    cursor numa trilha livre (música embaixo do vídeo); o resto vai para o fim."""
+    source = project.media_by_id.get(media_id)
+    if source is not None and source.info.video is None and project.timeline.has_clips:
+        return AddAudioAtCursor(media_id, cursor)
+    return AddMediaToTimeline(media_id)
+
+
+@dataclass(frozen=True)
 class _Draft:
     """O que ``AddMediaToTimeline`` lê do projeto, com a timeline ainda em montagem."""
 

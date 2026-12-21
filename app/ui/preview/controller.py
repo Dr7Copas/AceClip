@@ -12,9 +12,10 @@ from fractions import Fraction
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from app.application.use_cases import PreviewSource, preview_at
+from app.application.use_cases import PreviewSource, preview_sources_at
 from app.domain.project import AceClipProject
-from app.domain.timing import seconds_to_frames
+from app.domain.timing import frames_to_seconds, seconds_to_frames
+from app.ui.preview.audio_lane import AudioLane
 from app.ui.preview.player import PreviewPlayer
 
 TICK_MS = 30
@@ -46,9 +47,13 @@ class PreviewController(QObject):
         is_missing: Callable[[str], bool] = lambda media_id: False,
         parent: QObject | None = None,
         now_ms: Callable[[], int] = _monotonic_ms,
+        extra_player: PreviewPlayer | None = None,
     ) -> None:
         super().__init__(parent)
         self._player = player
+        # áudio extra (ex.: música embaixo do vídeo), no mesmo relógio
+        self._extra = AudioLane(extra_player, is_missing, now_ms) if extra_player else None
+        self._clock_extra_ms = 0.0
         player.set_error_handler(self._on_player_error)
         self._failed_path = None
         self._is_missing = is_missing
@@ -94,6 +99,8 @@ class PreviewController(QObject):
         """Para tudo e solta o arquivo (projeto fechado, trocado ou sem clipes)."""
         self.pause()
         self._seek_timer.stop()
+        if self._extra is not None:
+            self._extra.clear()
         if self._loaded_path is not None:
             self._player.unload()
         self._loaded_path = None
@@ -126,6 +133,8 @@ class PreviewController(QObject):
         self.playing = False
         self._timer.stop()
         self._player.pause()
+        if self._extra is not None:
+            self._extra.pause()
         self.playing_changed.emit(False)
         self.state_changed.emit(self._project, self.frame, False)  # ex.: pedir o quadro exato
 
@@ -137,6 +146,10 @@ class PreviewController(QObject):
         elapsed = self._now_ms() - self._start_ms
         frame = self._start_frame + seconds_to_frames(Fraction(elapsed, 1000), rate)
         end = self._project.timeline.duration
+        # quanto o relógio passou do início do quadro: o áudio extra mira o instante exato
+        self._clock_extra_ms = (
+            elapsed - float(frames_to_seconds(frame - self._start_frame, rate)) * 1000
+        )
         self.frame = min(frame, end)
         self.frame_changed.emit(self.frame)
         if frame >= end:
@@ -161,15 +174,28 @@ class PreviewController(QObject):
             return
         # No último quadro (cursor no fim) mostra o anterior em vez de um vazio.
         frame = min(self.frame, max(0, self._project.timeline.duration - 1))
-        source = preview_at(self._project, frame)
+        source, extra = preview_sources_at(
+            self._project, frame, two_players=self._extra is not None
+        )
+        extra_playing = self._extra is not None and self._extra.update(
+            extra,
+            frame,
+            self._project.frame_rate,
+            playing=self.playing,
+            correct_only=correct_only,
+            extra_ms=self._clock_extra_ms if correct_only else 0.0,
+        )
         if source is not None and source.media.path == self._failed_path:
             self.message_changed.emit(FAILED)
             return
         if source is None or self._is_missing(source.media.media_id):
             self._source = source
             if self._loaded_path is not None:
-                self._player.pause()
-            self.message_changed.emit(NOTHING if source is None else MISSING)
+                self._player.pause()  # sem trocar de arquivo: o vídeo pode voltar logo
+            if source is not None:
+                self.message_changed.emit(MISSING)
+            else:
+                self.message_changed.emit(AUDIO_ONLY if extra_playing else NOTHING)
             return
 
         target = int(source.seconds_at(frame, self._project.frame_rate) * 1000)

@@ -32,7 +32,8 @@ def isolated_logging():
 
 
 class FakeProber:
-    """Lê "mídias" sem ffprobe: nomes com ``ruim`` falham; ``gate`` segura a leitura."""
+    """Lê "mídias" sem ffprobe: nomes com ``ruim`` falham; ``.mp3`` é só áudio; ``gate``
+    segura a leitura."""
 
     def __init__(self):
         self.gate = None
@@ -58,9 +59,9 @@ class FakeProber:
             raise MediaProbeError("Arquivo corrompido.", path)
         info = MediaInfo(
             75,
-            VideoStreamInfo(0, "h264", 1920, 1080),
+            None if path.suffix == ".mp3" else VideoStreamInfo(0, "h264", 1920, 1080),
             (AudioStreamInfo(1, "aac", 48000, 2),),
-        )
+        )  # ".mp3": só áudio
         return MediaSource(new_media_id(), path, MediaFingerprint(1, 1), info)
 
 

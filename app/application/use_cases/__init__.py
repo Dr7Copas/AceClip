@@ -20,7 +20,13 @@ from app.application.use_cases.preferences import (
     RecentProjectsUseCases,
     SettingsUseCases,
 )
-from app.application.use_cases.preview import PreviewSource, next_boundary, preview_at
+from app.application.use_cases.preview import (
+    PreviewSource,
+    extra_audio_at,
+    next_boundary,
+    preview_at,
+    preview_sources_at,
+)
 from app.application.use_cases.project_document import ProjectDocument
 from app.application.use_cases.projects import (
     ProjectOperationError,
@@ -60,10 +66,12 @@ __all__ = [
     "build_still_plan",
     "caption_cues",
     "caption_requests",
+    "extra_audio_at",
     "gameplay_clips",
     "locate_in_timeline",
     "next_boundary",
     "placed_captions",
     "preview_at",
+    "preview_sources_at",
     "safe_file_name",
 ]

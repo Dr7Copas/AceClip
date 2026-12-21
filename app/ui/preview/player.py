@@ -48,12 +48,14 @@ class PreviewPlayer(Protocol):
 
 
 class QtPreviewPlayer(QObject):
-    def __init__(self, parent: QObject | None = None) -> None:
+    def __init__(self, parent: QObject | None = None, *, video: bool = True) -> None:
+        """``video=False``: só som (segundo player, áudio extra)."""
         super().__init__(parent)
-        self._widget = QVideoWidget()
+        self._widget = QVideoWidget() if video else None
         self._audio = QAudioOutput(self)
         self._player = QMediaPlayer(self)
-        self._player.setVideoOutput(self._widget)
+        if self._widget is not None:
+            self._player.setVideoOutput(self._widget)
         self._player.setAudioOutput(self._audio)
         self._player.mediaStatusChanged.connect(self._on_status)
         self._player.errorOccurred.connect(self._on_error)
@@ -62,6 +64,8 @@ class QtPreviewPlayer(QObject):
         self._track: int | None = None
 
     def video_widget(self) -> QWidget:
+        if self._widget is None:
+            raise RuntimeError("player só de som")
         return self._widget
 
     def load(self, path: Path) -> None:

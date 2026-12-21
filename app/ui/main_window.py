@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
 )
 
 from app.application.commands.timeline import (
-    AddMediaToTimeline,
     SetAnimation,
     SetColor,
     SetFades,
@@ -27,6 +26,7 @@ from app.application.commands.timeline import (
     SetSpeed,
     SetTransition,
     SetVolume,
+    add_media_command,
 )
 from app.application.ports import ThumbnailProvider, UserPrompts, WaveformProvider
 from app.application.task_manager import TaskHandle, TaskManager
@@ -120,6 +120,7 @@ class MainWindow(QMainWindow):
         waveforms: WaveformProvider | None = None,
         visual_tasks: TaskManager | None = None,
         preview_player: PreviewPlayer | None = None,
+        preview_audio_player: PreviewPlayer | None = None,
         export: ExportService | None = None,
         export_tasks: TaskManager | None = None,
         highlights: HighlightFinder | None = None,
@@ -183,8 +184,13 @@ class MainWindow(QMainWindow):
         )
 
         self._preview_player = preview_player or QtPreviewPlayer(self)
+        if preview_audio_player is None and preview_player is None:  # testes injetam os dois
+            preview_audio_player = QtPreviewPlayer(self, video=False)
         self.preview = PreviewController(
-            self._preview_player, self.editor_screen.media_panel.is_missing, self
+            self._preview_player,
+            self.editor_screen.media_panel.is_missing,
+            self,
+            extra_player=preview_audio_player,
         )
         self._connect_preview()
         self.editor_screen.timeline_panel.view.set_visuals(self.clip_visuals)
@@ -462,7 +468,10 @@ class MainWindow(QMainWindow):
         self.editor_screen.timeline_panel.command_requested.connect(self.workspace.run_timeline)
 
     def add_to_timeline(self, media_id: str) -> None:
-        self.workspace.run_timeline(AddMediaToTimeline(media_id))
+        document = self.workspace.document
+        if document is not None:
+            playhead = self.editor_screen.timeline_panel.view.playhead
+            self.workspace.run_timeline(add_media_command(document.project, media_id, playhead))
 
     # --- importação ---
     def import_media(self) -> None:

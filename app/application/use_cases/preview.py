@@ -1,8 +1,10 @@
 """O que o preview mostra em cada quadro da timeline (sem Qt).
 
-Regras: aparece o clipe de vídeo da trilha de cima (a última trilha de vídeo); o som é o
-do áudio vinculado a ele (um player toca uma faixa de cada vez: mixar várias é só na
-exportação). Sem vídeo no quadro, toca o primeiro clipe de áudio; sem nada, é um vazio.
+Regras: aparece o clipe de vídeo da trilha de cima (a última trilha de vídeo); o som
+principal é o do áudio vinculado a ele, no mesmo player. Sem vídeo no quadro, toca o primeiro
+clipe de áudio; sem nada, é um vazio. Um segundo player toca um áudio extra (Etapa 5.3): de
+preferência o de outro arquivo (ex.: música embaixo do vídeo), senão outra faixa da mesma
+gravação (ex.: microfone). Um terceiro som só se ouve na exportação, que mistura todos.
 """
 
 from dataclasses import dataclass
@@ -72,6 +74,50 @@ def preview_at(project: AceClipProject, frame: int) -> PreviewSource | None:
     if audio is None:
         return None
     return _source(media[audio.media_id], audio, audio, has_picture=False)
+
+
+def extra_audio_at(project: AceClipProject, frame: int) -> PreviewSource | None:
+    """O áudio que o segundo player toca no quadro, além do som principal."""
+    timeline = project.timeline
+    shown = clip_at(timeline, TrackKind.VIDEO, frame, topmost=True)
+    audible = [
+        clip
+        for track in timeline.tracks
+        if track.kind is TrackKind.AUDIO and not track.hidden and not track.muted
+        for clip in track.clips
+        if clip.start <= frame < clip.end
+    ]
+    if shown is not None:
+        main = next(
+            (c for c in audible if shown.link_id is not None and c.link_id == shown.link_id),
+            None,
+        )
+    else:
+        main = audible[0] if audible else None
+    others = [clip for clip in audible if clip is not main]
+    if not others:
+        return None
+    main_media = (shown or main).media_id
+    # outro arquivo (música) antes de outra faixa da mesma gravação (microfone)
+    extra = min(others, key=lambda c: c.media_id == main_media)
+    return _source(project.media_by_id[extra.media_id], extra, extra, has_picture=False)
+
+
+def preview_sources_at(
+    project: AceClipProject, frame: int, *, two_players: bool
+) -> tuple[PreviewSource | None, PreviewSource | None]:
+    """(player do vídeo, segundo player). Com dois players, um trecho sem vídeo toca o
+    áudio no segundo: a música não troca de player nos buracos do vídeo nem depois dele,
+    e o player do vídeo só pausa, sem trocar de arquivo."""
+    if not two_players:
+        return preview_at(project, frame), None
+    if clip_at(project.timeline, TrackKind.VIDEO, frame, topmost=True) is None:
+        audio = clip_at(project.timeline, TrackKind.AUDIO, frame, topmost=False)
+        if audio is None:
+            return None, None
+        source = _source(project.media_by_id[audio.media_id], audio, audio, has_picture=False)
+        return None, source
+    return preview_at(project, frame), extra_audio_at(project, frame)
 
 
 def next_boundary(timeline: Timeline, frame: int) -> int:

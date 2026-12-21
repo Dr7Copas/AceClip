@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+### Fase 5 — Etapa 5.3 (música no preview)
+- O preview toca a música junto com o vídeo: um segundo player, só de som, segue o mesmo relógio. Os cortes e os buracos do vídeo, e o trecho depois do fim do vídeo, não fazem a música pular nem trocar de player; ela só é corrigida se se afastar mais de 80 ms do relógio (no máximo uma vez a cada 3 s; a primeira correção depois de abrir o arquivo não espera). Num teste com os players reais, com a música abrindo já tocando, ela ficou 16 ms do relógio depois de 3 s.
+- Silenciar a trilha do jogo deixa só a música; volume, fades e silenciar da trilha da música valem no preview.
+- **Adicionar à timeline** de um arquivo só de áudio põe a música no cursor, numa trilha de áudio livre (ou numa nova), embaixo do vídeo, em vez de ir para o fim da timeline.
+- O preview agora toca até dois áudios: com jogo e microfone em faixas separadas (sem música), o microfone também passa a tocar no preview. Com música, ela tem preferência; um terceiro áudio só se ouve na exportação.
+- A exportação dessa montagem (vídeo e música embaixo, começando no meio) foi conferida.
+- 25 novos testes, incluindo os dois players reais do Qt tocando vídeo e música juntos.
+
 ### Fase 5 — Etapa 5.2 (mapa da música)
 - **Analisar música (andamento e batidas)** no menu de cada mídia da lista: roda em segundo plano, com progresso e "Cancelar análise", e mostra o andamento e o número de batidas ("~120 BPM · 406 batidas"). Fica em cache: a segunda vez é imediata. Aceita até 60 minutos de áudio (1 hora leva ~47 s).
 - A análise usa só o FFmpeg e Python, sem biblioteca nova, com os mesmos resultados da medição da 5.1. Drops e início do compasso são calculados, mas ainda não aparecem: faltam conferir com músicas reais.

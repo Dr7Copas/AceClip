@@ -8,6 +8,7 @@ from itertools import pairwise
 import pytest
 
 from app.application.commands.timeline import (
+    AddAudioAtCursor,
     AddMediaToTimeline,
     SetAnimation,
     SetColor,
@@ -434,3 +435,21 @@ def test_speed_transition_and_keyframes_combined_follow_source_time(binaries, ma
     assert middle == pytest.approx((low + high) / 2, abs=4)
     loss = mean_volume(binaries, output, 2.5, 0.5) - mean_volume(binaries, output, 3.4, 0.5)
     assert loss == pytest.approx(12.0, abs=1.5)
+
+
+def test_music_under_a_silent_video_starts_at_its_place(binaries, make, tmp_path):
+    """A montagem da 5.3: vídeo sem som e música embaixo, começando em 1 s."""
+    video = make(
+        "jogo.mp4", *lavfi("color=c=gray:size=320x240:rate=30"), *lavfi("anullsrc=r=48000"),
+        "-t", "3", "-c:v", "libx264", "-c:a", "aac",
+    )  # fmt: skip
+    song = make("musica.wav", *lavfi("sine=frequency=440:duration=2"))
+    project = project_with(
+        binaries, [(video, 90)], rate=FrameRate.FPS_30, resolution=Resolution.HD_720
+    )
+    music = FFprobeMediaProber(binaries.ffprobe).probe(song)
+    project.add_media(music)
+    execute(project, AddAudioAtCursor(music.media_id, 30))
+    output = export(binaries, project, tmp_path / "edit.mp4")
+    assert mean_volume(binaries, output, 0.1, 0.7) < -60  # antes da música: silêncio
+    assert mean_volume(binaries, output, 1.3, 1.2) > -30  # a música toca

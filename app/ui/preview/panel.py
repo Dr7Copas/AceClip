@@ -19,7 +19,10 @@ from app.domain.timing import frames_to_seconds
 from app.ui.formatting import format_clock
 from app.ui.style import ACCENT, HEADING_STYLE, MUTED, MUTED_STYLE
 
-PREVIEW_NOTE = "Aproximado: pode engasgar nos cortes e toca uma faixa de áudio."
+PREVIEW_NOTE = (
+    "Aproximado: pode engasgar nos cortes e toca até dois áudios ao mesmo tempo "
+    "(o do vídeo e mais um, como uma música)."
+)
 
 
 class PreviewPanel(QWidget):

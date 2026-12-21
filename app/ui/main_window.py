@@ -69,6 +69,7 @@ from app.ui.music import BeatsController, MontageController, MusicController
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.captions import LiveCaptions
 from app.ui.preview.exact import ExactFrames
+from app.ui.preview.video_lane import VideoLane
 from app.ui.screens import EditorScreen, StartScreen
 from app.ui.style import WINDOW_STYLESHEET
 from app.ui.tasks import TaskRunner
@@ -184,7 +185,10 @@ class MainWindow(QMainWindow):
             self._thumbnails, self._thumbnail_runner, self.editor_screen.media_panel, self
         )
 
-        self._preview_player = preview_player or QtPreviewPlayer(self)
+        # dois players de vídeo: o próximo trecho fica aberto enquanto o atual toca
+        self._preview_player = preview_player or VideoLane(
+            QtPreviewPlayer(self), QtPreviewPlayer(self)
+        )
         if preview_audio_player is None and preview_player is None:  # testes injetam os dois
             preview_audio_player = QtPreviewPlayer(self, video=False)
         self.preview = PreviewController(

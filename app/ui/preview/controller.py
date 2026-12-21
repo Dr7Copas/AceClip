@@ -3,25 +3,32 @@
 Quem manda no tempo é um relógio próprio, nunca a posição do player: assim não há
 realimentação (player → cursor → player) e vazios entre clipes funcionam sozinhos. O player
 é carregado quando o clipe muda e corrigido só se se afastar do relógio.
+
+Com uma ``VideoLane`` (dois players), o próximo trecho fica aberto na reserva enquanto o atual
+toca, e um timer troca os players exatamente no quadro do corte.
 """
 
 import logging
+import math
 import time
 from collections.abc import Callable
 from fractions import Fraction
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 
 from app.application.use_cases import PreviewSource, preview_sources_at
+from app.application.use_cases.preview import next_boundary
 from app.domain.project import AceClipProject
 from app.domain.timing import frames_to_seconds, seconds_to_frames
 from app.ui.preview.audio_lane import AudioLane
 from app.ui.preview.player import PreviewPlayer
+from app.ui.preview.video_lane import VideoLane
 
 TICK_MS = 30
 DRIFT_LIMIT_MS = 250
 CORRECTION_COOLDOWN_MS = 700
 SEEK_DEBOUNCE_MS = 25
+CONTINUOUS_MS = 50  # o próximo trecho continua o atual (mesmo arquivo): sem reserva
 
 NOTHING = ""
 MISSING = "Arquivo não encontrado"
@@ -74,6 +81,13 @@ class PreviewController(QObject):
         self._seek_timer.setSingleShot(True)
         self._seek_timer.setInterval(SEEK_DEBOUNCE_MS)
         self._seek_timer.timeout.connect(self.refresh)
+        self._lane = player if isinstance(player, VideoLane) else None
+        self._boundary = -1  # próximo corte já preparado
+        self._floor = 0  # o relógio não volta para antes de um corte já trocado
+        self._boundary_timer = QTimer(self)
+        self._boundary_timer.setSingleShot(True)
+        self._boundary_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._boundary_timer.timeout.connect(self._on_boundary)
 
     # --- estado externo ---
     def set_project(self, project: AceClipProject | None) -> None:
@@ -82,6 +96,7 @@ class PreviewController(QObject):
             return
         self._project = project
         self.frame = min(self.frame, project.timeline.duration)
+        self._forget_next()  # a timeline mudou: o próximo corte pode ser outro
         self.schedule_refresh()
 
     def set_frame(self, frame: int) -> None:
@@ -89,6 +104,7 @@ class PreviewController(QObject):
         if frame == self.frame:
             return
         self.frame = frame
+        self._forget_next()
         if self.playing:
             self._restart_clock()
             self.refresh()
@@ -99,6 +115,7 @@ class PreviewController(QObject):
         """Para tudo e solta o arquivo (projeto fechado, trocado ou sem clipes)."""
         self.pause()
         self._seek_timer.stop()
+        self._forget_next()
         if self._extra is not None:
             self._extra.clear()
         if self._loaded_path is not None:
@@ -132,6 +149,7 @@ class PreviewController(QObject):
             return
         self.playing = False
         self._timer.stop()
+        self._forget_next()
         self._player.pause()
         if self._extra is not None:
             self._extra.pause()
@@ -144,7 +162,9 @@ class PreviewController(QObject):
             return
         rate = self._project.frame_rate
         elapsed = self._now_ms() - self._start_ms
-        frame = self._start_frame + seconds_to_frames(Fraction(elapsed, 1000), rate)
+        frame = max(
+            self._start_frame + seconds_to_frames(Fraction(elapsed, 1000), rate), self._floor
+        )
         end = self._project.timeline.duration
         # quanto o relógio passou do início do quadro: o áudio extra mira o instante exato
         self._clock_extra_ms = (
@@ -201,10 +221,16 @@ class PreviewController(QObject):
         target = int(source.seconds_at(frame, self._project.frame_rate) * 1000)
         previous, self._source = self._source, source
         new_file = source.media.path != self._loaded_path
-        if new_file:
-            self._player.load(source.media.path)
-            self._loaded_path = source.media.path
         changed = new_file or previous is None or _segment(previous) != _segment(source)
+        took = (
+            self.playing
+            and changed
+            and self._lane is not None
+            and self._lane.take(source.media.path, target)
+        )
+        if new_file and not took:
+            self._player.load(source.media.path)
+        self._loaded_path = source.media.path
         if changed:
             self._player.set_audio_track(source.audio_track)
             self._player.set_rate(float(source.speed))
@@ -214,7 +240,11 @@ class PreviewController(QObject):
             self._player.set_volume(level)
         self.message_changed.emit(None if source.has_picture else AUDIO_ONLY)
 
-        if not self.playing:
+        if self.playing and self._lane is not None:
+            self._prepare_next(frame, source)
+        if took:  # a reserva já estava parada no quadro certo e já começou a tocar
+            self._corrected_ms = self._now_ms()
+        elif not self.playing:
             self._player.seek(target)
             self._player.pause()
         elif (
@@ -236,8 +266,50 @@ class PreviewController(QObject):
         self._corrected_ms = self._now_ms()
 
     def _restart_clock(self) -> None:
-        self._start_frame = self.frame
+        self._start_frame = self._floor = self.frame
         self._start_ms = self._corrected_ms = self._now_ms()
+
+    # --- reserva (dois players) ---
+    def _prepare_next(self, frame: int, current: PreviewSource) -> None:
+        """Abre na reserva o trecho do próximo corte e marca a hora exata da troca."""
+        project, lane = self._project, self._lane
+        boundary = next_boundary(project.timeline, frame)
+        if boundary == self._boundary:
+            return
+        self._boundary = boundary
+        if boundary >= project.timeline.duration:
+            self._boundary_timer.stop()
+            lane.drop_preload()
+            return
+        rate = project.frame_rate
+        clock = self._start_ms + float(frames_to_seconds(boundary - self._start_frame, rate)) * 1000
+        self._boundary_timer.start(max(0, math.ceil(clock - self._now_ms()) + 1))
+        upcoming = preview_sources_at(project, boundary, two_players=self._extra is not None)[0]
+        if (
+            upcoming is None
+            or self._is_missing(upcoming.media.media_id)
+            or upcoming.media.path == self._failed_path
+        ):
+            lane.drop_preload()
+            return
+        target = int(upcoming.seconds_at(boundary, rate) * 1000)
+        continuing = int(current.seconds_at(boundary, rate) * 1000)
+        if upcoming.media.path == current.media.path and abs(target - continuing) < CONTINUOUS_MS:
+            lane.drop_preload()  # o player ativo só segue tocando
+            return
+        lane.preload(upcoming.media.path, target, upcoming.audio_track, float(upcoming.speed))
+
+    def _on_boundary(self) -> None:
+        if not self.playing or self._project is None:
+            return
+        self._floor = max(self._floor, self._boundary)
+        self.tick()
+
+    def _forget_next(self) -> None:
+        self._boundary = -1
+        self._boundary_timer.stop()
+        if self._lane is not None:
+            self._lane.drop_preload()
 
 
 def _segment(source: PreviewSource) -> tuple:

@@ -2,6 +2,13 @@
 
 ## Não lançado
 
+### Fase 5 — Pré-carregamento do preview (entre a 5.7 e a 5.8)
+- O preview abre o próximo trecho num segundo player enquanto o atual toca e troca os dois exatamente no corte. Numa montagem cortada a cada meio segundo, a imagem chegava ~220 ms atrasada em cada corte (mediana com gravações reais, com ~100 ms de tela preta; abrir o arquivo e buscar a posição); agora chega em ~25 ms, pior caso ~47 ms. Vale também para cortes dentro da mesma gravação.
+- Se o próximo trecho não ficar pronto a tempo, o preview faz como antes (abre no player principal). Pausar, mover o cursor ou editar a timeline descarta o que estava preparado.
+- Custo: ~190 MB a mais de memória com vídeos 1080p (dois decodificadores).
+- Zoom, enquadramento, cor animada e transições continuam aparecendo só com o preview pausado e na exportação.
+- 6 novos testes, incluindo um com players reais: numa montagem de 12 cortes de meio segundo, todos os cortes aparecem a tempo e os dois arquivos são soltos no fim.
+
 ### Fase 5 — Etapa 5.7 (estilos e variações)
 - Estilo da montagem no diálogo: cortes secos, pulso (o zoom sobe 8% em cada batida e volta em 6 quadros) ou impacto (pulso e um fade curto nas batidas mais fortes do trecho da música na timeline, no máximo um a cada 3 cortes). Cortar a cada 1, 2 ou 4 batidas continua uma opção à parte.
 - "Nova variação da montagem" (menu da lista de mídia): a mesma montagem com outra ordem dos clipes e outros trechos de cada clipe (mesmo com um clipe só), no lugar da anterior, num passo de desfazer. Edições feitas à mão nos clipes da montagem se perdem na variação (Desfazer as traz de volta). Montar de novo pelo diálogo também troca a anterior em vez de empilhar, se ela estiver inteira na timeline e for da mesma música; a montagem de outra música não é tocada.

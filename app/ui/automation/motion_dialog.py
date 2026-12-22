@@ -22,8 +22,8 @@ from app.ui.automation.silence_dialog import RECALCULATE_MS, muted_label, second
 from app.ui.automation.voice_dialog import spin_box
 
 HINT = (
-    "Os trechos em dourado na timeline são onde a imagem se mexe. O efeito aparece com o vídeo "
-    "pausado e na exportação, ainda não durante o play. Corte os vídeos e mude o formato do "
+    "Os trechos em dourado na timeline são onde a imagem se mexe. Durante o play, o efeito "
+    "aparece assim que o AceClip termina de preparar o trecho. Corte os vídeos e mude o formato do "
     "projeto antes; se mudar depois, refaça com “Substituir” marcado."
 )
 

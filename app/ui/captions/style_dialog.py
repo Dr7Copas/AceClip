@@ -55,8 +55,8 @@ BACKGROUNDS = (("Contorno preto", CaptionBackground.OUTLINE),
                ("Só uma sombra", CaptionBackground.NONE))  # fmt: skip
 FONT_NOTE = (
     "Anton vem com o AceClip. Impact, Arial Black, Segoe UI Black e Bahnschrift são fontes "
-    "do Windows. As suas entram pela Biblioteca (Fontes). O preview pausado e a exportação "
-    "mostram o estilo; tocando, a faixa abaixo do vídeo só mostra o texto."
+    "do Windows. As suas entram pela Biblioteca (Fontes). Tocando, enquanto um trecho "
+    "ainda está sendo preparado, a faixa abaixo do vídeo mostra só o texto, sem o estilo."
 )
 
 

@@ -21,7 +21,7 @@ from app.domain.export.plan import (
 )
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
-from app.domain.project import AceClipProject
+from app.domain.project import AceClipProject, Resolution
 from app.domain.timeline import Clip, TrackKind
 from app.domain.timing import frames_to_seconds
 
@@ -228,15 +228,29 @@ def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     clip = clip_at(project.timeline, TrackKind.VIDEO, frame, topmost=True)
     if clip is None:  # legenda de um clipe só de áudio aparece sobre a tela preta
         return plan(VideoSegment(1), 1, 0) if showing or pictures else None
-    offset = frame - clip.start
-    colored = any(v.base or v.keyframes for v in (clip.brightness, clip.contrast, clip.saturation))
-    fading = offset < clip.fade_in or clip.duration - offset <= clip.fade_out
-    video = project.media_by_id[clip.media_id].info.video
+    segment = _segment(project.media_by_id[clip.media_id], clip, frame, 1, project.frame_rate)
+    different = looks_different(segment, project.resolution) or fades_at(segment, 0, 1)
+    return plan(segment, 1, 0) if different or showing or pictures else None
+
+
+def looks_different(segment: VideoSegment, size: Resolution) -> bool:
+    """O player mostra este trecho diferente da exportação do começo ao fim (cor, zoom ou
+    posição, ou as bordas pretas de um vídeo de outra proporção)."""
+    if segment.media is None:
+        return False
+    video = segment.media.info.video
     width, height = video.display_size if video is not None else (0, 1)
-    size = project.resolution
-    # proporção diferente da tela: o player não mostra as bordas pretas da exportação
-    other_shape = width * size.height != height * size.width
-    if not (colored or fading or clip.framed or other_shape or showing or pictures):
-        return None
-    source = project.media_by_id[clip.media_id]
-    return plan(_segment(source, clip, frame, 1, project.frame_rate), 1, 0)
+    return (
+        bool(segment.brightness or segment.contrast or segment.saturation)
+        or bool(segment.brightness_keys or segment.contrast_keys or segment.saturation_keys)
+        or segment.framed
+        or width * size.height != height * size.width
+    )
+
+
+def fades_at(segment: VideoSegment, first: int, last: int) -> bool:
+    """Algum dos quadros [first, last) do trecho está num fade do clipe."""
+    if segment.media is None:
+        return False
+    start, end = segment.offset + first, segment.offset + last
+    return start < segment.fade_in or segment.clip_frames - end < segment.fade_out

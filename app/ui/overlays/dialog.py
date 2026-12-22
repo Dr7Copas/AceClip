@@ -33,8 +33,8 @@ POSITIONS = (
     ("Embaixo, à direita", OverlayPosition.BOTTOM_RIGHT),
 )  # fmt: skip
 NOTE = (
-    "Aparece no preview pausado e na exportação; tocando, o preview não mostra. Fica nos "
-    "quadros escolhidos mesmo se os clipes mudarem de lugar."
+    "Durante o play, aparece assim que o trecho fica preparado. Fica nos quadros "
+    "escolhidos mesmo se os clipes mudarem de lugar."
 )
 
 

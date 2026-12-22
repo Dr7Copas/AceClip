@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.9 (Efeitos durante o play)
+- Cor, zoom, tremida, fades, transições, legendas com estilo, textos e imagens por cima agora aparecem **com o vídeo tocando**. O AceClip prepara em segundo plano os próximos 30 segundos; enquanto um trecho não fica pronto, aparece o vídeo original, e o play nunca espera.
+- Caixa **Efeitos ao tocar** no preview, para desligar num computador lento. O vídeo exportado não muda.
+- Os trechos preparados ficam no cache, com limite de 512 MB, e saem em Limpar cache.
+
 ### Fase 9 — Etapa 9.7 (Sons nos cortes)
 - Botão **Sons nos cortes…** na timeline: escolha um som da Biblioteca, ou vários para se alternarem, e onde (todos os cortes, só com ou só sem transição, marcadores). Há busca, categorias, favoritos, Ouvir, volume, tempo mínimo entre sons e ajuste fino.
 - O **ponto forte** do som cai em cima do corte: um whoosh começa antes, um impacto começa nele. Sons sem esse ponto informado começam no corte.

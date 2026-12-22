@@ -156,6 +156,19 @@ class PreviewController(QObject):
         self.playing_changed.emit(False)
         self.state_changed.emit(self._project, self.frame, False)  # ex.: pedir o quadro exato
 
+    def picture_offset_ms(self) -> float:
+        """Quanto a imagem do player está à frente do começo do quadro atual, em tempo de
+        tela (parado, zero). Sem vídeo original no quadro, vale o relógio."""
+        source = self._source
+        if not self.playing or self._project is None:
+            return 0.0
+        if source is None or not source.has_picture or not self._player.is_ready():
+            return self._clock_extra_ms
+        expected = float(source.seconds_at(self.frame, self._project.frame_rate)) * 1000
+        offset = (self._player.position() - expected) / float(source.speed)
+        # longe disso o player ainda está trocando de trecho: a posição não quer dizer nada
+        return offset if abs(offset) <= DRIFT_LIMIT_MS else self._clock_extra_ms
+
     # --- relógio ---
     def tick(self) -> None:
         if not self.playing or self._project is None:

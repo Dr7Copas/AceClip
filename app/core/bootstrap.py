@@ -63,6 +63,7 @@ class AppContext:
     thumbnail_tasks: TaskManager
     waveforms: WaveformProvider | None
     visual_tasks: TaskManager
+    effect_tasks: TaskManager
     export: ExportService
     export_tasks: TaskManager
     highlights: HighlightFinder
@@ -239,6 +240,7 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         thumbnail_tasks=TaskManager(max_workers=1),  # não disputa com importação e recentes
         waveforms=media.waveforms,
         visual_tasks=TaskManager(max_workers=1),  # ondas e tiras: não atrasam miniaturas
+        effect_tasks=TaskManager(max_workers=1),  # trechos do preview: não atrasam o resto
         export=media.export,
         highlights=media.highlights,
         analysis_tasks=TaskManager(max_workers=1),  # longa (~3 min por hora de vídeo, na GPU)

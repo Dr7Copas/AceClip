@@ -75,6 +75,7 @@ from app.ui.models import ModelsController, ModelsDialog
 from app.ui.overlays.wiring import build_overlays
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.captions import LiveCaptions
+from app.ui.preview.effects_wiring import build_effect_preview
 from app.ui.preview.exact import ExactFrames
 from app.ui.preview.video_lane import VideoLane
 from app.ui.project_io import ProjectIo
@@ -142,6 +143,9 @@ class MainWindow(QMainWindow):
         model_tasks: TaskManager | None = None,
         library: LibraryUseCases | None = None,
         stills_folder: Path | None = None,
+        effects_folder: Path | None = None,
+        effects_lane: VideoLane | None = None,
+        effect_tasks: TaskManager | None = None,
         cache: CacheStore | None = None,
         ask_clear_cache: AskClear = ask_clear_with_dialog,
         recovery: RecoveryStore | None = None,
@@ -261,6 +265,7 @@ class MainWindow(QMainWindow):
         )
         self._connect_exact_frames(stills_folder)
         self._create_status_bar()
+        self._connect_effects(effects_folder, effects_lane, TaskRunner(effect_tasks or tasks, self))
         self._create_actions()
         self._create_top_bar()
         self._connect_start_screen()
@@ -299,6 +304,19 @@ class MainWindow(QMainWindow):
         self.preview.state_changed.connect(self.live_captions.update)
         self.live_captions.text_changed.connect(panel.show_caption)
         self.live_captions.available_changed.connect(panel.set_captions_available)
+
+    def _connect_effects(self, folder, lane: VideoLane | None, runner: TaskRunner) -> None:
+        """Efeitos com o vídeo tocando (sem pasta de cache, só pausado)."""
+        self.effects = None
+        if folder is None:
+            return
+        self.effects = build_effect_preview(
+            self.preview, self._preview_player,
+            lane or VideoLane(QtPreviewPlayer(self), QtPreviewPlayer(self)),
+            self.editor_screen.preview_panel, self._export, runner, folder,
+            suspended=lambda: self.exporter.busy, parent=self,
+        )  # fmt: skip
+        self.exporter.changed.connect(self.effects.preparer.pump)
 
     # --- exportação ---
     def _create_status_bar(self) -> None:

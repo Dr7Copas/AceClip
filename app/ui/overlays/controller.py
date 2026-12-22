@@ -123,9 +123,7 @@ class OverlaysController(QObject):
             return False
         if not self._workspace.set_overlays(label, with_added(document.project.overlays, chosen)):
             return False
-        self.panel.set_status(
-            f"“{chosen.name}” por cima do vídeo. Aparece no preview pausado e na exportação."
-        )
+        self.panel.set_status(f"“{chosen.name}” por cima do vídeo.")
         return True
 
     def _window(self) -> tuple[int, int]:

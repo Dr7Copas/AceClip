@@ -17,11 +17,12 @@ def test_the_real_window_has_phase7_wired(qtbot, tmp_path, prompts, isolated_log
         assert window.clear_cache_action.isEnabled()
         assert window.recovery.timer.isActive()
         assert window.cache.available
+        assert window.effects is not None and window.effects.enabled
     finally:
         prompts.default_unsaved_answer = CloseDecision.DISCARD
         for manager in (context.tasks, context.thumbnail_tasks, context.visual_tasks,
                         context.analysis_tasks, context.export_tasks,
-                        context.model_tasks):  # fmt: skip
+                        context.model_tasks, context.effect_tasks):  # fmt: skip
             manager.shutdown(wait=True, timeout=10)
 
 
@@ -43,5 +44,5 @@ def test_help_about_shows_the_licenses_folder(qtbot, tmp_path, prompts, isolated
         prompts.default_unsaved_answer = CloseDecision.DISCARD
         for manager in (context.tasks, context.thumbnail_tasks, context.visual_tasks,
                         context.analysis_tasks, context.export_tasks,
-                        context.model_tasks):  # fmt: skip
+                        context.model_tasks, context.effect_tasks):  # fmt: skip
             manager.shutdown(wait=True, timeout=10)

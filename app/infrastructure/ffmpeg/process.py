@@ -33,12 +33,16 @@ TERMINATE_TIMEOUT_SECONDS = 3.0
 # Evita abrir uma janela de console por comando quando o app roda como GUI (--windowed).
 _CREATION_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
 
+# Trabalho que não pode atrapalhar o que está tocando.
+_LOW_PRIORITY = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+
 
 def run_command(
     args: Sequence[str],
     timeout: float,
     check_cancelled: CancelCheck | None = None,
     cwd: Path | None = None,
+    low_priority: bool = False,
 ) -> CommandResult:
     """Executa ``args`` (lista de argumentos, nunca string de shell) e captura a saída.
 
@@ -54,7 +58,7 @@ def run_command(
             text=True,
             encoding="utf-8",
             errors="replace",
-            creationflags=_CREATION_FLAGS,
+            creationflags=_CREATION_FLAGS | (_LOW_PRIORITY if low_priority else 0),
             cwd=cwd,
         )
     except OSError as error:

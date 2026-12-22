@@ -103,7 +103,7 @@ class FramingSection(QWidget):
         form.addRow(holder)
         self.hint = QLabel(
             "Foco: o ponto da imagem que fica no centro da tela. "
-            "O enquadramento aparece com o vídeo pausado e na exportação."
+            "Durante o play, aparece assim que o trecho fica preparado."
         )
         self.hint.setStyleSheet(MUTED_STYLE)
         self.hint.setWordWrap(True)

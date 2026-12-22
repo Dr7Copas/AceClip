@@ -16,7 +16,7 @@ Feito em 2026-12-22, a partir do pedido do usuário. **Nada daqui está pronto p
 | Registro de licenças | Avisos de terceiros do programa; catálogo de modelos com licença e SHA-256 | Registro por recurso importado |
 
 ### Limites encontrados no código
-- **O preview tocando é aproximado:** transições aparecem como corte seco, e cor, zoom, enquadramento, fades de imagem, textos e imagens por cima só aparecem com o vídeo pausado ou na exportação. É a maior diferença para o CapCut e fica pior a cada efeito novo; por isso há uma etapa só para isso antes dos efeitos visuais.
+- **O preview tocando é aproximado:** transições aparecem como corte seco, e cor, zoom, enquadramento, fades de imagem, textos e imagens por cima só aparecem com o vídeo pausado ou na exportação. É a maior diferença para o CapCut e fica pior a cada efeito novo; por isso há uma etapa só para isso antes dos efeitos visuais (resolvido na 9.9).
 - **Apagar não fecha o espaço:** não havia corte que puxasse o resto da timeline (resolvido na 9.3 para os silêncios e na 9.4 para os clipes).
 - **A detecção de silêncio atual não serve direto:** usa -45 dB e 1,5 s fixos e só mede arquivos com uma faixa de áudio. Gravações com jogo e microfone separados ficam sem silêncios. O corte precisa de análise própria, sem mexer na do Gameplay.
 - **O volume para em 200% (cerca de +6 dB):** não basta para levantar uma voz muito baixa.
@@ -76,14 +76,14 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | 9.3 ✅ | **Cortar silêncios** (limite, duração mínima, margem e faixa de áudio, com prévia dos cortes) e o corte que fecha o espaço | Exportar arquivo com uma faixa e com jogo + microfone; sincronia medida; música, trilhas travadas, sobreposições e marcadores no lugar certo |
 | 9.4 ✅ | **Cortes rápidos** (apagar à esquerda ou à direita do cursor, apagar fechando) e **atalhos definidos pelo usuário** | Teclas reais; conflitos de atalho recusados |
 | 9.5 ✅ | **Abaixar a música na fala** e nivelar a voz | Níveis medidos no arquivo exportado |
-| 9.6 ✅ | **Zoom automático e tremida** nos cortes ou falas fortes, com intensidade | Quadros exportados comparados; até a 9.9, só aparece pausado ou na exportação |
+| 9.6 ✅ | **Zoom automático e tremida** nos cortes ou falas fortes, com intensidade | Quadros exportados comparados |
 | 9.7 ✅ | **Sons nos cortes** (regras e volume escolhidos) e mais sons gerados | Posição do som no arquivo exportado |
 | 9.8 | Instalador **1.1.0** com o Bloco A | Testes do executável e do instalador |
 
 ### Bloco B — Preview e formato novo (uma só versão nova do projeto)
 | Etapa | Entrega |
 |---|---|
-| 9.9 | **Preview que mostra os efeitos tocando** (trechos preparados em segundo plano) |
+| 9.9 ✅ | **Preview que mostra os efeitos tocando** (trechos preparados em segundo plano) |
 | 9.10 | Formato v10 com migração: efeitos por clipe, LUT, vídeos por cima, transições novas e legendas animadas. A 1.0.0 não abrirá projetos salvos nele |
 | 9.11 | Transições novas (chicote, giro, glitch, RGB, flash, luz, distorção) com amostra visual e aplicação em lote |
 | 9.12 | Legendas animadas: palavra por palavra, salto, batida, tremida, zoom, digitação, neon, mínima; tamanho, posição, sombra, espaçamento, velocidade e intensidade |

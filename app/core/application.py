@@ -63,6 +63,8 @@ def create_main_window(context: AppContext) -> MainWindow:
         model_tasks=context.model_tasks,
         library=context.library,
         stills_folder=context.paths.cache_dir / "preview_frames",
+        effects_folder=context.paths.cache_dir / "preview_effects",
+        effect_tasks=context.effect_tasks,
         cache=context.cache,
         recovery=context.recovery,
         licenses_folder=licenses_folder(),
@@ -89,6 +91,7 @@ def shutdown_services(context: AppContext) -> None:
         context.analysis_tasks,
         context.export_tasks,
         context.visual_tasks,
+        context.effect_tasks,
         context.thumbnail_tasks,
         context.tasks,
     )

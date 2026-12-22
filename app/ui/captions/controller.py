@@ -69,9 +69,7 @@ class CaptionsController(QObject):
         chosen = self._ask_style(document.project.caption_style, self.panel, self.user_fonts())
         if chosen is None or not self._workspace.set_caption_style(chosen):
             return False
-        self.panel.set_status(
-            "Estilo das legendas aplicado (aparece no preview pausado e na exportação)."
-        )
+        self.panel.set_status("Estilo das legendas aplicado.")
         return True
 
     @property

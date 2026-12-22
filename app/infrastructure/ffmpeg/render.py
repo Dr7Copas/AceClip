@@ -12,7 +12,6 @@ por cópia; se uma parte falhar pela placa, o vídeo inteiro é refeito pelo pro
 """
 
 import contextlib
-import hashlib
 import logging
 import os
 import shutil
@@ -27,6 +26,7 @@ from app.domain.export.plan import (
 )
 from app.infrastructure.ffmpeg.captions_ass import FONT_FILE, ass_document
 from app.infrastructure.ffmpeg.encoders import NVENC, PROCESSOR, VideoEncoder
+from app.infrastructure.ffmpeg.preview_render import plan_key, render_preview
 from app.infrastructure.ffmpeg.process import (
     CancelCheck,
     CommandError,
@@ -196,16 +196,7 @@ class FFmpegRenderer:
             f";\n[video]select=eq(n\\,{plan.still_index}),"
             "scale=w=960:h=540:force_original_aspect_ratio=decrease[still]"
         )
-        try:
-            # Estado atual dos arquivos (não o da importação): regravado gera outra imagem.
-            stats = [s.path.stat() for s in plan.media_sources()]
-            stats += [path.stat() for path in plan.user_files()]
-        except OSError as error:
-            raise RenderError("Arquivo de mídia inacessível.") from error
-        # o grafo só cita o arquivo de legendas: o conteúdo entra na chave
-        captions = ass_document(plan) if plan.burns_text else ""
-        identity = (inputs, filters, [(st.st_size, st.st_mtime_ns) for st in stats], captions)
-        key = hashlib.sha256(repr(identity).encode("utf-8")).hexdigest()[:32]
+        key = plan_key(plan, inputs, filters)
         target = folder / f"{key}.png"
         if target.is_file():
             return target
@@ -238,6 +229,14 @@ class FFmpegRenderer:
             with contextlib.suppress(OSError):
                 temporary.unlink(missing_ok=True)
         return target
+
+    def render_preview(
+        self, plan: RenderPlan, folder: Path, check_cancelled: CancelCheck | None = None
+    ) -> Path:
+        check_user_files(plan)
+        return render_preview(
+            self._ffmpeg, self._runner, self._captions, plan, folder, check_cancelled
+        )
 
     def render(
         self,

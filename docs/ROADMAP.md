@@ -44,7 +44,8 @@
   - 9.5 abaixar a música na fala e nivelar a voz ✅.
   - 9.6 zoom e tremida nos cortes e nos sons fortes ✅.
   - 9.7 sons da Biblioteca nos cortes e marcadores ✅.
-  - **Plano:** Bloco A, automações sem mudar o formato (9.8 instalador 1.1.0). Bloco B, preview dos efeitos e formato v10 (9.9 a 9.14: transições, legendas animadas, efeitos, fotos como clipes). Bloco C, presets `.acepreset` e biblioteca (9.15 a 9.20).
+  - 9.9 efeitos aparecendo com o vídeo tocando ✅ (feita antes da 9.8).
+  - **Plano:** Bloco A, automações sem mudar o formato (9.8 instalador 1.1.0). Bloco B, preview dos efeitos e formato v10 (9.10 a 9.14: transições, legendas animadas, efeitos, fotos como clipes). Bloco C, presets `.acepreset` e biblioteca (9.15 a 9.20).
   - 9.17 (antecipada, com a busca, os filtros e os favoritos da 9.16) biblioteca com 522 sons e 7 fontes de licença permissiva ✅ (`docs/ASSETS_FONTES.md`). Depois entraram 66 imagens transparentes da Brackeys ✅ (paradas). Falta: efeitos animados (dependem da 9.13) e importar pastas inteiras.
   - Sincronização com batidas volta como botão opcional na 9.19 (decisão do usuário, 2026-12-22), sem o Music Edits nem modelos prontos.
 

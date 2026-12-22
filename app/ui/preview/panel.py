@@ -5,6 +5,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
+    QCheckBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -17,11 +18,13 @@ from PySide6.QtWidgets import (
 from app.domain.frame_rate import FrameRate
 from app.domain.timing import frames_to_seconds
 from app.ui.formatting import format_clock
+from app.ui.preview.controller import AUDIO_ONLY, NOTHING
 from app.ui.style import ACCENT, HEADING_STYLE, MUTED, MUTED_STYLE
 
 PREVIEW_NOTE = (
-    "Aproximado: pode engasgar nos cortes e toca até dois áudios ao mesmo tempo "
-    "(o do vídeo e mais um, como uma música)."
+    "Com “Efeitos ao tocar”, os trechos com efeitos são preparados em segundo plano; até ficarem "
+    "prontos, aparece o vídeo original. Aproximado: pode engasgar nos cortes e toca até dois "
+    "áudios ao mesmo tempo (o do vídeo e mais um, como uma música)."
 )
 
 
@@ -29,6 +32,7 @@ class PreviewPanel(QWidget):
     play_toggled = Signal()
     start_requested = Signal()
     end_requested = Signal()
+    effects_toggled = Signal(bool)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -39,7 +43,24 @@ class PreviewPanel(QWidget):
         title = QLabel("Preview")
         title.setStyleSheet(HEADING_STYLE)
         title.setToolTip(PREVIEW_NOTE)
-        layout.addWidget(title)
+        header = QHBoxLayout()
+        header.addWidget(title)
+        header.addStretch()
+        self.effects_label = QLabel()
+        self.effects_label.setStyleSheet(MUTED_STYLE)
+        header.addWidget(self.effects_label)
+        self.effects_box = QCheckBox("Efeitos ao tocar")
+        self.effects_box.setChecked(True)
+        self.effects_box.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.effects_box.setToolTip(
+            "Mostra cor, zoom, transições, legendas e imagens com o vídeo tocando. O AceClip "
+            "prepara os próximos 30 segundos em segundo plano. Desligue se o computador ficar "
+            "lento; o vídeo exportado não muda."
+        )
+        self.effects_box.toggled.connect(self.effects_toggled)
+        self.effects_box.hide()  # só com os players de efeitos ligados
+        header.addWidget(self.effects_box)
+        layout.addLayout(header)
 
         self.message_label = QLabel()
         self.message_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -54,6 +75,8 @@ class PreviewPanel(QWidget):
         self._still: QPixmap | None = None
         self._video: QWidget | None = None
         self._showing_video = False
+        self._message: str | None = ""
+        self._effects = False  # o widget do vídeo está mostrando um trecho com efeitos
         # Legenda com o vídeo tocando, numa faixa abaixo dele: no Windows o vídeo do Qt é uma
         # janela nativa e nada desenhado por cima aparece. Pausado, o quadro exato já vem com
         # a legenda gravada, como na exportação.
@@ -107,6 +130,7 @@ class PreviewPanel(QWidget):
 
     def show_message(self, message: str | None) -> None:
         """``None`` mostra o vídeo; texto (mesmo vazio) cobre com tela preta e aviso."""
+        self._message = message
         self._showing_video = message is None and self._video is not None
         if not self._showing_video:
             self.message_label.setText(message or "")
@@ -132,16 +156,25 @@ class PreviewPanel(QWidget):
         self._caption = text
         self._refresh()
 
+    def set_effects_showing(self, showing: bool) -> None:
+        self._effects = showing
+        self._refresh()
+
+    def show_effects_status(self, text: str) -> None:
+        self.effects_label.setText(text)
+
     def _refresh(self) -> None:
-        if not self._showing_video:
+        # num vazio da timeline, um texto ou imagem por cima ainda aparece
+        effects = self._effects and self._message in (None, NOTHING, AUDIO_ONLY)
+        if not (self._showing_video or effects):
             self.stack.setCurrentWidget(self.message_label)
         elif self._still is not None:
             self.stack.setCurrentWidget(self.still_label)
             self._fit_still()
         else:
             self.stack.setCurrentWidget(self._video)
-        # pausado com o quadro exato, a legenda já está na imagem
-        self.caption_label.setText(self._caption if self._still is None else "")
+        # no quadro exato e nos trechos com efeitos, a legenda já está na imagem
+        self.caption_label.setText("" if self._still is not None or effects else self._caption)
 
     def _fit_still(self) -> None:
         if self._still is not None:

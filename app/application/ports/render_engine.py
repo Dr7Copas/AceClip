@@ -18,6 +18,13 @@ class RenderEngine(Protocol):
         """Imagem do (único) quadro do plano, em cache em ``folder``. Levanta ``RenderError``."""
         ...
 
+    def render_preview(
+        self, plan: RenderPlan, folder: Path, check_cancelled: Callable[[], None] | None = None
+    ) -> Path:
+        """Vídeo leve e sem som do plano, para o preview tocando, em cache em ``folder``.
+        Levanta ``RenderError``. Bloqueia: chamar fora da interface."""
+        ...
+
     def render(
         self,
         plan: RenderPlan,

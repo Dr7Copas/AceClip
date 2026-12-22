@@ -1,7 +1,8 @@
 """Tamanho, limite e limpeza do cache (Etapa 7.3).
 
 Dois grupos, pelo custo de refazer (medido na 7.1 com uma live de 114 min):
-- rápido: miniaturas (0,4 s), formas de onda (12 s) e quadros do preview (0,3 s);
+- rápido: miniaturas (0,4 s), formas de onda (12 s) e quadros do preview (0,3 s)
+  e trechos com efeitos (segundos cada; têm limite próprio);
 - demorado: transcrições (minutos na placa, mais de 1 h sem ela; guardam o texto das falas),
   leituras da imagem e das músicas e análises de destaques.
 
@@ -18,7 +19,7 @@ from pathlib import Path
 
 from app.domain.cache import CacheUsage
 
-QUICK_FOLDERS = ("thumbnails", "waveforms", "preview_frames")
+QUICK_FOLDERS = ("thumbnails", "waveforms", "preview_frames", "preview_effects")
 # "footage" e "music": de análises que saíram na 9.2; seguem na lista para poder limpá-las
 SLOW_FOLDERS = ("transcripts", "analysis", "footage", "music")
 CACHE_LIMIT_BYTES = 1024**3  # rede de segurança: pelos números da 7.1, quase nunca chega

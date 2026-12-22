@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from app.domain.captions import DEFAULT_CAPTION_STYLE, Caption, CaptionStyle
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
-from app.domain.music import BeatCorrection
 from app.domain.overlays import Overlay
 from app.domain.project.marker import Marker
 from app.domain.project.resolution import Resolution
@@ -25,6 +24,5 @@ class ProjectState:
     timeline: Timeline
     markers: tuple[Marker, ...] = ()
     captions: tuple[Caption, ...] = ()
-    beat_corrections: tuple[BeatCorrection, ...] = ()
     caption_style: CaptionStyle = DEFAULT_CAPTION_STYLE
     overlays: tuple[Overlay, ...] = ()

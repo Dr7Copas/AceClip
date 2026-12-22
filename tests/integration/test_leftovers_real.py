@@ -81,6 +81,5 @@ def test_app_start_cleans_in_background(tmp_path, isolated_logging):
             context.analysis_tasks,
             context.export_tasks,
             context.model_tasks,
-            context.footage_tasks,
         ):
             manager.shutdown(wait=True, timeout=10)

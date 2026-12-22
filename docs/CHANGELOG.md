@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.2 (retirada do Music Edits)
+- Saíram, a pedido do usuário: o cartão Music Edits, "Analisar música", "Ajustar batidas…", "Montar nas batidas…", "Nova variação da montagem" e o botão Batidas da timeline. A ideia dos modelos prontos também foi abandonada.
+- Continuam: músicas na timeline com volume, fades e forma de onda, os sons da biblioteca e o Gameplay Clips, sem mudança.
+- Projetos salvos antes continuam abrindo, com os cortes já feitos; só os ajustes de batida são ignorados.
+
 ### Fase 9 — Etapa 9.1 (Projeto de vídeo, Play/Pause e atalhos)
 - Tela inicial com três cartões: Projeto de vídeo (o editor livre, no lugar do botão Novo projeto), Gameplay Clips e Music Edits.
 - O botão do preview agora se chama Play e Pause.

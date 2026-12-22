@@ -58,12 +58,9 @@ def create_main_window(context: AppContext) -> MainWindow:
         export=context.export,
         export_tasks=context.export_tasks,
         highlights=context.highlights,
-        music=context.music,
         analysis_tasks=context.analysis_tasks,
         models=context.models,
         model_tasks=context.model_tasks,
-        footage=context.footage,
-        footage_tasks=context.footage_tasks,
         library=context.library,
         stills_folder=context.paths.cache_dir / "preview_frames",
         cache=context.cache,
@@ -88,7 +85,6 @@ def start_leftover_cleanup(context: AppContext) -> None:
 def shutdown_services(context: AppContext) -> None:
     """Cancela tarefas em andamento e espera um tempo limitado antes de sair."""
     managers = (
-        context.footage_tasks,
         context.model_tasks,
         context.analysis_tasks,
         context.export_tasks,

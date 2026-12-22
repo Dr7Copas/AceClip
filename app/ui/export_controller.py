@@ -73,7 +73,7 @@ class ExportController(QObject):
         if suggested is None:
             name = f"{safe_file_name(document.display_name)}.mp4"
             media = document.project.media
-            # projeto ainda não salvo (ex.: fluxo Music Edits): ao lado das mídias
+            # projeto ainda não salvo (ex.: fluxo Gameplay Clips): ao lado das mídias
             folder = (
                 document.path.parent
                 if document.path

@@ -40,12 +40,6 @@ class TimelinePanel(QWidget):
         self.snap_button.setCheckable(True)
         self.snap_button.setChecked(True)
         self.snap_button.setToolTip("Bordas grudam em outros clipes e no cursor (Alt: ignora)")
-        self.beats_button = QPushButton("Batidas")
-        self.beats_button.setCheckable(True)
-        self.beats_button.setChecked(True)
-        self.beats_button.setToolTip(
-            "Mostra as batidas das músicas analisadas e encaixa nelas (Alt: ignora)"
-        )
         self.marker_button = QPushButton("Marcador (M)")
         self.zoom_out_button = QPushButton("−")
         self.zoom_in_button = QPushButton("+")
@@ -60,7 +54,6 @@ class TimelinePanel(QWidget):
         bar.addWidget(self.delete_button)
         bar.addSpacing(12)
         bar.addWidget(self.snap_button)
-        bar.addWidget(self.beats_button)
         bar.addWidget(self.marker_button)
         bar.addSpacing(12)
         bar.addWidget(self.position_label)
@@ -75,7 +68,6 @@ class TimelinePanel(QWidget):
             self.split_button,
             self.delete_button,
             self.snap_button,
-            self.beats_button,
             self.marker_button,
             self.zoom_out_button,
             self.zoom_in_button,
@@ -104,7 +96,6 @@ class TimelinePanel(QWidget):
             lambda: self.view.marker_requested.emit(self.view.playhead)
         )
         self.snap_button.toggled.connect(self._set_snapping)
-        self.beats_button.toggled.connect(self._set_beats)
         self.zoom_in_button.clicked.connect(lambda: self._zoom(1))
         self.zoom_out_button.clicked.connect(lambda: self._zoom(-1))
         self._project: AceClipProject | None = None
@@ -122,10 +113,6 @@ class TimelinePanel(QWidget):
 
     def _set_snapping(self, enabled: bool) -> None:
         self.view.snapping_enabled = enabled
-
-    def _set_beats(self, enabled: bool) -> None:
-        self.view.beats.enabled = enabled
-        self.view.update()
 
     def set_history(self, undo: str | None, redo: str | None) -> None:
         """Nomes das próximas ações de desfazer/refazer (None = não há)."""

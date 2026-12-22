@@ -15,7 +15,6 @@ from app.domain.captions import DEFAULT_CAPTION_STYLE, Caption, CaptionStyle, so
 from app.domain.errors import DomainValidationError
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
-from app.domain.music import BeatCorrection, sorted_corrections
 from app.domain.overlays import Overlay, checked_overlays
 from app.domain.project.marker import Marker, sorted_markers
 from app.domain.project.resolution import Resolution
@@ -51,7 +50,6 @@ class AceClipProject:
     timeline: Timeline = field(default_factory=Timeline)
     markers: tuple[Marker, ...] = ()
     captions: tuple[Caption, ...] = ()
-    beat_corrections: tuple[BeatCorrection, ...] = ()
     caption_style: CaptionStyle = DEFAULT_CAPTION_STYLE
     overlays: tuple[Overlay, ...] = ()
 
@@ -72,7 +70,6 @@ class AceClipProject:
         validate_against_media(self.timeline, self.media_by_id, self.frame_rate)
         self.markers = sorted_markers(tuple(self.markers))
         self.captions = _checked_captions(tuple(self.captions), self.media_by_id)
-        self.beat_corrections = _checked_corrections(tuple(self.beat_corrections), self.media_by_id)
         if not isinstance(self.caption_style, CaptionStyle):
             raise DomainValidationError("caption_style precisa ser CaptionStyle")
         self.overlays = checked_overlays(tuple(self.overlays))
@@ -144,7 +141,6 @@ class AceClipProject:
             self.timeline,
             self.markers,
             self.captions,
-            self.beat_corrections,
             self.caption_style,
             self.overlays,
         )
@@ -160,9 +156,6 @@ class AceClipProject:
         captions = _checked_captions(
             tuple(state.captions), {source.media_id: source for source in media}
         )
-        corrections = _checked_corrections(
-            tuple(state.beat_corrections), {source.media_id: source for source in media}
-        )
         if not isinstance(state.caption_style, CaptionStyle):
             raise DomainValidationError("caption_style precisa ser CaptionStyle")
         overlays = checked_overlays(tuple(state.overlays))
@@ -171,7 +164,6 @@ class AceClipProject:
         self.markers = markers
         self.captions = captions
         self.caption_style = state.caption_style
-        self.beat_corrections = corrections
         self.name = name
         self.frame_rate = state.frame_rate
         self.resolution = state.resolution
@@ -196,7 +188,6 @@ class AceClipProject:
         modified_at = self._next_modified_at(clock)
         self.media = tuple(s for s in self.media if s.media_id != media_id)
         self.captions = tuple(c for c in self.captions if c.media_id != media_id)  # junto
-        self.beat_corrections = tuple(c for c in self.beat_corrections if c.media_id != media_id)
         self.modified_at = modified_at
 
     def set_timeline(self, timeline: Timeline, *, clock: Clock = utc_now) -> None:
@@ -242,19 +233,6 @@ class AceClipProject:
             return
         modified_at = self._next_modified_at(clock)
         self.captions = checked
-        self.modified_at = modified_at
-
-    def beat_correction(self, media_id: str) -> BeatCorrection | None:
-        return next((c for c in self.beat_corrections if c.media_id == media_id), None)
-
-    def set_beat_correction(self, correction: BeatCorrection, *, clock: Clock = utc_now) -> None:
-        """Troca a correção das batidas dessa mídia; uma correção neutra apaga a anterior."""
-        others = tuple(c for c in self.beat_corrections if c.media_id != correction.media_id)
-        checked = _checked_corrections((*others, correction), self.media_by_id)
-        if checked == self.beat_corrections:
-            return
-        modified_at = self._next_modified_at(clock)
-        self.beat_corrections = checked
         self.modified_at = modified_at
 
     def set_caption_style(self, style: CaptionStyle, *, clock: Clock = utc_now) -> None:
@@ -329,15 +307,6 @@ def _checked_captions(
     if any(c.media_id not in media for c in captions):
         raise DomainValidationError("Legenda de uma mídia que não está no projeto")
     return sorted_captions(captions)
-
-
-def _checked_corrections(
-    corrections: tuple[BeatCorrection, ...], media: dict[str, MediaSource]
-) -> tuple[BeatCorrection, ...]:
-    checked = sorted_corrections(corrections)
-    if any(c.media_id not in media for c in checked):
-        raise DomainValidationError("Correção de batidas de uma mídia que não está no projeto")
-    return checked
 
 
 def _require_aware(field_name: str, value: datetime) -> None:

@@ -1,5 +1,4 @@
 from app.infrastructure.ffmpeg.analysis import FFmpegMediaAnalyzer
-from app.infrastructure.ffmpeg.footage import FFmpegFootageAnalyzer
 from app.infrastructure.ffmpeg.locator import (
     FFMPEG_DIR_ENV,
     FFmpegBinaries,
@@ -12,7 +11,6 @@ from app.infrastructure.ffmpeg.locator import (
     locate_ffmpeg,
     probe_installation,
 )
-from app.infrastructure.ffmpeg.music import FFmpegMusicAnalyzer
 from app.infrastructure.ffmpeg.probe import FFprobeMediaProber
 from app.infrastructure.ffmpeg.process import (
     CancelCheck,
@@ -32,11 +30,9 @@ __all__ = [
     "CommandError",
     "CommandResult",
     "FFmpegBinaries",
-    "FFmpegFootageAnalyzer",
     "FFmpegInstallation",
     "FFmpegLicense",
     "FFmpegMediaAnalyzer",
-    "FFmpegMusicAnalyzer",
     "FFmpegNotFoundError",
     "FFmpegProbeError",
     "FFmpegRenderer",

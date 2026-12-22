@@ -121,13 +121,12 @@ class AddAudioAtCursor:
     start: int
     source_in: Fraction = Fraction(0)
     duration: int | None = None  # None = até o fim do arquivo
-    sound_only: bool = False  # de um arquivo com vídeo, só o som (ex.: música em .mp4)
 
     def apply(self, project: AceClipProject) -> Timeline:
         source = project.media_by_id.get(self.media_id)
         if source is None:
             raise TimelineError("Mídia não encontrada no projeto")
-        if not source.info.audio or (source.info.video is not None and not self.sound_only):
+        if not source.info.audio or source.info.video is not None:
             raise TimelineError("Só arquivos de áudio vão para uma trilha livre no cursor")
         duration = AddMediaToTimeline(
             self.media_id, source_in=self.source_in, duration=self.duration

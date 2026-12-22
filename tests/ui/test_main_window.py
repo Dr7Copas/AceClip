@@ -200,7 +200,8 @@ def test_starts_on_start_screen_without_recent_projects(window):
 
 
 def test_only_the_working_module_cards_are_on_the_start_screen(window):
-    # Gameplay Clips voltou na 4.10, Music Edits na 5.8 e Projeto de vídeo (o editor) na 9.1.
+    # Gameplay Clips voltou na 4.10; Projeto de vídeo (o editor) entrou na 9.1; o Music
+    # Edits saiu na 9.2, a pedido do usuário.
     texts = [
         b.text() for b in window.start_screen.findChildren(type(window.start_screen.new_button))
     ]
@@ -210,7 +211,6 @@ def test_only_the_working_module_cards_are_on_the_start_screen(window):
         "Novo projeto de vídeo…",
         "Começar com uma gravação…",
         "Instalar modelo…",
-        "Começar com uma música…",
         "Limpar lista",
     ]
 
@@ -1434,3 +1434,23 @@ def test_long_project_path_never_widens_the_inspector_past_its_view(
     key = inspector.key_buttons["brightness"]
     right_edge = key.mapTo(viewport, key.rect().topRight()).x()
     assert key.isVisible() and right_edge <= viewport.width()
+
+
+@pytest.mark.parametrize(
+    ("original", "suggested"),
+    [("jogo.mp4", "Clipe.mp4"), ("Clipe.mp4", "Clipe (exportado).mp4")],
+)
+def test_unsaved_project_exports_beside_the_media_never_over_an_original(
+    qtbot, window, new_requests, prompts, tmp_path, original, suggested
+):
+    from app.application.commands.timeline import AddMediaToTimeline
+
+    create_project(window, new_requests)
+    prompts.media_paths.append([tmp_path / original])
+    window.import_action.trigger()
+    wait_idle(qtbot, window)
+    media = window.workspace.document.project.media[0]
+    window.workspace.run_timeline(AddMediaToTimeline(media.media_id, start=0))
+    prompts.export_paths.append(None)
+    window.export_video()
+    assert prompts.suggested_export_paths == [tmp_path / suggested]

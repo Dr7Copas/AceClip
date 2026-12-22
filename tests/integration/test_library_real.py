@@ -1,8 +1,11 @@
 """Efeito do AceClip de verdade: gerado na biblioteca, posto no cursor e exportado no ponto
 certo (Etapa 6.3)."""
 
+import array
+import math
+import subprocess
+
 import pytest
-from tests.integration.test_phase5_end_to_end_real import onsets
 from tests.integration.test_render_real import binaries, export, make, project_with
 
 from app.application.commands.timeline import AddAudioAtCursor, execute
@@ -15,6 +18,37 @@ __all__ = ["binaries", "make"]
 
 pytestmark = pytest.mark.integration
 AT_FRAME = 60  # 2,0 s a 30 fps
+RATE = 48_000
+
+
+def pcm(binaries, path, filters):
+    raw = subprocess.run(
+        [str(binaries.ffmpeg), "-v", "error", "-i", str(path), "-vn", "-ac", "1",
+         "-af", filters, "-ar", str(RATE), "-f", "s16le", "-"],
+        check=True, capture_output=True, timeout=120,
+    ).stdout  # fmt: skip
+    return array.array("h", raw)
+
+
+def envelope(samples, window):
+    return [
+        math.sqrt(sum(v * v for v in samples[i : i + window]) / window)
+        for i in range(0, len(samples) - window, window)
+    ]
+
+
+def onsets(binaries, path):
+    """Inícios dos sons graves no áudio exportado, em segundos."""
+    window = RATE // 200  # 5 ms
+    levels = envelope(pcm(binaries, path, "lowpass=f=150,lowpass=f=150"), window)
+    threshold = max(levels) / 2
+    found, last = [], -1.0
+    for index in range(1, len(levels)):
+        moment = index * window / RATE
+        if levels[index - 1] < threshold <= levels[index] and moment - last > 0.2:
+            found.append(moment)
+            last = moment
+    return found
 
 
 def test_aceclip_impact_lands_on_its_frame_in_the_export(binaries, make, tmp_path):

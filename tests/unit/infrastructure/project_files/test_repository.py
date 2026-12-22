@@ -1,5 +1,6 @@
 import json
 import os
+import re
 
 import pytest
 
@@ -51,7 +52,12 @@ def test_saved_document_matches_reference_format(
     Usa uma pasta de projeto fixa para o caminho relativo não depender da máquina.
     """
     data = encode_project(reference_v9_project, project_dir)
-    assert data == reference_v9_path.read_bytes().replace(b"\r\n", b"\n")
+    reference = reference_v9_path.read_bytes().replace(b"\r\n", b"\n")
+    # a referência é da 1.0.0, com correções de batidas; o campo agora sai sempre vazio
+    expected, found = re.subn(
+        rb'"beat_corrections": \[\n.*?\n  \]', b'"beat_corrections": []', reference, flags=re.S
+    )
+    assert found == 1 and data == expected
 
 
 def test_reference_v9_keeps_the_style_and_the_overlays(
@@ -73,24 +79,23 @@ def test_reference_v7_keeps_the_new_transition_kind(repo, tmp_path, reference_v7
     assert repo.load(tmp_path / "p.aceclip").timeline == loaded.timeline
 
 
-def test_reference_v6_loads_and_round_trips_exactly(
+def test_project_with_beat_corrections_still_opens_and_saves_without_them(
     repo, tmp_path, reference_v6_project, reference_v6_path
 ):
+    assert json.loads(reference_v6_path.read_text(encoding="utf-8"))["beat_corrections"]
     loaded = repo.load(reference_v6_path)
     assert_same_project(loaded, reference_v6_project)
     assert loaded.captions == reference_v6_project.captions
-    assert loaded.beat_corrections == reference_v6_project.beat_corrections
 
     repo.save(loaded, tmp_path / "p.aceclip")
 
-    again = repo.load(tmp_path / "p.aceclip")
-    assert again.beat_corrections == reference_v6_project.beat_corrections
+    saved = json.loads((tmp_path / "p.aceclip").read_text(encoding="utf-8"))
+    assert saved["format_version"] == 9 and saved["beat_corrections"] == []  # a 1.0.0 abre
+    assert_same_project(repo.load(tmp_path / "p.aceclip"), reference_v6_project)
 
 
-def test_reference_v5_loads_without_beat_corrections(repo, reference_v5_project, reference_v5_path):
-    loaded = repo.load(reference_v5_path)
-    assert loaded.captions == reference_v5_project.captions
-    assert loaded.beat_corrections == ()
+def test_reference_v5_loads_with_captions(repo, reference_v5_project, reference_v5_path):
+    assert repo.load(reference_v5_path).captions == reference_v5_project.captions
 
 
 def test_reference_v4_loads_without_captions(repo, reference_v4_project, reference_v4_path):

@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject
 
 from app.application.ports import UserPrompts
 from app.application.use_cases import ImportBatch, LibraryUseCases, ProjectDocument, Workspace
-from app.application.use_cases.music_edits import media_at
+from app.application.use_cases.library import media_at
 from app.domain.library import LibraryError, LibraryItem, LibraryKind, Origin
 from app.ui.library.panel import LibraryPanel
 

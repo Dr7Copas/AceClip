@@ -16,8 +16,10 @@ from app.domain.library import (
     LibraryKind,
     Origin,
 )
+from app.domain.media import MediaSource
 from app.domain.overlays import IMAGE_EXTENSIONS
 from app.domain.preferences import path_key
+from app.domain.project import AceClipProject
 
 NOT_ACCEPTED = {
     LibraryKind.SOUND: "não é um arquivo de som aceito",
@@ -32,6 +34,12 @@ EXTENSIONS = {
 NOT_AUDIO = NOT_ACCEPTED[LibraryKind.SOUND]
 ALREADY = "já está na biblioteca"
 GONE = "O arquivo não está mais em: {path}"
+
+
+def media_at(project: AceClipProject, path: Path) -> MediaSource | None:
+    """A mídia importada desse arquivo (com outra grafia de caminho inclusive)."""
+    wanted = path_key(path)
+    return next((s for s in project.media if path_key(s.path) == wanted), None)
 
 
 class LibraryUseCases:

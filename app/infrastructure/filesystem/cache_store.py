@@ -19,6 +19,7 @@ from pathlib import Path
 from app.domain.cache import CacheUsage
 
 QUICK_FOLDERS = ("thumbnails", "waveforms", "preview_frames")
+# "footage" e "music": de análises que saíram na 9.2; seguem na lista para poder limpá-las
 SLOW_FOLDERS = ("transcripts", "analysis", "footage", "music")
 CACHE_LIMIT_BYTES = 1024**3  # rede de segurança: pelos números da 7.1, quase nunca chega
 

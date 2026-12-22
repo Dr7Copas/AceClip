@@ -38,13 +38,11 @@ from app.application.ports import (
 from app.application.task_manager import TaskHandle, TaskManager
 from app.application.use_cases import (
     ExportService,
-    FootageAnalysis,
     HighlightFinder,
     ImportBatch,
     LibraryUseCases,
     MediaImporter,
     ModelManager,
-    MusicAnalysis,
     PreferencesOperationError,
     ProjectDocument,
     ProjectUseCases,
@@ -73,8 +71,6 @@ from app.ui.library import LibraryController
 from app.ui.media_import import MediaImportController
 from app.ui.media_thumbnails import MediaThumbnails
 from app.ui.models import ModelsController, ModelsDialog
-from app.ui.music import MusicController
-from app.ui.music.wiring import build_music_tools
 from app.ui.overlays.wiring import build_overlays
 from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.captions import LiveCaptions
@@ -139,11 +135,8 @@ class MainWindow(QMainWindow):
         export_tasks: TaskManager | None = None,
         highlights: HighlightFinder | None = None,
         analysis_tasks: TaskManager | None = None,
-        music: MusicAnalysis | None = None,
         models: ModelManager | None = None,
         model_tasks: TaskManager | None = None,
-        footage: FootageAnalysis | None = None,
-        footage_tasks: TaskManager | None = None,
         library: LibraryUseCases | None = None,
         stills_folder: Path | None = None,
         cache: CacheStore | None = None,
@@ -204,14 +197,6 @@ class MainWindow(QMainWindow):
             self,
         )
         self.importing.changed.connect(self._update_import_controls)
-        music = music or MusicAnalysis(None)
-        self.music = MusicController(
-            self.editor_screen.media_panel,
-            music,
-            self._runner,
-            self.workspace,
-            self,
-        )
         self.media_thumbnails = MediaThumbnails(
             self._thumbnails, self._thumbnail_runner, self.editor_screen.media_panel, self
         )
@@ -278,22 +263,6 @@ class MainWindow(QMainWindow):
         self._connect_start_screen()
         self._connect_media_panel()
         self.workspace.subscribe(self._on_document_changed)
-        # depois da janela: ela esquece os mapas do projeto anterior antes do cache voltar
-        tools = build_music_tools(
-            music=self.music,
-            analysis=music,
-            footage=footage or FootageAnalysis(None),
-            footage_runner=TaskRunner(footage_tasks or tasks, self),
-            workspace=self.workspace,
-            start_screen=self.start_screen,
-            editor_screen=self.editor_screen,
-            prompts=self._prompts,
-            frame_rate=lambda: self._settings.current.new_project_frame_rate,
-            import_paths=self.import_paths,
-            other_unavailable=other_unavailable,
-            parent=self,
-        )
-        self.beats, self.montage, self.music_edits = tools.beats, tools.montage, tools.flow
         self.library = LibraryController(
             library or LibraryUseCases(None), self.editor_screen.library_panel, self._prompts,
             self.workspace, import_paths=self.import_paths, place=self.add_to_timeline,
@@ -343,7 +312,6 @@ class MainWindow(QMainWindow):
     def _export_changed(self) -> None:
         self._update_export_action()
         self.gameplay.refresh()  # a verificação pode ter desligado a exportação
-        self.music_edits.refresh()
 
     def export_video(self, suggested: Path | None = None) -> None:
         self.exporter.export(suggested)
@@ -722,8 +690,6 @@ class MainWindow(QMainWindow):
         if document is not self._shown_document:
             # Outro projeto (ou nenhum): a leitura em andamento não interessa mais.
             self.cancel_import()
-            self.music.cancel()
-            self.music.forget()
             self._reset_thumbnails()
             self.clip_visuals.reset()
             self.highlights.reset()

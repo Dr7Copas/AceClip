@@ -5,7 +5,7 @@ Editor desktop Windows 10/11 x64 para gameplays, clipes curtos, edits musicais e
 
 ## Modos
 1. **Gameplay Clips:** importar gravações longas, analisar cenas/áudio/movimento, sugerir highlights, transcrever fala, gerar legendas e reencadrar para vertical.
-2. **Music Edits:** analisar BPM, batidas, downbeats, drops, pausas e energia; sugerir cortes, transições e variações sincronizadas.
+2. **Music Edits** (retirado na 9.2, a pedido do usuário)**:** analisar BPM, batidas, downbeats, drops, pausas e energia; sugerir cortes, transições e variações sincronizadas.
 3. **Manual Editor:** timeline multipista de vídeo, áudio, texto e efeitos, com cortes, keyframes, transformações, velocidade, snapping, undo/redo e marcadores.
 
 ## Recursos transversais

@@ -21,7 +21,6 @@ from app.application.use_cases.projects import (
 from app.domain.captions import Caption, CaptionStyle, edit_text, retime
 from app.domain.errors import DomainValidationError
 from app.domain.media import MediaSource
-from app.domain.music import BeatCorrection
 from app.domain.overlays import Overlay
 from app.domain.preferences import path_key
 from app.domain.project import (
@@ -320,15 +319,6 @@ class Workspace:
     def remove_captions(self, caption_ids: set[str]) -> bool:
         return self._edit(
             "remover legendas", lambda project: project.remove_captions(caption_ids), "Legendas"
-        )
-
-    # --- batidas ---
-    def set_beat_correction(self, correction: BeatCorrection) -> bool:
-        """Correção das batidas de uma música (deslocamento, andamento), num passo de desfazer."""
-        return self._edit(
-            "ajustar batidas",
-            lambda project: project.set_beat_correction(correction),
-            "Batidas",
         )
 
     def set_caption_style(self, style: CaptionStyle) -> bool:

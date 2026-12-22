@@ -1,5 +1,5 @@
-"""Tela inicial: Projeto de vídeo (editor livre), Gameplay Clips, Music Edits, abrir projeto
-e projetos recentes.
+"""Tela inicial: Projeto de vídeo (editor livre), Gameplay Clips, abrir projeto e
+projetos recentes.
 
 Só exibe e emite sinais; quem carrega a lista e decide o que fazer é a ``MainWindow``.
 """
@@ -7,7 +7,6 @@ Só exibe e emite sinais; quem carrega a lista e decide o que fazer é a ``MainW
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
-    QComboBox,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -31,7 +30,6 @@ class StartScreen(QWidget):
     clear_recent_requested = Signal()
     gameplay_requested = Signal()  # começar o fluxo Gameplay Clips
     models_requested = Signal()  # instalar o modelo de transcrição
-    music_requested = Signal()  # começar o fluxo Music Edits
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -52,7 +50,6 @@ class StartScreen(QWidget):
         cards = QHBoxLayout()
         cards.addWidget(self._video_card(), 1)
         cards.addWidget(self._gameplay_card(), 1)
-        cards.addWidget(self._music_card(), 1)
         layout.addLayout(cards)
 
         recent_header = QHBoxLayout()
@@ -116,38 +113,6 @@ class StartScreen(QWidget):
         box.addLayout(row)
         box.addStretch()
         return card
-
-    def _music_card(self) -> QWidget:
-        card, box, self.music_reason = self._card(
-            "Music Edits",
-            "Uma música e os seus clipes viram um edit cortado nas batidas: o AceClip analisa "
-            "o ritmo e monta; você escolhe o trecho e o estilo, ajusta e exporta.",
-        )
-        row = QHBoxLayout()
-        self.music_button = QPushButton("Começar com uma música…")
-        self.music_button.setObjectName("primary")
-        self.music_button.clicked.connect(self.music_requested)
-        self.music_format = QComboBox()
-        self.music_format.addItem("Vertical 9:16 (Shorts)", True)
-        self.music_format.addItem("Horizontal 16:9", False)
-        row.addWidget(self.music_button)
-        row.addStretch()
-        box.addLayout(row)
-        shape = QHBoxLayout()  # embaixo: três cartões cabem na janela mínima
-        shape.addWidget(self.music_format)
-        shape.addStretch()
-        box.addLayout(shape)
-        box.addWidget(self.music_reason)
-        box.addStretch()
-        return card
-
-    def music_vertical(self) -> bool:
-        return bool(self.music_format.currentData())
-
-    def set_music(self, unavailable: str | None) -> None:
-        self.music_button.setEnabled(unavailable is None)
-        self.music_reason.setText(unavailable or "")
-        self.music_reason.setVisible(unavailable is not None)
 
     def _gameplay_card(self) -> QWidget:
         card, box, self.gameplay_reason = self._card(

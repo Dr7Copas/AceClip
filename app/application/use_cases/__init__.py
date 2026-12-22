@@ -1,5 +1,4 @@
 from app.application.use_cases import gameplay_clips
-from app.application.use_cases.beats import beats_in_clip, clip_beats
 from app.application.use_cases.captions import (
     CaptionGenerator,
     CaptionRequest,
@@ -7,7 +6,6 @@ from app.application.use_cases.captions import (
     placed_captions,
 )
 from app.application.use_cases.export import ExportResult, ExportService
-from app.application.use_cases.footage import FootageAnalysis
 from app.application.use_cases.highlights import HighlightFinder, locate_in_timeline
 from app.application.use_cases.library import LibraryUseCases
 from app.application.use_cases.media_import import (
@@ -16,15 +14,6 @@ from app.application.use_cases.media_import import (
     MediaImporter,
 )
 from app.application.use_cases.models import ModelManager, ModelState
-from app.application.use_cases.montage import (
-    MontagePlan,
-    MontageRequest,
-    fills_by_default,
-    montage_clips,
-    plan_montage,
-    song_beats,
-)
-from app.application.use_cases.music import MusicAnalysis
 from app.application.use_cases.preferences import (
     PreferencesOperationError,
     RecentProjectEntry,
@@ -56,7 +45,6 @@ __all__ = [
     "CaptionRequest",
     "ExportResult",
     "ExportService",
-    "FootageAnalysis",
     "HighlightFinder",
     "ImportBatch",
     "ImportFailure",
@@ -64,9 +52,6 @@ __all__ = [
     "MediaImporter",
     "ModelManager",
     "ModelState",
-    "MontagePlan",
-    "MontageRequest",
-    "MusicAnalysis",
     "PreferencesOperationError",
     "PreviewSource",
     "ProjectDocument",
@@ -78,22 +63,16 @@ __all__ = [
     "SettingsUseCases",
     "Workspace",
     "WorkspaceListener",
-    "beats_in_clip",
     "build_render_plan",
     "build_still_plan",
     "caption_cues",
     "caption_requests",
-    "clip_beats",
     "extra_audio_at",
-    "fills_by_default",
     "gameplay_clips",
     "locate_in_timeline",
-    "montage_clips",
     "next_boundary",
     "placed_captions",
-    "plan_montage",
     "preview_at",
     "preview_sources_at",
     "safe_file_name",
-    "song_beats",
 ]

@@ -108,3 +108,15 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 - Cortar "ãh" com confiança: o reconhecedor costuma omitir essas palavras. Repetições e palavras transcritas ("tipo", "né") são viáveis e entram depois da 9.3.
 - Abrir `.mogrt`, `.prproj`, `.aep` ou plugins da Adobe.
 - Fogo, explosão, fumaça e sangue realistas gerados pelo app: dependem de vídeos importados.
+
+## 9.13: desenho e medidas (2026-12-22, nada implementado ainda)
+
+Ordem: efeitos + LUT, depois vídeos por cima, depois animações da Brackeys. Custos em 1080p60 por 300 quadros, já com cerca de 0,7 s de leitura, medidos com outro programa usando o computador (aproximados).
+
+- **Efeitos:** na tela já enquadrada e antes do fade; LUT junto da cor, antes das bordas. Ritmo contado por `source_start/speed + t`, para cortes e pedaços do preview emendarem. Força 0 = imagem original.
+- **Tremida:** `perspective` com `eval=frame` (2,6 s). **Cores separadas:** `chromashift` (barato). **Desfoque:** `gblur`, com níveis por `enable` se houver keyframes.
+- **Vinheta:** máscara `geq` de 256×144 ampliada (2,1 s); o filtro `vignette` por quadro custou 14 s.
+- **Força do LUT:** máscara lisa com `eq=contrast=0:brightness=força-0.5:eval=frame` + `alphamerge` + `overlay` (3,2 s; 0, 50 e 100% saem 0, 127 e 255). `blend` com expressão custou 51 s.
+- **Vídeo repetido do começo do arquivo:** lista `concat` com `duration` exata: 300 voltas sem erro, também com `-ss` no meio. `-stream_loop` volta sempre ao começo do arquivo e, com áudio mais longo, atrasa. **Em aberto:** com `inpoint` num arquivo sem quadro-chave ali, a lista começou no quadro errado.
+- **Transparência:** VP9 precisa de `-c:v libvpx-vp9` na entrada (o decodificador comum a perde); ProRes 4444, QuickTime RLE e PNG em MOV funcionam direto. VP8 não foi testado.
+- `OverlayCue.shifted` precisa guardar quantos quadros já passaram; o `.cube` vai para a pasta de trabalho em todos os caminhos (partes, quadro parado, preview e amostras).

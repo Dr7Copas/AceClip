@@ -17,7 +17,7 @@ FIELDS = {
     "commercial_use", "redistribution_allowed", "modification_allowed", "attribution_required",
     "attribution_text", "integration_status", "file_hash",
 }  # fmt: skip
-LICENSES = {"CC0-1.0", "OFL-1.1", "Apache-2.0"}
+LICENSES = {"CC0-1.0", "CC-BY-4.0", "OFL-1.1", "Apache-2.0"}
 
 
 @pytest.fixture(scope="module")
@@ -30,7 +30,11 @@ def test_every_bundled_file_is_registered_approved_and_unchanged(assets):
     folder = library_folder()
     for asset in assets:
         assert set(asset) >= FIELDS, asset["id"]
-        assert asset["license"] in LICENSES and asset["integration_status"] == "APPROVED"
+        assert asset["license"] in LICENSES
+        credit = asset["license"] == "CC-BY-4.0"
+        assert asset["attribution_required"] is credit
+        status = "APPROVED_WITH_ATTRIBUTION" if credit else "APPROVED"
+        assert asset["integration_status"] == status
         assert asset["commercial_use"] and asset["redistribution_allowed"]
         assert asset["source_url"].startswith("https://") and asset["author"]
         digest = hashlib.sha256((folder / asset["file"]).read_bytes()).hexdigest()
@@ -40,11 +44,14 @@ def test_every_bundled_file_is_registered_approved_and_unchanged(assets):
         assert len(set(values)) == len(values), unique
     on_disk = {
         p.relative_to(folder).as_posix()
-        for name in ("sounds", "images", "fonts")
+        for name in ("sounds", "images", "fonts", "videos")
         for p in (folder / name).rglob("*")
         if p.is_file()
     }
-    assert on_disk == {asset["file"] for asset in assets}  # nada sem registro
+    samples = {asset["sample"] for asset in assets if "sample" in asset}
+    assert on_disk == {asset["file"] for asset in assets} | samples  # nada sem registro
+    videos = [asset for asset in assets if asset["kind"] == "video"]
+    assert len(videos) == len(samples) == 11
 
 
 def test_fonts_are_named_by_family_and_bring_their_licence(assets):
@@ -80,7 +87,7 @@ def test_only_approved_and_present_items_enter(tmp_path):
         asset(folder, "so_usuario", integration_status="USER_IMPORT_ONLY"),
         asset(folder, "recusado", integration_status="REJECTED"),
         asset(folder, "sumiu", file="nao_existe.ogg"),
-        asset(folder, "tipo", kind="video"),
+        asset(folder, "tipo", kind="holograma"),
         {"id": "incompleto"},
         "nem é um registro",
     )
@@ -131,7 +138,7 @@ def test_favorites_survive_reopening_and_leave_with_the_item(tmp_path):
 
 def test_search_ignores_accents_and_combines_with_category_and_favorites():
     items = ManifestPacks(library_folder()).items()
-    found = filter_items(items, "explosao")
+    found = [i for i in filter_items(items, "explosao") if i.kind is LibraryKind.SOUND]
     assert len(found) == 3 and {i.category for i in found} == {"Combate"}
     assert filter_items(items, "EXPLOSÃO 2") == [found[1]]
     assert filter_items(items, "explosao", "Interface") == []

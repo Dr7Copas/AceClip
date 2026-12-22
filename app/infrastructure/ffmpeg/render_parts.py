@@ -20,7 +20,7 @@ from app.infrastructure.ffmpeg.process import CancelCheck
 
 MAX_PART_INPUTS = 24  # pico medido: 1,55 GB (sintético 1080p60) e 2,2 GB (gravação real)
 INPUT_ARG_CHARS = 80  # "-protocol_whitelist file -ss … -t … -i" sem o caminho
-IMAGE_ARG_CHARS = 160  # entrada de imagem e suas duas cadeias no grafo
+IMAGE_ARG_CHARS = 160  # entrada de imagem ou vídeo por cima
 
 _logger = logging.getLogger(__name__)
 
@@ -35,15 +35,19 @@ def split_video(
     plan: RenderPlan, max_inputs: int = MAX_PART_INPUTS, max_chars: int = 24_000
 ) -> list[tuple[int, tuple]]:
     """Partes seguidas do vídeo: (primeiro quadro, trechos). Uma transição nunca é dividida;
-    um trecho sozinho sempre forma uma parte. As imagens por cima que aparecem na parte
+    um trecho sozinho sempre forma uma parte. As imagens e os vídeos por cima que aparecem na parte
     também contam como entradas."""
     parts: list[tuple[int, tuple]] = []
     current: list = []
     origin = frame = inputs = chars = 0
-    images = plan.image_overlays
+    images = plan.picture_overlays
 
     def pictures(start: int, end: int) -> tuple[int, int]:
-        shown = [c.overlay.image for c in images if c.start < end and c.end > start]
+        shown = [
+            c.media.path if c.media else c.overlay.image
+            for c in images
+            if c.start < end and c.end > start
+        ]
         return len(shown), sum(len(str(path)) + IMAGE_ARG_CHARS for path in shown)
 
     for segment in plan.video:

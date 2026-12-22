@@ -1,6 +1,6 @@
 """Biblioteca no editor: ouvir um efeito, pô-lo na timeline (importa o arquivo como mídia
-do projeto e coloca no cursor num passo de desfazer), pôr uma imagem por cima do vídeo
-(abre a janela da sobreposição), adicionar e tirar os seus sons, imagens e fontes."""
+do projeto e coloca no cursor num passo de desfazer), pôr uma imagem ou vídeo por cima
+(abre a janela da sobreposição), adicionar e tirar os seus arquivos."""
 
 import contextlib
 from collections.abc import Callable
@@ -23,6 +23,7 @@ NO_PROJECT = "Abra ou crie um projeto para usar a biblioteca nele."
 PROMPT = {
     LibraryKind.SOUND: ("Adicionar sons à biblioteca", "media", "som(ns)"),
     LibraryKind.IMAGE: ("Adicionar imagens à biblioteca", "image", "imagem(ns)"),
+    LibraryKind.VIDEO: ("Adicionar vídeos à biblioteca", "video", "vídeo(s)"),
     LibraryKind.FONT: ("Adicionar fontes à biblioteca", "font", "fonte(s)"),
 }
 
@@ -92,6 +93,7 @@ class LibraryController(QObject):
         place: Callable[[str], None],  # media_id: põe no cursor (um passo de desfazer)
         # (arquivo, é um efeito do AceClip): abre a janela da sobreposição
         place_image: Callable[[Path, bool], bool] = lambda _path, _effect: False,
+        place_video: Callable[[Path, bool], bool] = lambda _path, _effect: False,
         audition: Callable[[Callable[[], None], QObject], object] = Audition,
         parent: QObject | None = None,
     ) -> None:
@@ -103,6 +105,7 @@ class LibraryController(QObject):
         self._import_paths = import_paths
         self._place = place
         self._place_image = place_image
+        self._place_video = place_video
         self._kind = LibraryKind.SOUND
         self._make_audition = audition
         self._audition = None
@@ -122,8 +125,8 @@ class LibraryController(QObject):
         self.refresh()
         self._on_document(workspace.document)
 
-    def set_place_image(self, place_image) -> None:
-        self._place_image = place_image
+    def set_place_over(self, place_image, place_video) -> None:
+        self._place_image, self._place_video = place_image, place_video
 
     def show_kind(self, kind: str) -> None:
         self._kind = LibraryKind(kind)
@@ -174,8 +177,9 @@ class LibraryController(QObject):
         self._panel.show_details(credit(item) if item else "", item_id in self._favorites)
         is_font = item is not None and item.kind is LibraryKind.FONT
         self._panel.show_font_sample(self._font_for_display(item.path) if is_font else None)
-        if item is not None and item.kind is LibraryKind.IMAGE:
-            image = image_sample(item.path)
+        picture = item.path if item and item.kind is LibraryKind.IMAGE else item and item.sample
+        if picture:
+            image = image_sample(picture)
             if image is not None:
                 self._panel.show_image_sample(image)
 
@@ -214,6 +218,8 @@ class LibraryController(QObject):
         name = self._items[item_id].name
         if self._items[item_id].kind is LibraryKind.IMAGE:
             return self._place_image(path, self._items[item_id].origin is Origin.PACK)
+        if self._items[item_id].kind is LibraryKind.VIDEO:
+            return self._place_video(path, self._items[item_id].origin is Origin.PACK)
         if self._items[item_id].kind is not LibraryKind.SOUND:
             return False
         source = media_at(document.project, path)

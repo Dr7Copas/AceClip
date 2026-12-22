@@ -5,6 +5,7 @@ from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -62,9 +63,10 @@ class OverlayDialog(QDialog):
         for name, value in (*TEXT_COLORS, ("Preto", "#000000")):
             self.color_combo.addItem(name, value)
         if not text:
-            name = QLabel(overlay.name)
-            name.setToolTip(str(overlay.image or ""))
-            form.addRow(kind, name)
+            self.name_label = QLabel(overlay.name)
+            self.name_label.setTextFormat(Qt.TextFormat.PlainText)
+            self.name_label.setToolTip(str(overlay.image or ""))
+            form.addRow(kind, self.name_label)
         else:
             form.addRow("Texto", self.text_edit)
             form.addRow("Fonte", self.font_combo)
@@ -75,8 +77,8 @@ class OverlayDialog(QDialog):
         self.start_spin = self._seconds(overlay.start)
         self.end_spin = self._seconds(overlay.end)
         self.position_combo = QComboBox()
-        for text, value in POSITIONS:
-            self.position_combo.addItem(text, value)
+        for name, value in POSITIONS:
+            self.position_combo.addItem(name, value)
         self.position_combo.setCurrentIndex(self.position_combo.findData(overlay.position))
         self.size_spin = QSpinBox()
         self.size_spin.setRange(1, 100)

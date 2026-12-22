@@ -5,8 +5,9 @@ Imagem: arquivo do usuário, referenciado onde está; a altura é ``size`` % do 
 tela. Texto: ``size`` % do lado menor é a altura da letra; fonte pelo nome (do AceClip ou
 do Windows) ou um arquivo de fonte do usuário (``font_path``).
 
-Vídeo (formato v10; a exportação entra na 9.13): uma mídia do projeto, sem som, a partir de
-``source_in``; ``loop`` repete até o fim e ``fill`` cobre a tela inteira."""
+Vídeo (formato v10): uma mídia do projeto, sem som, a partir de ``source_in``. Com ``loop``,
+depois do fim o arquivo recomeça do zero, até ``end``; sem, a sobreposição some quando ele
+acaba. ``fill`` cobre a tela inteira."""
 
 import re
 import uuid
@@ -139,6 +140,13 @@ class Overlay:
         ):  # fmt: skip
             raise DomainValidationError("Mídia, repetição e mistura são de vídeo por cima")
 
+    def require_inside(self, source: MediaSource) -> None:
+        """O vídeo por cima precisa ter imagem a partir de ``source_in``."""
+        if source.info.video is None:
+            raise DomainValidationError(f"{source.display_name} não tem imagem")
+        if self.source_in >= source.info.duration:
+            raise DomainValidationError(f"O vídeo por cima passa do fim de {source.display_name}")
+
     @property
     def name(self) -> str:
         if self.kind is OverlayKind.VIDEO:
@@ -160,8 +168,7 @@ def checked_overlays(
         if overlay.kind is not OverlayKind.VIDEO:
             continue
         source = media.get(overlay.media_id)
-        if source is None or source.info.video is None:
+        if source is None:
             raise DomainValidationError("Vídeo por cima de uma mídia que não está no projeto")
-        if overlay.source_in >= source.info.duration:
-            raise DomainValidationError(f"O vídeo por cima passa do fim de {source.display_name}")
+        overlay.require_inside(source)
     return tuple(overlays)

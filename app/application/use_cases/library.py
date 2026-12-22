@@ -1,6 +1,6 @@
 """Biblioteca: efeitos sonoros e fontes (os do AceClip, os de terceiros que vêm com ele e os
-do usuário) e imagens do usuário. Nada é gerado, importado ou posto no projeto sozinho: cada
-ação vem de um clique do usuário."""
+do usuário), imagens e vídeos para pôr por cima. Nada é gerado, importado ou posto no projeto
+sozinho: cada ação vem de um clique do usuário."""
 
 import uuid
 from collections.abc import Callable
@@ -12,6 +12,7 @@ from app.domain.library import (
     AUDIO_EXTENSIONS,
     BUILTIN_SOUNDS,
     FONT_EXTENSIONS,
+    VIDEO_EXTENSIONS,
     LibraryError,
     LibraryItem,
     LibraryKind,
@@ -25,11 +26,13 @@ from app.domain.project import AceClipProject
 NOT_ACCEPTED = {
     LibraryKind.SOUND: "não é um arquivo de som aceito",
     LibraryKind.IMAGE: "use PNG, JPG ou WebP",
+    LibraryKind.VIDEO: "use MP4, MOV, WebM, MKV, AVI ou M4V",
     LibraryKind.FONT: "use uma fonte .ttf ou .otf",
 }
 EXTENSIONS = {
     LibraryKind.SOUND: AUDIO_EXTENSIONS,
     LibraryKind.IMAGE: IMAGE_EXTENSIONS,
+    LibraryKind.VIDEO: VIDEO_EXTENSIONS,
     LibraryKind.FONT: FONT_EXTENSIONS,
 }
 NOT_AUDIO = NOT_ACCEPTED[LibraryKind.SOUND]

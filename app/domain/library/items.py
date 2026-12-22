@@ -9,6 +9,7 @@ from enum import StrEnum
 from pathlib import Path
 
 AUDIO_EXTENSIONS = frozenset({".wav", ".mp3", ".ogg", ".flac", ".m4a", ".aac", ".opus"})
+VIDEO_EXTENSIONS = frozenset({".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v"})
 FONT_EXTENSIONS = frozenset({".ttf", ".otf"})
 
 
@@ -19,6 +20,7 @@ class LibraryError(Exception):
 class LibraryKind(StrEnum):
     SOUND = "som"  # efeitos sonoros (6.3)
     IMAGE = "imagem"  # para pôr por cima do vídeo (6.6)
+    VIDEO = "video"  # animações e efeitos para pôr por cima do vídeo (9.13)
     FONT = "fonte"  # para legendas e textos por cima (6.6); o nome é a família do arquivo
 
 
@@ -42,6 +44,7 @@ class LibraryItem:
     attribution_required: bool = False
     keywords: tuple[str, ...] = ()
     sync_seconds: float = 0.0  # ponto forte do som (0 = começo, ou não informado)
+    sample: Path | None = None  # imagem que mostra o vídeo na lista
 
     @property
     def removable(self) -> bool:

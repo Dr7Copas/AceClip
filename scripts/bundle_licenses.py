@@ -59,7 +59,7 @@ def ffmpeg_source_commit(readme: Path) -> str | None:
 def library_credits(library: Path) -> str:
     """Autor, licença, origem e mudanças de cada recurso da Biblioteca."""
     assets = json.loads((library / "asset_manifest.json").read_text(encoding="utf-8"))["assets"]
-    lines = ["Créditos dos sons, imagens e fontes da Biblioteca do AceClip", ""]
+    lines = ["Créditos dos sons, imagens, vídeos e fontes da Biblioteca do AceClip", ""]
     for asset in assets:
         duty = "obrigatório" if asset["attribution_required"] else "opcional"
         lines += [

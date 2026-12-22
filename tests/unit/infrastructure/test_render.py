@@ -132,7 +132,7 @@ def test_failure_or_cancel_keeps_previous_file_and_no_leftovers(tmp_path, stream
 def test_encoder_is_tested_once_and_failure_stops_export(tmp_path):
     calls = []
 
-    def runner(args, timeout, check_cancelled=None):
+    def runner(args, timeout, check_cancelled=None, **_kwargs):
         calls.append(args)
         return CommandResult(1, "", "Unknown encoder 'libx264'")
 
@@ -171,7 +171,7 @@ def test_seek_time_never_lands_after_the_frame(frames):
 def test_encoder_check_uses_the_same_features_as_export():
     seen = {}
 
-    def runner(args, timeout, check_cancelled=None):
+    def runner(args, timeout, check_cancelled=None, **_kwargs):
         seen["args"] = args
         seen["graph"] = Path(args[args.index("-/filter_complex") + 1]).read_text(encoding="utf-8")
         return CommandResult(0, "", "")
@@ -248,7 +248,7 @@ def test_color_is_applied_before_padding_and_fades():
 def test_still_is_cached_and_failures_leave_nothing(tmp_path):
     calls = []
 
-    def runner(args, timeout, check_cancelled=None):
+    def runner(args, timeout, check_cancelled=None, **_kwargs):
         calls.append(args)
         Path(args[-1]).write_bytes(b"png")
         return CommandResult(0, "", "")
@@ -266,7 +266,7 @@ def test_still_is_cached_and_failures_leave_nothing(tmp_path):
     original.write_bytes(b"regravado")  # mesmo MediaSource, arquivo novo
     assert engine.render_still(still, tmp_path / "q") != first
 
-    def failing(args, timeout, check_cancelled=None):
+    def failing(args, timeout, check_cancelled=None, **_kwargs):
         Path(args[-1]).write_bytes(b"meio")
         return CommandResult(1, "", "erro")
 
@@ -291,7 +291,7 @@ def test_transition_window_uses_xfade_and_negative_offset_for_fades():
 def test_still_selects_the_requested_frame(tmp_path):
     seen = {}
 
-    def runner(args, timeout, check_cancelled=None):
+    def runner(args, timeout, check_cancelled=None, **_kwargs):
         seen["graph"] = Path(args[args.index("-/filter_complex") + 1]).read_text(encoding="utf-8")
         Path(args[-1]).write_bytes(b"png")
         return CommandResult(0, "", "")

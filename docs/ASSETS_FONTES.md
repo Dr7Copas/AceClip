@@ -58,7 +58,7 @@ Origem: [google/fonts](https://github.com/google/fonts). A OFL permite vender de
 - Os sites da pesquisa anterior estão em `EXPANSAO_1.1.md`. Nenhum pacote pago é recomendado agora.
 
 ## Integrado (Etapa 9.17, 2026-12-22)
-595 recursos em `resources/library/` (15 MB): 522 sons em OGG, 66 imagens PNG transparentes e 7 fontes. Registro de cada um, com hash, em `asset_manifest.json`.
+606 recursos em `resources/library/` (19 MB): 522 sons em OGG, 66 imagens PNG transparentes, 11 animações e 7 fontes. Registro de cada um, com hash, em `asset_manifest.json`.
 
 | Pacote | Entrou | Ficou de fora |
 |---|---|---|
@@ -67,6 +67,7 @@ Origem: [google/fonts](https://github.com/google/fonts). A OFL permite vender de
 | Kenney Interface Sounds e UI Audio | 70 | variações além de 3 por tipo (6 nas chaves da UI Audio) |
 | Motion Graphics, pasta de sons | 78 | os que são cópias dos dois pacotes da Kenney acima |
 | Brackeys VFX Bundle, texturas | 66 imagens paradas | 27 quase iguais a outra da mesma família, e as 92 versões de fundo preto |
+| Brackeys VFX Bundle, pixel art | 11 animações (`predrawn`, de CodeManu) | explosão de estrelas (quadros desalinhados na folha), impacto branco (desenho cortado) e impacto de sangue (69 px) |
 | Fontes | 7 | **Montserrat**: o arquivo é variável e se apresenta como "Montserrat Thin"; a legenda sairia na espessura mais fina. Precisa de uma versão Bold estática |
 
 - A licença de dentro de cada pacote foi lida e confere com a página. Nos sons do Freesound, a prova é a lista do Motion Graphics (autor, link e CC0 de cada um); na página de origem foram conferidos só os 2 de autores com conta apagada, os dois CC0. Os textos estão em `resources/library/licenses/` e vão para a pasta `licenses` do programa.
@@ -75,7 +76,7 @@ Origem: [google/fonts](https://github.com/google/fonts). A OFL permite vender de
 ### Brackeys VFX Bundle
 - **Licença:** a página e o `LICENSE & CREDITS.txt` dizem CC0 para tudo. Nas origens, lidas em 2026-12-22: Kenney Particle Pack, CC0; Picster (repositório do GitHub), CC0; Thomas Iché (blog da Unity), CC0; CodeManu, conflito: o texto diz domínio público e o campo da página diz CC BY 4.0. O pacote não diz qual textura é da Kenney e qual é do Picster, então o crédito leva os dois.
 - **Texturas (integradas):** brilhos, fumaça, raios, impactos, chamas e símbolos, brancos ou cinza. Num quadro exportado em 1080p, sem borda escura; **em cena clara quase somem**. Têm 512 px: até 47% do lado menor não são ampliadas em 1080p. Não há como trocar a cor ainda.
-- **Animações realistas (`flipbooks`, 14, Thomas Iché): APPROVED, não integradas.** O AceClip ainda não toca vídeo por cima (9.13), e cada quadro tem só 128 px (as chamas, 128 × 256), pouco para 1080p. A página da Unity oferece as sequências originais, também CC0: conferir o tamanho e pedir autorização antes de baixar.
-- **Animações em pixel art (`predrawn`, 14, CodeManu): APPROVED_WITH_ATTRIBUTION, não integradas.** Também dependem da 9.13; quadros de 69 a 557 px. Pela dúvida acima, entrariam com o crédito da CC BY 4.0.
+- **Animações realistas (`flipbooks`, 14, Thomas Iché): APPROVED, não integradas.** Cada quadro tem só 128 px (as chamas, 128 × 256), pouco para 1080p. A página da Unity oferece as sequências originais, também CC0: conferir o tamanho e pedir autorização antes de baixar.
+- **Animações em pixel art (`predrawn`, 14, CodeManu): APPROVED_WITH_ATTRIBUTION, 11 integradas (9.13).** Quadros de 173 a 557 px, os menores ampliados por um fator inteiro, em MOV (PNG com transparência) a 30 quadros/s. Pela dúvida acima, levam o crédito da CC BY 4.0, mostrado na Biblioteca.
 
-Para refazer: `scripts/import_asset_packs.py PASTA` (nomes e categorias em `scripts/asset_names.py`). Ele apaga e refaz a pasta toda: rode depois `scripts/import_visual_pack.py PASTA`, que põe as imagens da Brackeys sem mexer no resto. Um pacote novo precisa de uma função nesse script, da licença lida e de um registro `APPROVED` ou `APPROVED_WITH_ATTRIBUTION`; os outros estados não aparecem na biblioteca.
+Para refazer: `scripts/import_asset_packs.py PASTA` (nomes e categorias em `scripts/asset_names.py`). Ele apaga e refaz a pasta toda: rode depois `scripts/import_visual_pack.py PASTA`, que põe as imagens da Brackeys sem mexer no resto, e `scripts/import_animated_pack.py PASTA`, que faz o mesmo com as animações. Um pacote novo precisa de uma função nesse script, da licença lida e de um registro `APPROVED` ou `APPROVED_WITH_ATTRIBUTION`; os outros estados não aparecem na biblioteca.

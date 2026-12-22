@@ -6,6 +6,7 @@ from dataclasses import replace
 from fractions import Fraction
 
 import pytest
+from PySide6.QtWidgets import QLabel
 from tests.ui.test_main_window import (
     create_project,
     new_requests,
@@ -13,13 +14,21 @@ from tests.ui.test_main_window import (
     settings_choices,
     window,
 )
+from tests.unit.domain.test_timeline import media
 
 from app.application.use_cases import LibraryUseCases
 from app.core.bootstrap import fonts_folder
-from app.domain.overlays import Overlay, OverlayKind, OverlayPosition, new_overlay_id
+from app.domain.overlays import (
+    Overlay,
+    OverlayBlend,
+    OverlayKind,
+    OverlayPosition,
+    new_overlay_id,
+)
 from app.infrastructure.fonts import font_family
 from app.infrastructure.library import JsonLibraryStore
 from app.ui.overlays.dialog import OverlayDialog
+from app.ui.overlays.video_dialog import VideoOverlayDialog
 
 pytestmark = pytest.mark.ui
 __all__ = ["new_requests", "services", "settings_choices", "window"]
@@ -134,3 +143,57 @@ def test_user_font_in_the_text_dialog_is_listed_once(qtbot, tmp_path):
         dialog.font_combo.currentText() == "Minha (biblioteca)" and dialog.font_combo.count() == 2
     )
     assert dialog.overlay() == text
+
+
+def test_a_video_goes_over_the_project_through_the_import(
+    qtbot, window, new_requests, prompts, tmp_path
+):
+    create_project(window, new_requests)
+    controller, panel = window.overlays, window.editor_screen.overlays_panel
+    asked = []
+
+    def ask(overlay, rate, source, end, parent):
+        asked.append((overlay, source, end))
+        return replace(overlay, blend=OverlayBlend.SCREEN)
+
+    controller._ask_video = ask
+    fire = tmp_path / "fogo.mp4"
+    fire.write_bytes(b"x")
+    prompts.media_paths.append([fire])
+    panel.video_button.click()
+    project = window.workspace.document.project
+    qtbot.waitUntil(lambda: len(project.overlays) == 1, timeout=5000)
+    (overlay,), (source,) = project.overlays, project.media
+    assert overlay.media_id == source.media_id and overlay.fill
+    assert overlay.end == round(source.info.duration * RATE)
+    assert rows(panel)[0].startswith("Vídeo · fogo.mp4")
+    assert window.workspace.history.undo_label == "pôr vídeo por cima"
+    prompts.media_paths.append([fire])  # de novo: a mídia já está no projeto
+    panel.video_button.click()
+    assert len(project.overlays) == 2 and len(project.media) == 1
+    panel.list.setCurrentRow(0)
+    panel.edit_button.click()
+    assert asked[-1][0].blend is OverlayBlend.SCREEN and asked[-1][1] == source
+
+
+def test_video_dialog_repeats_until_the_end_and_checks_the_file(qtbot):
+    source = media(4)
+    overlay = Overlay(new_overlay_id(), OverlayKind.VIDEO, 25, 125, media_id=source.media_id,
+                      fill=True)  # fmt: skip
+    dialog = VideoOverlayDialog(overlay, RATE, source, 500)
+    qtbot.addWidget(dialog)
+    labels = [label.text() for label in dialog.findChildren(QLabel)]
+    assert "Altura" in labels and "Tamanho da letra" not in labels
+    assert dialog.name_label.text() == "jogo.mp4" and not dialog.size_spin.isEnabled()
+    assert dialog.overlay() == overlay
+    dialog.loop_check.setChecked(True)
+    dialog.fill_check.setChecked(False)
+    dialog.blend_combo.setCurrentIndex(1)
+    dialog.source_spin.setValue(1.5)
+    built = dialog.overlay()
+    assert (built.end, built.loop, built.fill) == (500, True, False)
+    assert (built.blend, built.source_in) == (OverlayBlend.SCREEN, Fraction(3, 2))
+    assert dialog.size_spin.isEnabled()
+    dialog.source_spin.setValue(4)  # o arquivo tem 4 s
+    dialog.apply_button.click()
+    assert dialog.result() == 0 and "passa do fim" in dialog.error_label.text()

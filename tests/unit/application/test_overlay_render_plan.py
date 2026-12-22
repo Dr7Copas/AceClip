@@ -76,3 +76,41 @@ def test_graph_puts_images_by_frame_number_under_the_text():
     assert "Style: Sobre0,Anton,54,&H80FFFFFF,&H80FFFFFF,&H80000000,&H80000000," in ass
     assert ",9,14,14,14,1" in ass  # em cima à direita: 9 no teclado numérico
     assert "Dialogue: 0,0:00:00.33,0:00:01.33,Sobre0,,0,0,0,,{\\pos(626,14)}Oi \\{x\\}" in ass
+
+
+def video(source, start, end, **kwargs):
+    return Overlay(
+        new_overlay_id(), OverlayKind.VIDEO, start, end, media_id=source.media_id, **kwargs
+    )
+
+
+def test_a_video_ends_with_its_file_unless_it_repeats():
+    project = project_with()
+    source = project.media[0]  # 20 s
+    once = video(source, 30, 590, source_in=Fraction(15))
+    again = video(source, 30, 590, source_in=Fraction(15), loop=True)
+    project.set_overlays((once, again))
+    plan = build_render_plan(project)
+    assert [(c.start, c.end, c.media) for c in plan.overlays] == [
+        (30, 180, source), (30, 590, source)
+    ]  # fmt: skip
+    assert [c.overlay for c in build_still_plan(project, 200).overlays] == [again]
+    # quanto do arquivo já passou antes do quadro ou da parte
+    assert build_still_plan(project, 200).overlays[0].skipped == 170
+    part = plan.overlays[0].shifted(100, 50)
+    assert (part.start, part.end, part.skipped) == (0, 50, 70)
+    assert part.shifted(20, 10).skipped == 90
+
+
+def test_images_and_videos_keep_the_order_of_the_list():
+    project = project_with()
+    source = project.media[0]
+    top = logo(0, 60)
+    project.set_overlays((logo(0, 60, "a.png"), video(source, 0, 60), top))
+    plan = build_render_plan(project)
+    inputs, graph, _ = build_graph(plan)
+    files = [args[-1] for args in inputs]
+    assert files[1].endswith("a.png") and files[2] == str(source.path)
+    assert files[3].endswith("logo.png")
+    assert graph.index("[i0]overlay") < graph.index("[i1]overlay") < graph.index("[i2]overlay")
+    assert len(split_video(plan, 2)) == 1  # um trecho sozinho nunca é dividido

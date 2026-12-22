@@ -129,10 +129,16 @@ class OverlayCue:
     start: int
     end: int
     overlay: Overlay
+    # só vídeo: o arquivo, e quantos quadros dele já passaram antes deste plano
+    media: MediaSource | None = None
+    skipped: int = 0
 
     def shifted(self, origin: int, frames: int) -> "OverlayCue | None":
         start, end = max(0, self.start - origin), min(frames, self.end - origin)
-        return OverlayCue(start, end, self.overlay) if start < end else None
+        if start >= end:
+            return None
+        passed = max(0, origin - self.start) if self.media is not None else 0
+        return OverlayCue(start, end, self.overlay, self.media, self.skipped + passed)
 
 
 @dataclass(frozen=True)
@@ -147,6 +153,11 @@ class RenderPlan:
     captions: tuple[CaptionCue, ...] = ()  # gravadas sobre a imagem, por cima de tudo
     caption_style: CaptionStyle = DEFAULT_CAPTION_STYLE
     overlays: tuple[OverlayCue, ...] = ()  # na ordem de empilhamento, abaixo das legendas
+
+    @property
+    def picture_overlays(self) -> tuple[OverlayCue, ...]:
+        """Imagens e vídeos por cima, na ordem de empilhamento."""
+        return tuple(c for c in self.overlays if c.overlay.kind is not OverlayKind.TEXT)
 
     @property
     def image_overlays(self) -> tuple[OverlayCue, ...]:
@@ -191,4 +202,5 @@ class RenderPlan:
         pieces = self.video_pieces
         used = [piece.media for piece in pieces if piece.media is not None]
         used += [piece.media for piece in self.audio]
+        used += [cue.media for cue in self.overlays if cue.media is not None]
         return tuple({source.media_id: source for source in used}.values())

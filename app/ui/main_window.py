@@ -281,7 +281,13 @@ class MainWindow(QMainWindow):
             parent=self,
         )  # fmt: skip
         self.overlays = build_overlays(
-            self.editor_screen, self.workspace, self._prompts, self.library, self.captions, self
+            self.editor_screen,
+            self.workspace,
+            self._prompts,
+            self.library,
+            self.captions,
+            self.import_paths,
+            self,
         )
         self.silences, self.voice_mix, self.motion, self.cut_sounds = build_automations(
             waveforms, TaskRunner(visual_tasks or tasks, self), self.workspace,

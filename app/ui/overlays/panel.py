@@ -1,4 +1,4 @@
-"""Aba Sobreposições: lista das imagens e textos por cima do vídeo. Só mostra e emite
+"""Aba Sobreposições: lista das imagens, vídeos e textos por cima do vídeo. Só mostra e emite
 pedidos."""
 
 from PySide6.QtCore import Qt, Signal
@@ -15,13 +15,14 @@ from PySide6.QtWidgets import (
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
 HINT = (
-    "Logo, marca d'água ou um texto fixo por cima do vídeo. Nada é posto sozinho: cada "
+    "Logo, efeito em vídeo ou um texto fixo por cima do vídeo. Nada é posto sozinho: cada "
     "uma entra por aqui ou pela Biblioteca. A de cima na lista fica por cima das outras."
 )
 
 
 class OverlaysPanel(QWidget):
     image_requested = Signal()
+    video_requested = Signal()
     text_requested = Signal()
     edit_requested = Signal(str)  # overlay_id
     remove_requested = Signal(str)
@@ -32,15 +33,21 @@ class OverlaysPanel(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 10)
-        title = QLabel("Sobreposições · imagens e textos")
+        title = QLabel("Sobreposições · imagens, vídeos e textos")
         title.setStyleSheet(HEADING_STYLE)
         layout.addWidget(title)
         row = QHBoxLayout()
         self.image_button = QPushButton("Imagem…")
         self.image_button.setToolTip("Pôr uma imagem (PNG, JPG ou WebP) por cima do vídeo")
+        self.video_button = QPushButton("Vídeo…")
+        self.video_button.setToolTip(
+            "Pôr um vídeo por cima, sem o som dele: com transparência, ou de fundo preto "
+            "(fogo, fumaça, luz)"
+        )
         self.text_button = QPushButton("Texto…")
         self.text_button.setToolTip("Pôr um texto fixo por cima do vídeo")
         row.addWidget(self.image_button)
+        row.addWidget(self.video_button)
         row.addWidget(self.text_button)
         row.addStretch()
         layout.addLayout(row)
@@ -64,6 +71,7 @@ class OverlaysPanel(QWidget):
         layout.addWidget(hint)
 
         self.image_button.clicked.connect(self.image_requested)
+        self.video_button.clicked.connect(self.video_requested)
         self.text_button.clicked.connect(self.text_requested)
         self.edit_button.clicked.connect(lambda: self._emit(self.edit_requested))
         self.remove_button.clicked.connect(lambda: self._emit(self.remove_requested))
@@ -91,6 +99,7 @@ class OverlaysPanel(QWidget):
 
     def set_enabled(self, enabled: bool) -> None:
         self.image_button.setEnabled(enabled)
+        self.video_button.setEnabled(enabled)
         self.text_button.setEnabled(enabled)
         self._update()
 

@@ -48,8 +48,9 @@
   - 9.10 formato v10 do projeto ✅ (só o arquivo; os recursos vêm da 9.11 à 9.14).
   - 9.11 transições novas com amostras ✅.
   - 9.12 legendas animadas ✅.
+  - 9.13 efeitos nos clipes, tabelas de cores e vídeos por cima ✅.
   - **Plano:** Bloco A, automações sem mudar o formato (9.8 instalador 1.1.0). Bloco B, preview dos efeitos e formato v10 (9.10 a 9.14: transições, legendas animadas, efeitos, fotos como clipes). Bloco C, presets `.acepreset` e biblioteca (9.15 a 9.20).
-  - 9.17 (antecipada, com a busca, os filtros e os favoritos da 9.16) biblioteca com 522 sons e 7 fontes de licença permissiva ✅ (`docs/ASSETS_FONTES.md`). Depois entraram 66 imagens transparentes da Brackeys ✅ (paradas). Falta: efeitos animados (dependem da 9.13) e importar pastas inteiras.
+  - 9.17 (antecipada, com a busca, os filtros e os favoritos da 9.16) biblioteca com 522 sons e 7 fontes de licença permissiva ✅ (`docs/ASSETS_FONTES.md`). Depois entraram 66 imagens transparentes da Brackeys ✅ (paradas). Com a 9.13, mais 11 animações em pixel art ✅. Falta importar pastas inteiras (9.16).
   - Sincronização com batidas volta como botão opcional na 9.19 (decisão do usuário, 2026-12-22), sem o Music Edits nem modelos prontos.
 
 Uma fase só pode ser marcada como concluída após implementação real, testes e documentação.

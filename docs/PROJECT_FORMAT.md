@@ -35,12 +35,13 @@ Exemplo completo: `tests/fixtures/projects/v10_reference.aceclip`. **Pode ser aj
 | sobreposição | `kind` | aceita também `video` | |
 | sobreposição (`video`) | `media_id` | mídia do projeto, com vídeo (não pode ser removida enquanto usada) | `null` |
 | | `source_in` | fração, em segundos do arquivo, antes do fim dele | 0 |
-| | `loop` | repete até `end` | `false` |
+| | `loop` | no fim do arquivo, recomeça do zero (não de `source_in`), até `end`; sem ele, o vídeo some quando o arquivo acaba | `false` |
 | | `blend` | `normal` ou `screen` (soma a luz: o fundo preto some) | `normal` |
 | | `fill` | cobre a tela, sem `position` nem `size` | `false` |
 
 - `effects` em clipe de áudio e campos de vídeo em imagem ou texto só aceitam o valor neutro.
-- **Exportação:** as transições novas (9.11) e as legendas animadas (9.12) já são desenhadas; o resto ainda não. Um projeto que use algum dos que faltam é recusado ao exportar, com o nome do que falta (`app/application/use_cases/not_rendered.py`); cada etapa que falta, 9.13 e 9.14, tira o seu item. Nenhuma tela do app grava os que faltam por enquanto.
+- **Exportação:** transições novas (9.11), legendas animadas (9.12), efeitos e vídeos por cima (9.13) já são desenhados. Só as fotos (9.14) faltam: um projeto que as use é recusado ao exportar, com o nome do que falta (`app/application/use_cases/not_rendered.py`), e nenhuma tela do app as grava.
+- **Ordem dos efeitos:** a tabela de cores vale primeiro, junto da cor do clipe; os outros, na ordem da lista.
 
 Migração v9→v10: acrescenta os valores neutros (nada muda no vídeo); um v9 que já tenha um desses campos é recusado. Antes de regravar um v9, o original é copiado para `<nome>.v9-backup.aceclip`. A 1.0.0 recusa um v10 pedindo atualização.
 

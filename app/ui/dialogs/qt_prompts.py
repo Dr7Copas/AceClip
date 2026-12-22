@@ -16,6 +16,7 @@ FILE_FILTERS = {
     "media": MEDIA_FILE_FILTER,
     "image": "Imagens (*.png *.jpg *.jpeg *.webp);;Todos os arquivos (*)",
     "font": "Fontes (*.ttf *.otf);;Todos os arquivos (*)",
+    "video": "Vídeos (*.mp4 *.mov *.webm *.mkv *.avi *.gif *.m4v);;Todos os arquivos (*)",
     "lut": "Tabelas de cores (*.cube)",
 }
 

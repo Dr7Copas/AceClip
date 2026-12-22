@@ -2,6 +2,15 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.13 (Efeitos nos clipes e vídeos por cima)
+- No painel do clipe, seção **Efeitos**: **Tremida**, **Glitch**, **VHS**, **Desfoque**, **Vinheta** e **Tabela de cores (.cube)**, cada um com força e keyframes, no clipe ou em todos da trilha. Nada entra sozinho, e cada mudança é um passo de desfazer.
+- Aba **Sobreposições**, botão **Vídeo…**: põe um vídeo por cima do projeto, transparente (WebM VP8/VP9, MOV ProRes 4444, QuickTime RLE ou PNG) ou de fundo preto, com **Somar a luz**. Dá para escolher o tempo, o ponto do arquivo, repetir, cobrir a tela, posição, tamanho e opacidade.
+- A Biblioteca ganhou **Vídeos**, com 11 animações em pixel art (explosão, impacto, vórtice, chamas, anéis e outras) de CodeManu, **com crédito obrigatório** (CC BY 4.0). Você também pode guardar os seus vídeos de efeito ali.
+- Tudo aparece na exportação, no quadro pausado e com o vídeo tocando (nos trechos preparados).
+- Corrigido: na janela de uma imagem por cima, o campo da altura se chamava "Tamanho da letra".
+- Medido em 1080p60, exportação inteira de 5 s: 5,1 s sem efeito; tremida 7,0; glitch 6,0; VHS 11,5; desfoque 6,0; vinheta 5,2; tabela de cores até 8,5; os seis juntos 17,8. Em outra medição (3,9 s sem nada), um vídeo por cima levou de 6,5 a 12,4 s, este cobrindo a tela e somando a luz.
+- Limites: o vídeo por cima não tem som. O chiado do VHS muda de desenho ao dividir o clipe. "Em todos os clipes" (da trilha) não copia os keyframes. As animações da Biblioteca são de pixel art: não há fogo nem explosão realistas.
+
 ### Fase 9 — Etapa 9.12 (Legendas animadas)
 - Na janela **Estilo das legendas**, seis animações: **Palavra por palavra**, **Salto**, **Batida** (pulsa a cada palavra falada), **Tremida**, **Zoom** e **Digitação**, com velocidade e intensidade. O padrão continua sem animação, e nada muda sem **Aplicar** (um passo de desfazer).
 - Ajustes finos: tamanho, altura, espaço entre letras, brilho de neon e sombra. Seis modelos prontos novos: Palavra por palavra, Batida, Salto, Neon, Máquina de escrever e Mínima.

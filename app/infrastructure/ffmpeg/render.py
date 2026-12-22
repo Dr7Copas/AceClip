@@ -29,6 +29,7 @@ from app.domain.timeline.cube import check_cube
 from app.infrastructure.ffmpeg.captions_ass import FONT_FILE, ass_document
 from app.infrastructure.ffmpeg.effect_graph import lut_name
 from app.infrastructure.ffmpeg.encoders import NVENC, PROCESSOR, VideoEncoder
+from app.infrastructure.ffmpeg.overlay_graph import loop_files
 from app.infrastructure.ffmpeg.preview_render import plan_key, render_preview
 from app.infrastructure.ffmpeg.process import (
     CancelCheck,
@@ -135,6 +136,8 @@ class FFmpegRenderer:
         """O que o grafo lê pelo nome, na pasta em que o FFmpeg roda."""
         if plan.burns_text:
             self._captions(plan, work)
+        for name, text in loop_files(plan).items():
+            (work / name).write_text(text, encoding="utf-8", newline="\n")
         for path in plan.luts:
             target = work / lut_name(path)
             if target.is_file():
@@ -249,10 +252,7 @@ class FFmpegRenderer:
             with tempfile.TemporaryDirectory(prefix="aceclip-still-") as work:
                 graph = Path(work) / "filtros.txt"
                 graph.write_text(filters, encoding="utf-8")
-                extra = {}
-                if plan.burns_text or plan.luts:
-                    self._work_files(plan, Path(work))
-                    extra["cwd"] = Path(work)
+                self._work_files(plan, Path(work))
                 args = [str(self._ffmpeg), "-v", "error", "-nostdin", "-y"]
                 for one in inputs:
                     args += one
@@ -260,7 +260,7 @@ class FFmpegRenderer:
                     "-/filter_complex", str(graph), "-map", "[still]",
                     "-frames:v", "1", "-f", "image2", "-update", "1", str(temporary),
                 ]  # fmt: skip
-                result = self._runner(args, STILL_TIMEOUT_SECONDS, check_cancelled, **extra)
+                result = self._runner(args, STILL_TIMEOUT_SECONDS, check_cancelled, cwd=Path(work))
             if result.returncode != 0 or not temporary.is_file():
                 _logger.warning("Quadro do preview falhou: %s", result.stderr.strip()[-400:])
                 raise RenderError("Não foi possível gerar o quadro do preview.")

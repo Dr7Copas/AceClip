@@ -87,7 +87,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | 9.10 ✅ | Formato v10 com migração: efeitos por clipe, LUT, vídeos por cima, transições novas, legendas animadas e fotos. Só o arquivo: os recursos chegam nas etapas seguintes. A 1.0.0 não abrirá projetos salvos nele |
 | 9.11 ✅ | Transições novas (chicote, giro, glitch, RGB, luz, distorção; o flash é o Clarão, da 6.4) com amostra visual e aplicação em lote |
 | 9.12 ✅ | Legendas animadas: palavra por palavra, salto, batida, tremida, zoom, digitação, neon, mínima; tamanho, posição, sombra, espaçamento, velocidade e intensidade |
-| 9.13 | Efeitos: tremida, glitch, VHS, desfoque, vinheta, LUT `.cube`, vídeo transparente ou de fundo preto |
+| 9.13 ✅ | Efeitos: tremida, glitch, VHS, desfoque, vinheta, LUT `.cube`, vídeo transparente ou de fundo preto |
 | 9.14 | Fotos como clipes na timeline |
 
 ### Bloco C — Biblioteca e presets
@@ -95,7 +95,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 |---|---|
 | 9.15 | Presets `.acepreset`: salvar, editar, exportar e importar; combinações como Gaming Impact, Cinematic Hit, Glitch e Viral Captions |
 | 9.16 | Importador de pastas: tipo, duração, resolução, transparência, duplicados, categoria, amostra; origem e licença em `asset_manifest.json`; busca, filtros e favoritos |
-| 9.17 | Pacotes conferidos, baixados só com autorização. **Sons, fontes e imagens paradas feitos** (antecipada, com busca, filtros e favoritos); os efeitos animados esperam a 9.13 |
+| 9.17 | Pacotes conferidos, baixados só com autorização. **Sons, fontes, imagens paradas e 11 animações em pixel art feitos** (com busca, filtros e favoritos) |
 | 9.18 | Conversor de `.prfpset` simples, se houver arquivos do usuário para medir |
 | 9.19 | **Batidas da música** por botão: analisar, mostrar na timeline e encaixar cortes, zoom e sons nelas |
 | 9.20 | Sugestões pelo conteúdo: transição conforme o movimento, palavras de ênfase, momentos de impacto; relatório final |
@@ -109,7 +109,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 - Abrir `.mogrt`, `.prproj`, `.aep` ou plugins da Adobe.
 - Fogo, explosão, fumaça e sangue realistas gerados pelo app: dependem de vídeos importados.
 
-## 9.13: desenho e medidas (2026-12-22, nada implementado ainda)
+## 9.13: desenho e medidas (2026-12-22, implementada)
 
 Ordem: efeitos + LUT, depois vídeos por cima, depois animações da Brackeys. Custos em 1080p60 por 300 quadros, já com cerca de 0,7 s de leitura, medidos com outro programa usando o computador (aproximados).
 
@@ -117,6 +117,6 @@ Ordem: efeitos + LUT, depois vídeos por cima, depois animações da Brackeys. C
 - **Tremida:** `perspective` com `eval=frame` (2,6 s). **Cores separadas:** `chromashift` (barato). **Desfoque:** `gblur`, com níveis por `enable` se houver keyframes.
 - **Vinheta:** máscara `geq` de 256×144 ampliada (2,1 s); o filtro `vignette` por quadro custou 14 s.
 - **Força do LUT:** máscara lisa com `eq=contrast=0:brightness=força-0.5:eval=frame` + `alphamerge` + `overlay` (3,2 s; 0, 50 e 100% saem 0, 127 e 255). `blend` com expressão custou 51 s.
-- **Vídeo repetido do começo do arquivo:** lista `concat` com `duration` exata: 300 voltas sem erro, também com `-ss` no meio. `-stream_loop` volta sempre ao começo do arquivo e, com áudio mais longo, atrasa. **Em aberto:** com `inpoint` num arquivo sem quadro-chave ali, a lista começou no quadro errado.
-- **Transparência:** VP9 precisa de `-c:v libvpx-vp9` na entrada (o decodificador comum a perde); ProRes 4444, QuickTime RLE e PNG em MOV funcionam direto. VP8 não foi testado.
-- `OverlayCue.shifted` precisa guardar quantos quadros já passaram; o `.cube` vai para a pasta de trabalho em todos os caminhos (partes, quadro parado, preview e amostras).
+- **Vídeo repetido do começo do arquivo:** lista `concat` com `duration` exata: 300 voltas sem erro, também com `-ss` no meio. `-stream_loop` volta sempre ao começo do arquivo e, com áudio mais longo, atrasa. `inpoint` ficou de fora: num arquivo sem quadro-chave ali, a lista começou no quadro errado. A lista precisa de `-seek_timestamp 1`: sem ele, a folga do começo do som AAC atrasa a imagem uns 21 ms. Cada volta dura quadros inteiros do projeto.
+- **Transparência:** VP9 precisa de `-c:v libvpx-vp9` na entrada (o decodificador comum a perde); ProRes 4444, QuickTime RLE e PNG em MOV funcionam direto. VP8, com `libvpx`, também foi conferido.
+- `OverlayCue.skipped` guarda quantos quadros já passaram; o `.cube` vai para a pasta de trabalho em todos os caminhos (partes, quadro parado, preview e amostras).

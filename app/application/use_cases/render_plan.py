@@ -5,7 +5,9 @@ discordarem. Todos os clipes de áudio são misturados.
 """
 
 from bisect import bisect_right
+from fractions import Fraction
 from itertools import pairwise
+from math import floor
 
 from app.application.use_cases.captions import placed_captions
 from app.application.use_cases.not_rendered import not_rendered
@@ -23,6 +25,7 @@ from app.domain.export.plan import (
 )
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
+from app.domain.overlays import Overlay, OverlayKind
 from app.domain.project import AceClipProject, Resolution
 from app.domain.timeline import Clip, TrackKind
 from app.domain.timing import frames_to_seconds
@@ -204,8 +207,24 @@ def clip_segment(
 
 def overlay_cues(project: AceClipProject, total: int) -> tuple[OverlayCue, ...]:
     """Sobreposições dentro da duração do vídeo (o que passa do fim é cortado)."""
-    cues = (OverlayCue(o.start, min(o.end, total), o) for o in project.overlays)
+    cues = (_overlay_cue(project, overlay, total) for overlay in project.overlays)
     return tuple(cue for cue in cues if cue.start < cue.end)
+
+
+def _overlay_cue(project: AceClipProject, overlay: Overlay, total: int) -> OverlayCue:
+    """Um vídeo por cima que não se repete some quando o arquivo acaba."""
+    end = min(overlay.end, total)
+    if overlay.kind is not OverlayKind.VIDEO:
+        return OverlayCue(overlay.start, end, overlay)
+    source = project.media_by_id[overlay.media_id]
+    if not overlay.loop:
+        end = min(end, overlay.start + video_frames(source, overlay.source_in, project.frame_rate))
+    return OverlayCue(overlay.start, end, overlay, source)
+
+
+def video_frames(source: MediaSource, source_in: Fraction, rate: FrameRate) -> int:
+    """Quadros da timeline que o arquivo ainda tem a partir de ``source_in`` (pelo menos 1)."""
+    return max(1, floor((source.info.duration - source_in) * rate.as_fraction()))
 
 
 def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
@@ -216,13 +235,13 @@ def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     cues = caption_cues(project)
     last = bisect_right([c.start for c in cues], frame) if cues else 0
     showing = tuple(c for c in cues[:last] if frame < c.end)
-    pictures = tuple(o for o in project.overlays if o.start <= frame < o.end)
+    pictures = tuple(c for c in overlay_cues(project, frame + 1) if c.end > frame)
 
     def plan(segment, frames: int, index: int) -> RenderPlan:
         size = project.resolution
         origin = frame - index
         cues = (cue.shifted(origin, frames) for cue in showing)
-        over = (OverlayCue(o.start, o.end, o).shifted(origin, frames) for o in pictures)
+        over = (cue.shifted(origin, frames) for cue in pictures)
         return RenderPlan(
             project.frame_rate,
             size.width,

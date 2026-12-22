@@ -1,5 +1,5 @@
-"""Aba Biblioteca: sons, imagens e fontes que vêm com o AceClip, e os seus arquivos, com busca,
-categorias e favoritos. Só mostra e emite pedidos."""
+"""Aba Biblioteca: sons, imagens, vídeos e fontes que vêm com o AceClip, e os seus arquivos,
+com busca, categorias e favoritos. Só mostra e emite pedidos."""
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
@@ -19,19 +19,21 @@ from PySide6.QtWidgets import (
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
 NOTE = (
-    "Os sons, imagens e fontes que vêm com o AceClip podem ser usados em qualquer vídeo, "
-    "inclusive comercial. Os seus arquivos ficam onde estão, e tirar da lista não os apaga: "
-    "confira se você pode usá-los."
+    "O que vem com o AceClip pode ser usado em qualquer vídeo, inclusive comercial; onde diz "
+    "“crédito obrigatório”, cite o autor na descrição. Os seus arquivos ficam onde "
+    "estão, e tirar da lista não os apaga: confira se você pode usá-los."
 )
-KINDS = (("Sons", "som"), ("Imagens", "imagem"), ("Fontes", "fonte"))
+KINDS = (("Sons", "som"), ("Imagens", "imagem"), ("Vídeos", "video"), ("Fontes", "fonte"))
 PLACE = {
     "som": ("Pôr na timeline", "Coloca o efeito no cursor, numa trilha de áudio livre"),
     "imagem": ("Pôr por cima do vídeo", "Abre a janela da imagem, do cursor até o fim do vídeo"),
+    "video": ("Pôr por cima do vídeo", "Abre a janela do vídeo por cima, a partir do cursor"),
     "fonte": ("", ""),
 }
 ADD_TIP = {
     "som": "Adicionar seus arquivos de som (eles ficam onde estão)",
     "imagem": "Adicionar suas imagens PNG, JPG ou WebP (elas ficam onde estão)",
+    "video": "Adicionar seus vídeos de efeito: transparentes ou de fundo preto (ficam onde estão)",
     "fonte": "Adicionar suas fontes .ttf ou .otf; aparecem no estilo das legendas e nos textos",
 }
 

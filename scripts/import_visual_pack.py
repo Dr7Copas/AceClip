@@ -3,7 +3,7 @@
 Uso: ``.venv\\Scripts\\python.exe scripts\\import_visual_pack.py PASTA``, com ``PASTA`` sendo o
 ``brackeys_vfx_bundle`` extraído. Só troca os registros e arquivos deste pacote; os outros
 ficam como estão. ``import_asset_packs.py`` refaz a pasta toda: rode este depois dele.
-As folhas de animação (``flipbooks`` e ``predrawn``) ficam de fora: ver
+As folhas de animação ficam com ``import_animated_pack.py``: ver
 ``docs/ASSETS_FONTES.md``. Nada é baixado aqui.
 """
 

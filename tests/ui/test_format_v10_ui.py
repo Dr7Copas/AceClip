@@ -12,7 +12,7 @@ from app.domain.project import AceClipProject
 from app.domain.timeline import Timeline, Transition, TransitionKind, split_clip
 from app.ui.captions.style_dialog import CaptionStyleDialog
 from app.ui.overlays.controller import describe
-from app.ui.overlays.dialog import OverlayDialog
+from app.ui.overlays.video_dialog import VideoOverlayDialog
 from app.ui.screens.transition_section import TRANSITION_CHOICES, TransitionSection
 
 
@@ -28,7 +28,8 @@ def test_style_dialog_keeps_the_fields_it_does_not_show(qtbot):
 def test_video_overlay_is_not_treated_as_text(qtbot):
     overlay = Overlay(new_overlay_id(), OverlayKind.VIDEO, 0, 30, media_id=new_overlay_id())
     assert describe(overlay, Fraction(30)).startswith("Vídeo")
-    dialog = OverlayDialog(overlay, Fraction(30), [("Anton", None)])
+    overlay = replace(overlay, source_in=Fraction(1, 3), loop=True)
+    dialog = VideoOverlayDialog(overlay, Fraction(30), media(20), 300)
     qtbot.addWidget(dialog)
     assert dialog.windowTitle() == "Vídeo por cima" and dialog.overlay() == overlay
 

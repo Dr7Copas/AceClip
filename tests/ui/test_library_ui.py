@@ -238,6 +238,27 @@ def test_bundled_images_show_a_sample_and_start_centered_for_one_second(
     assert panel.sample_label.text() == "Ação, já! 123"  # volta a ser texto
 
 
+def test_bundled_animations_show_a_sample_and_go_over_the_video(
+    qtbot, window, new_requests, packed, tmp_path
+):
+    create_project(window, new_requests)
+    panel = panel_of(window)
+    panel.kind_combo.setCurrentIndex(panel.kind_combo.findData("video"))
+    assert panel.list.count() == 11 and not panel.listen_button.isVisibleTo(panel)
+    panel.search.setText("explosao")
+    assert rows(window) == ["Explosão  ·  Impactos"]
+    assert panel.sample_label.pixmap().height() == 120
+    assert "crédito obrigatório" in panel.credit_label.text()
+    window.overlays._ask_video = lambda overlay, rate, source, end, parent: overlay
+    panel.place_button.click()
+    project = window.workspace.document.project
+    qtbot.waitUntil(lambda: len(project.overlays) == 1, timeout=5000)
+    (overlay,), (source,) = project.overlays, project.media
+    assert not overlay.fill and overlay.position is OverlayPosition.CENTER
+    assert overlay.media_id == source.media_id
+    assert tmp_path / "biblioteca" in source.path.parents  # cópia fora do programa
+
+
 def test_bundled_fonts_have_every_portuguese_letter(qapp):
     from PySide6.QtGui import QRawFont
 

@@ -3,6 +3,7 @@
 from app.domain.library.items import (
     AUDIO_EXTENSIONS,
     FONT_EXTENSIONS,
+    VIDEO_EXTENSIONS,
     LibraryError,
     LibraryItem,
     LibraryKind,
@@ -16,6 +17,7 @@ __all__ = [
     "BUILTIN_SOUNDS",
     "FONT_EXTENSIONS",
     "SAMPLE_RATE",
+    "VIDEO_EXTENSIONS",
     "BuiltinSound",
     "LibraryError",
     "LibraryItem",

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from app.domain.export.plan import (
     AudioPiece,
+    OverlayCue,
     RenderPlan,
     TransitionSegment,
     VideoSegment,
@@ -20,7 +21,7 @@ from app.domain.timeline.effects import ClipEffect
 from app.infrastructure.ffmpeg.effect_graph import EffectScene, canvas_chain, lut_chain
 from app.infrastructure.ffmpeg.encoders import PROCESSOR, VideoEncoder
 from app.infrastructure.ffmpeg.graph_time import seconds_text as _seconds
-from app.infrastructure.ffmpeg.overlay_graph import image_input, overlay_chains
+from app.infrastructure.ffmpeg.overlay_graph import overlay_chains, picture_input
 from app.infrastructure.ffmpeg.render_parts import overlapping
 from app.infrastructure.ffmpeg.transition_graph import transition_chain
 
@@ -67,18 +68,17 @@ def build_graph(plan: RenderPlan) -> tuple[list[list[str]], str, bool]:
         else:
             chains.append(_video_chain(plan, segment, rate, add_input) + f"[{label}]")
         video_labels.append(f"[{label}]")
-    layered = plan.burns_text or plan.image_overlays
+    layered = plan.burns_text or plan.picture_overlays
     joined = "[base]" if layered else "[video]"
     chains.append(f"{''.join(video_labels)}concat=n={len(video_labels)}:v=1:a=0{joined}")
-    if plan.image_overlays:
-        seconds = _seconds(plan.total_frames / plan.frame_rate.as_fraction() + _SEEK_MARGIN)
+    if plan.picture_overlays:
 
-        def add_image(path: Path) -> int:
-            inputs.append(image_input(path, rate, seconds))
+        def add_picture(cue: OverlayCue) -> int:
+            inputs.append(picture_input(cue, plan))
             return len(inputs) - 1
 
         images, joined = overlay_chains(
-            plan, joined, add_image, "[pics]" if plan.burns_text else "[video]"
+            plan, joined, add_picture, "[pics]" if plan.burns_text else "[video]"
         )
         chains += images
     if plan.burns_text:

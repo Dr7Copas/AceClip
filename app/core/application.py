@@ -3,11 +3,14 @@
 import logging
 import os
 import sys
+import tempfile
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 
 from app.core.bootstrap import AppContext, bootstrap_runtime
+from app.infrastructure.filesystem.leftovers import clean_leftovers
 from app.ui.main_window import MainWindow
 
 APP_NAME = "AceClip"
@@ -57,6 +60,13 @@ def create_main_window(context: AppContext) -> MainWindow:
     )
 
 
+def start_leftover_cleanup(context: AppContext) -> None:
+    """Apaga sobras de execuções interrompidas, em background (nunca atrasa a abertura)."""
+    journal = context.render_journal
+    temp, cache = Path(tempfile.gettempdir()), context.paths.cache_dir
+    context.tasks.submit("Apagar sobras", lambda _task: clean_leftovers(journal, temp, cache))
+
+
 def shutdown_services(context: AppContext) -> None:
     """Cancela tarefas em andamento e espera um tempo limitado antes de sair."""
     managers = (
@@ -85,6 +95,7 @@ def run(argv: Sequence[str] | None = None, environ: Mapping[str, str] = os.envir
     window = create_main_window(context)
     window.show()
     _logger.info("Janela principal aberta")
+    start_leftover_cleanup(context)
 
     try:
         exit_code = qt_app.exec()

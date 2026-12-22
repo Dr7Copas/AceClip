@@ -354,3 +354,9 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 
 ## Regras
 Timeline independente da UI. Preview separado da renderização final. Render em processo/tarefa de background. Toda tarefa longa deve ter progresso, cancelamento e logs. Salvar projeto atomicamente. Validar codecs e encoders disponíveis em vez de confiar apenas no modelo da GPU.
+
+## Sobras de execuções interrompidas (Fase 7.1)
+- `infrastructure/filesystem/leftovers.py`. A exportação anota a pasta de trabalho (`.aceclip-render-*`) e o temporário (`.{nome}.{32 hex}.tmp.mp4`), com o número do processo, em `<dados>/exportacoes_em_andamento.json` antes de começar e tira a anotação no fim (também com erro ou cancelamento). Falhar ao anotar nunca impede a exportação.
+- Ao abrir, `core/application.start_leftover_cleanup` roda `clean_leftovers` em background (um caminho anotado pode estar num disco lento ou desconectado): apaga só o que está anotado, com o nome exato desses padrões e de um processo que já acabou. Nada é procurado nas pastas do usuário; uma pasta parecida que não foi anotada fica. Uma anotação de processo vivo (outro AceClip exportando) fica; um número de processo reaproveitado pelo Windows (processo criado depois da anotação) conta como acabado. O registro é um só no app (`AppContext.render_journal`), e a limpeza tira só as anotações que tratou: uma exportação que começa durante ela continua anotada. Sobras de antes da 7.1 não foram anotadas e não são achadas.
+- Temporários do sistema (`%TEMP%\aceclip-*`) e do cache (`.*.tmp.*`) só saem com mais de um dia: o app não tem trava de instância única, e outro AceClip aberto não perde nada.
+

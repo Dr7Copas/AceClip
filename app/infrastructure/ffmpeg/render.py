@@ -49,6 +49,7 @@ from app.infrastructure.ffmpeg.render_parts import (
     run_step,
     split_video,
 )
+from app.infrastructure.filesystem.leftovers import RenderJournal
 
 STILL_TIMEOUT_SECONDS = 30.0
 MAX_CACHED_STILLS = 100
@@ -78,6 +79,7 @@ class FFmpegRenderer:
         fonts: Path | None = None,
         captions_supported: bool = True,
         max_inputs: int = MAX_PART_INPUTS,
+        journal: RenderJournal | None = None,
     ) -> None:
         self._ffmpeg = ffmpeg
         self._runner = runner
@@ -86,6 +88,7 @@ class FFmpegRenderer:
         self._fonts = fonts
         self._captions_supported = captions_supported
         self._max_inputs = max_inputs
+        self._journal = journal
 
     def _caption_font(self) -> Path:
         """A fonte das legendas; recusa antes de começar se não der para gravá-las."""
@@ -212,6 +215,8 @@ class FFmpegRenderer:
         # Partes ao lado do destino: o espaço (~1,4× o vídeo) sai do disco escolhido pelo
         # usuário, não do disco do sistema.
         with tempfile.TemporaryDirectory(dir=output.parent, prefix=".aceclip-render-") as folder:
+            # anotado: se o app for fechado à força, a próxima abertura apaga as sobras
+            token = self._journal.begin([Path(folder), temporary]) if self._journal else None
             try:
                 self._render_parts(plan, Path(folder), temporary, on_progress, check_cancelled)
                 os.replace(temporary, output)
@@ -224,6 +229,8 @@ class FFmpegRenderer:
             finally:
                 with contextlib.suppress(OSError):
                     temporary.unlink(missing_ok=True)
+                if token is not None:
+                    self._journal.end(token)
         _logger.info("Exportado para %s (%d quadros)", output, plan.total_frames)
 
     def _render_parts(

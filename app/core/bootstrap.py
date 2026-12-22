@@ -41,6 +41,7 @@ from app.infrastructure.ffmpeg import (
     locate_ffmpeg,
 )
 from app.infrastructure.filesystem import AppPaths, resolve_app_paths_with_fallback
+from app.infrastructure.filesystem.leftovers import RenderJournal
 from app.infrastructure.fonts import font_family
 from app.infrastructure.library import JsonLibraryStore
 from app.infrastructure.logging.qt_messages import install_qt_message_handler
@@ -74,6 +75,7 @@ class AppContext:
     footage: FootageAnalysis
     footage_tasks: TaskManager
     library: LibraryUseCases
+    render_journal: RenderJournal  # o mesmo da exportação e da limpeza ao abrir
 
 
 @dataclass(frozen=True)
@@ -143,7 +145,7 @@ def _highlights(binaries, models: ModelManager, paths: AppPaths) -> HighlightFin
 
 
 def _media_services(
-    environ: Mapping[str, str], paths: AppPaths, models: ModelManager
+    environ: Mapping[str, str], paths: AppPaths, models: ModelManager, journal: RenderJournal
 ) -> _MediaServices:
     """Sem FFmpeg o app abre; só os serviços de mídia ficam desabilitados, com o motivo."""
     try:
@@ -167,6 +169,7 @@ def _media_services(
                 binaries.ffmpeg,
                 fonts=fonts_folder(),
                 captions_supported=has_filter(binaries.ffmpeg, "ass"),
+                journal=journal,
             )
         ),
         FFmpegWaveforms(binaries.ffmpeg, paths.cache_dir),
@@ -198,7 +201,8 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         on_project_used=recent_projects.record,
     )
     models = model_manager(environ, paths)
-    media = _media_services(environ, paths, models)
+    journal = RenderJournal(paths.data_dir)
+    media = _media_services(environ, paths, models, journal)
     return AppContext(
         paths=paths,
         log_file=log_file,
@@ -226,4 +230,5 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         library=LibraryUseCases(
             JsonLibraryStore(paths.data_dir / "library"), font_family=font_family
         ),
+        render_journal=journal,
     )

@@ -2,6 +2,10 @@
 
 ## Não lançado
 
+### Fase 7 — Etapa 7.1 (medição e limpeza)
+- Ao abrir, o AceClip apaga em segundo plano as sobras de exportações interrompidas (app fechado à força, queda de energia): a pasta de partes e o vídeo temporário ao lado do destino, só os que ele mesmo anotou. Temporários antigos (mais de um dia) da pasta temporária do sistema e do cache também saem. Arquivos do usuário nunca são tocados.
+- Medições com a live de 114 min e a placa de vídeo, registradas no ROADMAP (só números): o preview pula em 0,02–0,06 s e toca a 60 quadros/s; o quadro pausado exato leva 0,3–0,4 s; salvar um projeto grande leva 0,08 s; um caminho de rede que não responde trava 21 s.
+
 ### Fase 6 — Etapa 6.7 (fechamento da Fase 6)
 - Teste de ponta a ponta com os serviços reais do app: importar (nada é posto sozinho) → efeito "Impacto" da Biblioteca no cursor → clarão em todos os cortes → legenda em cima com destaque verde pelo botão Estilo… → fonte e imagem do usuário pela Biblioteca → logo "Pôr por cima do vídeo" e um texto com a fonte do usuário → salvar, fechar e reabrir (formato v9, tudo preservado) → exportação. No arquivo final: o logo meio transparente no canto só a partir do quadro em que foi posto, a legenda no terço de cima, o texto verde embaixo à esquerda, o clarão nos dois cortes e o som do impacto começando no quadro certo (±20 ms). Cada passo é um passo de desfazer.
 - Medido: um logo do início ao fim custa ~9% a mais na exportação 1080p.

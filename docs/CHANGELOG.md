@@ -2,6 +2,10 @@
 
 ## Não lançado
 
+### Fase 7 — Etapa 7.7 (fechamento da Fase 7)
+- Teste de ponta a ponta da fase com os serviços reais: o app abre depois de uma queda, apaga a sobra de uma exportação interrompida, oferece e recupera a cópia do projeto, atualiza a cópia ao editar, salva em segundo plano (a cópia sai), exporta pela placa e pelo processador, limpa o cache e fecha sem deixar cópia, registro ou sobra.
+- ROADMAP: Fase 7 concluída, com o que não entrou, o que foi medido, o que não foi conferido à mão e a dívida técnica.
+
 ### Fase 7 — Etapa 7.5 (abrir e salvar sem travar a janela)
 - Abrir e salvar projetos não travam mais a janela: a leitura e a gravação rodam em segundo plano, com “Abrindo…”/“Salvando o projeto…” na barra de status. Num disco de rede que não responde, a janela continua usável enquanto o Windows espera (~21 s).
 - Enquanto abre ou salva, as ações de projeto ficam desligadas; uma edição feita durante o salvamento continua marcada como não salva; fechar, trocar ou criar projeto espera o salvamento terminar; editar o projeto atual enquanto outro abre faz o app perguntar de novo antes de trocar.

@@ -1,0 +1,25 @@
+"""A janela montada como o app de verdade monta (``create_main_window``): os recursos da
+Fase 7 chegam ligados (Limpar cache habilitado, relógio da recuperação andando)."""
+
+import os
+
+from app.application.ports import CloseDecision
+from app.core.application import create_main_window
+from app.core.bootstrap import bootstrap_runtime
+from app.infrastructure.filesystem import APP_HOME_ENV
+
+
+def test_the_real_window_has_phase7_wired(qtbot, tmp_path, prompts, isolated_logging):
+    context = bootstrap_runtime({**os.environ, APP_HOME_ENV: str(tmp_path / "home")})
+    try:
+        window = create_main_window(context)
+        qtbot.addWidget(window)
+        assert window.clear_cache_action.isEnabled()
+        assert window.recovery.timer.isActive()
+        assert window.cache.available
+    finally:
+        prompts.default_unsaved_answer = CloseDecision.DISCARD
+        for manager in (context.tasks, context.thumbnail_tasks, context.visual_tasks,
+                        context.analysis_tasks, context.export_tasks, context.model_tasks,
+                        context.footage_tasks):  # fmt: skip
+            manager.shutdown(wait=True, timeout=10)

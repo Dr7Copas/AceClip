@@ -837,3 +837,18 @@ def test_plan_carries_keyframes_and_still_plan_sees_animation():
     (segment,) = build_render_plan(target).video
     assert segment.saturation_keys == video(target).clips[0].saturation.keyframes
     assert build_still_plan(target, 10) is not None
+
+
+def test_within_keeps_only_the_keyframes_that_matter():
+    keys = tuple(Keyframe(Fraction(i), i % 3 * 10) for i in range(10))
+    value = AnimatedValue(5, keys)
+    part = value.within(Fraction(7, 2), Fraction(6))
+    assert [k.time for k in part.keyframes] == [3, 4, 5, 6] and part.base == 5
+    for start, end in ((Fraction(-3), Fraction(-1)), (Fraction(20), Fraction(30)),
+                       (Fraction(0), Fraction(9)), (Fraction(4), Fraction(4)),
+                       (Fraction(1, 3), Fraction(2, 3))):  # fmt: skip
+        part = value.within(start, end)
+        for step in range(5):
+            time = start + (end - start) * step / 4
+            assert part.value_at(time) == value.value_at(time)
+    assert AnimatedValue(5).within(Fraction(0), Fraction(1)) == AnimatedValue(5)

@@ -6,10 +6,10 @@ saturação de -100 a 100 (0 = sem mudança). Keyframes ficam presos ao **instan
 arquivo de origem** (segundos exatos): aparar, dividir e mover não os deslocam.
 """
 
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
-from itertools import pairwise
 from math import ceil
 
 from app.domain.errors import DomainValidationError
@@ -100,13 +100,23 @@ class AnimatedValue:
             return Fraction(self.base)
         if time <= keys[0].time:
             return Fraction(keys[0].value)
-        for left, right in pairwise(keys):
-            if time < right.time:
-                if left.interpolation is Interpolation.HOLD:
-                    return Fraction(left.value)
-                share = (time - left.time) / (right.time - left.time)
-                return left.value + (right.value - left.value) * share
-        return Fraction(keys[-1].value)
+        if time >= keys[-1].time:
+            return Fraction(keys[-1].value)
+        # busca binária: a forma de onda pergunta centenas de vezes por pintura
+        index = bisect_right(keys, time, key=lambda keyframe: keyframe.time)
+        left, right = keys[index - 1], keys[index]
+        if left.interpolation is Interpolation.HOLD:
+            return Fraction(left.value)
+        share = (time - left.time) / (right.time - left.time)
+        return left.value + (right.value - left.value) * share
+
+    def within(self, start: Fraction, end: Fraction) -> "AnimatedValue":
+        """Só os keyframes que decidem o valor em [start, end] (um clipe dividido leva os do
+        arquivo inteiro)."""
+        times = [keyframe.time for keyframe in self.keyframes]
+        first = max(0, bisect_right(times, start) - 1)
+        last = bisect_left(times, end) + 1
+        return AnimatedValue(self.base, self.keyframes[first : max(last, first + 1)])
 
     def keyframe_at(self, time: Fraction) -> Keyframe | None:
         return next((k for k in self.keyframes if k.time == time), None)

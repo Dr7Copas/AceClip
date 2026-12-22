@@ -22,6 +22,7 @@ from app.infrastructure.ffmpeg.overlay_graph import image_input, overlay_chains
 from app.infrastructure.ffmpeg.render_parts import overlapping
 
 AUDIO_RATE = 48_000
+VOLUME_BLOCK = 240  # amostras
 LIMIT = 0.97  # pico máximo da mistura (limitador), quando ela pode passar do original
 AUDIO_BITRATE = "192k"
 _SEEK_MARGIN = Fraction(1)  # lê um pouco além do trecho; os filtros cortam no quadro exato
@@ -226,16 +227,25 @@ def _expression(value: AnimatedValue, time: str) -> str:
     keys = value.keyframes
     if not keys:
         return str(value.base)
-    expression = str(keys[-1].value)
-    for left, right in reversed(list(pairwise(keys))):
-        if left.interpolation is Interpolation.HOLD:
-            piece = str(left.value)
+    pieces = [str(keys[0].value)]  # um trecho antes de cada keyframe e um depois do último
+    for left, right in pairwise(keys):
+        if left.interpolation is Interpolation.HOLD or left.value == right.value:
+            pieces.append(str(left.value))
         else:
             start, length = _seconds(left.time), _seconds(right.time - left.time)
             change = right.value - left.value
-            piece = f"({left.value}+({change})*({time}-{start})/{length})"
-        expression = f"if(lt({time},{_seconds(right.time)}),{piece},{expression})"
-    return f"if(lt({time},{_seconds(keys[0].time)}),{keys[0].value},{expression})"
+            pieces.append(f"({left.value}+({change})*({time}-{start})/{length})")
+    pieces.append(str(keys[-1].value))
+
+    # em árvore: o FFmpeg recusa expressões com cerca de 100 níveis
+    def choose(low: int, high: int) -> str:
+        if low == high:
+            return pieces[low]
+        middle = (low + high) // 2
+        limit = _seconds(keys[middle].time)
+        return f"if(lt({time},{limit}),{choose(low, middle)},{choose(middle + 1, high)})"
+
+    return choose(0, len(pieces) - 1)
 
 
 def _video_fades(plan: RenderPlan, segment: VideoSegment) -> str:
@@ -311,11 +321,13 @@ def _audio_chain(piece: AudioPiece, add_input: Callable, window_start: int = 0) 
         cut, delay = f"atrim=start_sample={-delay},asetpts=PTS-STARTPTS,", 0
     effects = ""
     if piece.volume_keys:
+        volume = AnimatedValue(piece.volume, piece.volume_keys)
         level = _expression(
-            AnimatedValue(piece.volume, piece.volume_keys),
+            volume.within(piece.source_start, piece.source_start + source_length),
             _source_time(piece.source_start, piece.speed),
         )
-        effects += f"volume=volume='({level})/100':eval=frame,"
+        # o volume muda uma vez por bloco: blocos de 5 ms para a rampa não chiar
+        effects += f"asetnsamples=n={VOLUME_BLOCK}:p=0,volume=volume='({level})/100':eval=frame,"
     elif piece.volume != 100:
         effects += f"volume={piece.volume / 100:.2f},"
     if piece.fade_in:

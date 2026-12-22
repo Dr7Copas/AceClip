@@ -1,3 +1,4 @@
+import re
 from fractions import Fraction
 from pathlib import Path
 
@@ -19,9 +20,10 @@ from app.domain.media import (
     new_media_id,
 )
 from app.domain.project import FrameRate
-from app.domain.timeline import Interpolation, Keyframe
+from app.domain.timeline import AnimatedValue, Interpolation, Keyframe
 from app.infrastructure.ffmpeg import CommandResult, FFmpegRenderer
 from app.infrastructure.ffmpeg.render import _seconds, _tempo, build_args, build_graph
+from app.infrastructure.ffmpeg.render_graph import _expression
 
 NTSC = FrameRate.NTSC_29_97
 
@@ -313,10 +315,34 @@ def test_keyframes_become_per_frame_expressions_in_source_time():
     built = build_graph(RenderPlan(FrameRate.FPS_30, 640, 360, 30, video, audio))[1]
 
     source = "(2.000000+t*2.000000)"
-    assert "eq=eval=frame:brightness='(if(lt(" + source + ",1.000000),0," in built
+    assert "eq=eval=frame:brightness='(if(lt(" + source in built
+    assert f"if(lt({source},1.000000),0," in built
     assert f"(0+(60)*({source}-1.000000)/2.000000)" in built  # linear de 1 s a 3 s
     assert f"if(lt({source},4.000000),60,30)" in built  # hold entre 3 s e 4 s
     assert "volume=volume='(if(lt((2.000000+t*1.000000)" in built and ":eval=frame," in built
+
+
+@pytest.mark.parametrize("count", [1, 2, 3, 100, 3000])
+def test_expression_follows_value_at_without_deep_nesting(count):
+    """O FFmpeg recusa cerca de 100 níveis de ``if``: a expressão é uma árvore."""
+    keys = tuple(
+        Keyframe(Fraction(i, 2), i * 37 % 201, Interpolation.HOLD if i % 5 == 0 else
+                 Interpolation.LINEAR)
+        for i in range(count)
+    )  # fmt: skip
+    value = AnimatedValue(100, keys)
+    built = _expression(value, "t")
+    depth = deepest = 0
+    for sign in re.findall(r"[()]", built):
+        depth += 1 if sign == "(" else -1
+        deepest = max(deepest, depth)
+    assert deepest < 20
+    code = compile(built.replace("if(", "choose("), "expressão", "eval")
+    names = {"choose": lambda test, yes, no: yes if test else no, "lt": lambda a, b: a < b}
+    last = float(keys[-1].time)
+    for time in (-1.0, 0.0, 0.25, 0.5, last / 2, last - 0.125, last, last + 5):
+        expected = float(value.value_at(Fraction(time)))
+        assert eval(code, {**names, "t": time}) == pytest.approx(expected)
 
 
 def test_animated_volume_above_100_turns_on_the_limiter():
@@ -355,7 +381,7 @@ def test_framing_keyframes_are_evaluated_per_frame_in_source_time():
 
     assert built.count("eval=frame") == 2  # escala e posição
     assert "(2.000000+t*2.000000)" in built
-    assert "if(lt((2.000000+t*2.000000),4.000000),(100+(300)*" in built
+    assert "(100+(300)*((2.000000+t*2.000000)-2.000000)/2.000000)" in built
 
 
 def test_framed_pieces_of_a_transition_get_their_own_labels():

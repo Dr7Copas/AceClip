@@ -1,6 +1,6 @@
 # AceClip
 
-Editor de vídeo desktop para Windows 10/11 x64. Ainda não é um editor completo: hoje é possível criar, salvar e reabrir projetos `.aceclip`, importar vídeo e áudio, montar uma timeline (mover, aparar, dividir e apagar clipes; volume, fades, velocidade, cor, transições, keyframes, trilhas silenciadas ou travadas e marcadores; formas de onda e quadros nos clipes) com preview, exportar em MP4 e ajustar os padrões de novos projetos. Há desfazer e refazer. Para gameplays: projetos verticais (1080×1920) com zoom e foco por clipe, sugestões de destaques pela fala transcrita no próprio computador (modelo Whisper baixado com autorização), legendas geradas da fala, editáveis e gravadas na exportação, e o fluxo **Gameplay Clips** na tela inicial, de uma gravação longa a um clipe vertical legendado. Para edits musicais: análise de andamento e batidas, batidas na timeline, montagem automática nas batidas com estilos e variações, e o fluxo **Music Edits** na tela inicial, de uma música e dos seus clipes a um edit 9:16 ou 16:9.
+Editor de vídeo desktop para Windows 10/11 x64. Versão atual: 1.0.0 (`docs/NOTAS_1.0.0.md`). É possível criar, salvar e reabrir projetos `.aceclip`, importar vídeo e áudio, montar uma timeline (mover, aparar, dividir e apagar clipes; volume, fades, velocidade, cor, transições, keyframes, trilhas silenciadas ou travadas e marcadores; formas de onda e quadros nos clipes) com preview, exportar em MP4 (pela placa NVIDIA, se houver, ou pelo processador) e ajustar os padrões de novos projetos. Há desfazer e refazer, biblioteca de efeitos sonoros, imagens e fontes, textos e imagens por cima do vídeo, e recuperação do projeto depois de uma queda. Para gameplays: projetos verticais (1080×1920) com zoom e foco por clipe, sugestões de destaques pela fala transcrita no próprio computador (modelo Whisper baixado com autorização), legendas geradas da fala, editáveis e gravadas na exportação, e o fluxo **Gameplay Clips** na tela inicial, de uma gravação longa a um clipe vertical legendado. Para edits musicais: análise de andamento e batidas, batidas na timeline, montagem automática nas batidas com estilos e variações, e o fluxo **Music Edits** na tela inicial, de uma música e dos seus clipes a um edit 9:16 ou 16:9.
 
 ## Identidade oficial
 - Aplicativo/interface: **AceClip**
@@ -10,7 +10,7 @@ Editor de vídeo desktop para Windows 10/11 x64. Ainda não é um editor complet
 - Pasta raiz e repositório: `AceClip`
 
 ## Desenvolvimento
-Requisitos: Windows 10/11 x64, Git, Python 3.11+ (3.12 recomendado) e FFmpeg 7 ou mais novo no PATH.
+Requisitos: Windows 10/11 x64, Git, Python 3.11+ (3.12 recomendado) e FFmpeg no PATH (8 ou mais novo, com o filtro `whisper`, para destaques e legendas).
 
 ```powershell
 winget install --id Python.Python.3.12 -e
@@ -49,4 +49,4 @@ winget install --id Gyan.FFmpeg -e
 
 O build FFmpeg do Gyan é GPL; o executável leva essa mesma build como programa separado (ver `docs/DECISIONS.md`). Para gerar `dist\AceClip\AceClip.exe` com o FFmpeg ao lado: `.\scripts\build.ps1`; o instalador: `docs/INSTALLATION.md`.
 
-Leia `CLAUDE.md` e `docs/` antes de implementar. Os recursos do roadmap ainda não estão implementados só por estarem documentados.
+Leia `CLAUDE.md` e `docs/` antes de implementar. As fases (0 a 8) do `docs/ROADMAP.md` estão concluídas; cada uma lista o que não inclui e o que não foi conferido à mão.

@@ -37,7 +37,7 @@ Primeira versão implementada na Fase 2.9 (MP4, H.264 pelo processador e AAC).
 - HDR (ex.: HEVC 10 bits da NVIDIA) não é tratado: é convertido para 8 bits sem mapeamento de tons e pode sair lavado. Não testado.
 - Sem `+faststart` (o índice fica no fim do arquivo): a reescrita final não emite progresso e poderia ser confundida com travamento em exportações grandes.
 - Não valida o arquivo final após gerar; depende do código de saída do FFmpeg.
-- `libx264` é GPL: a decisão de licença da build distribuída (Fase 8) afeta a exportação.
+- `libx264` é GPL: o AceClip distribui a build GPL do FFmpeg como programa separado (8.1 e 8.2, ver DECISIONS.md).
 
 ## Placa de vídeo (Etapa 7.2)
 - `infrastructure/ffmpeg/encoders.py`: `PROCESSOR` (`libx264 -preset medium -crf 20`, como antes) e `NVENC` (`h264_nvenc -preset p5 -tune hq -rc vbr -cq 24 -b:v 0 -maxrate 200M -bufsize 400M -spatial-aq 1`). O resto dos argumentos é o mesmo (`yuv420p`, `-r`, `h264_metadata=video_full_range_flag=0`, `-frames:v`); `tests/fixtures/graphs/args_processador.txt` garante que os do processador não mudaram nem um byte.

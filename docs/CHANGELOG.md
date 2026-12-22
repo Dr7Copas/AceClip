@@ -2,6 +2,10 @@
 
 ## Não lançado
 
+### Fase 8 — Etapa 8.6 (fechamento da Fase 8)
+- ROADMAP: Fase 8 concluída, com o que não entrou, o que não foi conferido à mão e a decisão pendente sobre o código-fonte do FFmpeg e do Qt.
+- README e documentos técnicos atualizados para a 1.0.0. O programa não mudou.
+
 ## 1.0.0 — 2026-12-22
 
 Primeira versão com instalador. Resumo para quem usa: `NOTAS_1.0.0.md`.

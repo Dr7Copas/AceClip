@@ -148,7 +148,7 @@ Exemplo (é o arquivo de referência `tests/fixtures/projects/v1_reference.acecl
 - A pasta de destino precisa existir; o repositório não cria pastas.
 - **Abertura:** limite de 50 MB; ordem de verificação: arquivo existe → UTF-8 → JSON → `format_name` → `format_version` → estrutura → regras do domínio.
 - Erros (`app/infrastructure/project_files/errors.py`), todos com mensagem para o usuário e o caminho do arquivo: `ProjectNotFoundError`, `ProjectReadError`, `ProjectFormatError`, `UnsupportedProjectVersionError`, `ProjectWriteError`.
-- Ainda não há: backup a cada salvamento normal, recuperação após falha (autosave), bloqueio contra edição simultânea.
+- Ainda não há: backup a cada salvamento normal nem bloqueio contra edição simultânea. A recuperação depois de uma queda (7.4) usa cópias na pasta do app, fora do arquivo do projeto.
 
 ## Migrações
 - Ao abrir, `JsonProjectRepository.open()` lê `format_version` e aplica as migrações em sequência (N→N+1→…→atual) **em memória**; o arquivo em disco não muda. Depois valida o resultado com o esquema atual e as regras do domínio.

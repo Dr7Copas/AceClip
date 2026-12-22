@@ -99,7 +99,7 @@ Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e
 - `app/ui/dialogs/new_project_dialog.py`: nome, taxa de quadros e resolução, com padrões vindos das configurações.
 - `core/application.py::create_main_window` entrega à janela só serviços da aplicação (a interface não importa `app.core`).
 - Os cartões “Gameplay Clips / Music Edits / Manual Editor — Em desenvolvimento” saíram da tela inicial; voltam quando os módulos existirem. Gameplay Clips voltou na 4.10 e Music Edits na 5.8.
-- Limitações: abrir/salvar ficam na thread da interface por decisão (2.5): abrir faz um `isfile` por mídia e pode travar se o caminho absoluto estiver numa unidade de rede desconectada; tratar na Fase 7 (ver DECISIONS.md); não abre `.aceclip` passado na linha de comando; atalhos e textos ainda não revisados para acessibilidade; aparência só verificada em modo offscreen.
+- Limitações: abrir e salvar rodam em background desde a 7.5 (o que ainda fica na thread da interface está em “Abrir e salvar sem travar a janela”); atalhos e textos ainda não revisados para acessibilidade; aparência só verificada em modo offscreen.
 
 ## Tela de configurações (implementada na Fase 1.8)
 - `app/ui/dialogs/settings_dialog.py`: taxa de quadros e resolução padrão de novos projetos e limite de projetos recentes (1–50). Só coleta valores; `MainWindow.edit_settings` grava via `SettingsUseCases.update` e mostra `PreferencesOperationError` ao usuário (o valor anterior é mantido).

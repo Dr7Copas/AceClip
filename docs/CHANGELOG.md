@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.3 (Cortar silêncios)
+- Botão **Cortar silêncios…** na barra da timeline: escolhe as trilhas de áudio a ouvir, o limite de volume, a pausa mínima e a folga. Antes de aplicar, mostra quantas pausas saem, a duração final e os trechos em vermelho na timeline. Nada é cortado sem o botão Cortar, e um Desfazer volta tudo.
+- O corte fecha o espaço: vídeo e som vinculado andam juntos, músicas soltas seguem inteiras (ou são cortadas junto, por opção), e marcadores, textos, imagens e legendas acompanham. Trilha travada que teria de mudar recusa a operação, dizendo qual é.
+- Opção de suavizar o som nas emendas, ligada por padrão nessa janela.
+
 ### Fase 9 — Etapa 9.2 (retirada do Music Edits)
 - Saíram, a pedido do usuário: o cartão Music Edits, "Analisar música", "Ajustar batidas…", "Montar nas batidas…", "Nova variação da montagem" e o botão Batidas da timeline. A ideia dos modelos prontos também foi abandonada.
 - Continuam: músicas na timeline com volume, fades e forma de onda, os sons da biblioteca e o Gameplay Clips, sem mudança.

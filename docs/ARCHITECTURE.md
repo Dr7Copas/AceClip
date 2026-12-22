@@ -366,3 +366,11 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 ## Retirada do Music Edits e das batidas (Fase 9.2)
 - Saíram o fluxo Music Edits, a análise de andamento e batidas, as batidas na timeline, a montagem automática e a leitura de telas escuras que só ela usava. `ui/gameplay/wiring.py::build_gameplay_tools` continua montando destaques, legendas e o fluxo Gameplay Clips.
 - O formato do projeto segue na versão 9: `beat_corrections` é aceito na leitura, ignorado, e gravado sempre vazio. Projetos antigos abrem com os cortes que a montagem fez (são clipes comuns), e a 1.0.0 abre os novos.
+
+## Cortar silêncios e corte que fecha o espaço (Fase 9.3)
+- `domain/timeline/ripple.py`: `RemovedRanges` (intervalos juntados e a posição nova de cada quadro) e `remove_ranges`, que monta todos os pedaços numa passada só. Vídeo e áudio vinculado são cortados; áudio solto acompanha o seu início e é encurtado no próximo clipe ou no novo fim. Fades e transições ficam só nas bordas originais. Serve também aos cortes rápidos da 9.4.
+- `domain/silence.py`: sons e pausas a partir dos níveis em bytes. `application/use_cases/silence_cut.py`: leva os sons à timeline (posição e velocidade dos clipes), acha onde todas as trilhas escolhidas estão em silêncio e monta o `RangeCut` com clipes, marcadores e sobreposições.
+- `Workspace.apply_edit(nome, mudança)`: troca o `ProjectState` inteiro, validado, num só passo de desfazer.
+- `ui/automation/`: `SilenceController` lê o áudio que falta em background (`WaveformProvider`, cancelado ao fechar a janela) e refaz a conta a cada mudança; `SilenceDialog` só coleta e mostra. `TimelineWidget.set_cut_preview` pinta os trechos.
+- Medido: 2 h de gravação real lidas em 17 s na primeira vez; em 3 h simuladas, 2.078 cortes montados em 0,25 s. Exportação real com 30 cortes: clarão e bip a menos de 50 ms um do outro, sem acumular.
+- Limites: a prévia mostra os trechos, mas não toca o resultado antes de aplicar; tocando, o preview pode engasgar em cortes muito próximos; com o corte guiado pelo microfone, o som do jogo pula em cada emenda; uma legenda que atravessa um corte aparece como dois itens na lista. Sem barra de porcentagem na leitura do áudio.

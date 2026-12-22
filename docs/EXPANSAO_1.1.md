@@ -17,7 +17,7 @@ Feito em 2026-12-22, a partir do pedido do usuário. **Nada daqui está pronto p
 
 ### Limites encontrados no código
 - **O preview tocando é aproximado:** transições aparecem como corte seco, e cor, zoom, enquadramento, fades de imagem, textos e imagens por cima só aparecem com o vídeo pausado ou na exportação. É a maior diferença para o CapCut e fica pior a cada efeito novo; por isso há uma etapa só para isso antes dos efeitos visuais.
-- **Apagar não fecha o espaço:** não há corte que puxe o resto da timeline. Sobreposições e marcadores são presos ao quadro da timeline e sairiam do lugar.
+- **Apagar não fecha o espaço:** não havia corte que puxasse o resto da timeline (resolvido na 9.3 para os silêncios; o Apagar comum vem na 9.4).
 - **A detecção de silêncio atual não serve direto:** usa -45 dB e 1,5 s fixos e só mede arquivos com uma faixa de áudio. Gravações com jogo e microfone separados ficam sem silêncios. O corte precisa de análise própria, sem mexer na do Gameplay.
 - **O volume para em 200% (cerca de +6 dB):** não basta para levantar uma voz muito baixa.
 - Um estilo de legenda por projeto, usado também pelo Gameplay: o padrão atual não pode mudar.
@@ -71,7 +71,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 ### Bloco A — Automações sem mudar o formato do projeto
 | Etapa | Entrega | Como será conferida |
 |---|---|---|
-| 9.3 | **Cortar silêncios** (limite, duração mínima, margem e faixa de áudio, com prévia dos cortes) e o corte que fecha o espaço | Exportar arquivo com uma faixa e com jogo + microfone; sincronia medida; música, trilhas travadas, sobreposições e marcadores no lugar certo |
+| 9.3 ✅ | **Cortar silêncios** (limite, duração mínima, margem e faixa de áudio, com prévia dos cortes) e o corte que fecha o espaço | Exportar arquivo com uma faixa e com jogo + microfone; sincronia medida; música, trilhas travadas, sobreposições e marcadores no lugar certo |
 | 9.4 | **Cortes rápidos** (apagar à esquerda ou à direita do cursor, apagar fechando) e **atalhos definidos pelo usuário** | Teclas reais; conflitos de atalho recusados |
 | 9.5 | **Abaixar a música na fala** e nivelar a voz | Níveis medidos no arquivo exportado |
 | 9.6 | **Zoom automático e tremida** nos cortes ou falas fortes, com intensidade | Quadros exportados comparados; até a 9.9, só aparece pausado ou na exportação |
@@ -95,10 +95,11 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | 9.16 | Importador de pastas: tipo, duração, resolução, transparência, duplicados, categoria, amostra; origem e licença em `asset_manifest.json`; busca, filtros e favoritos |
 | 9.17 | Pacotes CC0 conferidos (Kenney primeiro), baixados só com autorização |
 | 9.18 | Conversor de `.prfpset` simples, se houver arquivos do usuário para medir |
-| 9.19 | Sugestões pelo conteúdo: transição conforme o movimento, palavras de ênfase, momentos de impacto; relatório final |
+| 9.19 | **Batidas da música** por botão: analisar, mostrar na timeline e encaixar cortes, zoom e sons nelas |
+| 9.20 | Sugestões pelo conteúdo: transição conforme o movimento, palavras de ênfase, momentos de impacto; relatório final |
 
-### Aguardando decisão do usuário
-- **Sincronização com a música** (Beat Sync, drops, Velocity Edit na batida): o pedido inclui, mas a análise de batidas foi retirada na 9.2 a pedido do próprio usuário. Fica fora do plano até ele decidir; o código antigo está no Git antes de `fad41da`.
+### Decidido pelo usuário
+- **Sincronização com a música volta como botão opcional** (2026-12-22): marcar as batidas de uma música e, por escolha, encaixar cortes, zoom e sons nelas (etapa 9.19). O Music Edits, a montagem automática e os modelos prontos continuam fora. O código antigo de análise está no Git antes de `fad41da`.
 
 ### Fora do alcance por enquanto
 - Identificar quem fala e cortar entre câmeras: o modelo de fala atual não separa pessoas. Reavaliar depois do Bloco C.

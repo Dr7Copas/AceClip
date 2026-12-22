@@ -230,6 +230,13 @@ class Workspace:
         self._notify()
         return True
 
+    def apply_edit(self, label: str, change: Callable[[ProjectState], ProjectState]) -> bool:
+        """Edição que mexe em mais de uma coisa (ex.: clipes, marcadores e sobreposições de
+        um corte que fecha o espaço), num só passo de desfazer."""
+        return self._edit(
+            label, lambda project: project.restore(change(project.state())), "Timeline"
+        )
+
     # --- formato ---
     def change_format(self, resolution: Resolution, fill: bool) -> bool:
         """Troca a resolução do projeto (ex.: para vertical) num só passo de desfazer.

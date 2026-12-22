@@ -61,6 +61,7 @@ _COLORS = {TrackKind.VIDEO: QColor(VIDEO_CLIP), TrackKind.AUDIO: QColor(AUDIO_CL
 _SELECTED = QColor(ACCENT)
 _PLAYHEAD = QColor(ACCENT)
 _INVALID = QColor(224, 96, 63, 120)
+_CUT_PREVIEW = QColor(224, 64, 48, 110)
 _WAVE = "#8fd3b6"
 
 
@@ -117,11 +118,16 @@ class TimelineWidget(QWidget):
         self.visuals: ClipVisuals | None = None
         self.snapping_enabled = True
         self._snap_point: int | None = None  # linha-guia durante o arraste
+        self.cut_preview: tuple[tuple[int, int], ...] = ()  # trechos que um corte tiraria
 
     # --- estado ---
     def set_visuals(self, visuals: ClipVisuals) -> None:
         self.visuals = visuals
         visuals.changed.connect(self.update)
+
+    def set_cut_preview(self, ranges: tuple[tuple[int, int], ...]) -> None:
+        self.cut_preview = ranges
+        self.update()
 
     def set_project(self, project: AceClipProject | None) -> None:
         self._project = project
@@ -405,6 +411,12 @@ class TimelineWidget(QWidget):
             return
         self._paint_ruler(painter, area)
         self._paint_tracks(painter, area)
+        for start, end in self.cut_preview:
+            left, right = self.geometry_model.x_of(start), self.geometry_model.x_of(end)
+            if right >= area.left() and left <= area.right():
+                painter.fillRect(
+                    left, RULER_HEIGHT, max(1, right - left), self.height(), _CUT_PREVIEW
+                )
         if self._invalid_rect is not None:
             painter.fillRect(self._invalid_rect, _INVALID)
         if self._snap_point is not None:

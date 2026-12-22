@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 6 — Etapa 6.7 (fechamento da Fase 6)
+- Teste de ponta a ponta com os serviços reais do app: importar (nada é posto sozinho) → efeito "Impacto" da Biblioteca no cursor → clarão em todos os cortes → legenda em cima com destaque verde pelo botão Estilo… → fonte e imagem do usuário pela Biblioteca → logo "Pôr por cima do vídeo" e um texto com a fonte do usuário → salvar, fechar e reabrir (formato v9, tudo preservado) → exportação. No arquivo final: o logo meio transparente no canto só a partir do quadro em que foi posto, a legenda no terço de cima, o texto verde embaixo à esquerda, o clarão nos dois cortes e o som do impacto começando no quadro certo (±20 ms). Cada passo é um passo de desfazer.
+- Medido: um logo do início ao fim custa ~9% a mais na exportação 1080p.
+- Fase 6 marcada como concluída no ROADMAP, com o que não entra.
+
 ### Fase 6 — Etapa 6.6 (sobreposições, imagens e fontes)
 - Aba **Sobreposições**: ponha uma imagem (logo, marca d'água; PNG, JPG ou WebP, com transparência) ou um texto fixo por cima do vídeo. Escolha quando começa e termina, um dos 9 pontos da tela, o tamanho e a opacidade; num texto, a fonte e a cor. Cada mudança é um passo de desfazer; nada é posto sozinho.
 - **Biblioteca** com Sons, Imagens e Fontes. Imagens: "Pôr por cima do vídeo" (do cursor até o fim). Fontes (.ttf/.otf): aparecem no estilo das legendas e nos textos por cima.

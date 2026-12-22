@@ -274,7 +274,7 @@ class MainWindow(QMainWindow):
         self.overlays = build_overlays(
             self.editor_screen, self.workspace, self._prompts, self.library, self.captions, self
         )
-        self.silences, self.voice_mix = build_automations(
+        self.silences, self.voice_mix, self.motion = build_automations(
             waveforms, TaskRunner(visual_tasks or tasks, self), self.workspace,
             self.editor_screen.timeline_panel, self._prompts, self,
             pause=lambda: self.preview.pause(),

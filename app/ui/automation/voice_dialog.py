@@ -61,7 +61,7 @@ class VoiceDialog(QDialog):
             label = QLabel(f"{track.name} · {detail}{muted}")
             label.setToolTip(track.detail)
             form.addRow(label, combo)
-        self.threshold = _spin(MIN_THRESHOLD_DB, MAX_THRESHOLD_DB, -35, " dB")
+        self.threshold = spin_box(MIN_THRESHOLD_DB, MAX_THRESHOLD_DB, -35, " dB")
         self.threshold.setToolTip("Som da voz abaixo disso não conta como fala (valor aproximado)")
         form.addRow("Limite de volume da fala", self.threshold)
         layout.addLayout(form)
@@ -71,7 +71,7 @@ class VoiceDialog(QDialog):
         self.duck.setCheckable(True)
         self.duck.setChecked(True)
         form = QFormLayout(self.duck)
-        self.amount = _spin(3, 40, defaults.amount_db, " dB")
+        self.amount = spin_box(3, 40, defaults.amount_db, " dB")
         self.amount.setToolTip("12 dB deixam a música em cerca de 25% do volume dela")
         form.addRow("Quanto abaixar", self.amount)
         self.down = seconds_spin(50, 2000, defaults.down_ms)
@@ -91,7 +91,7 @@ class VoiceDialog(QDialog):
         self.auto_target = QCheckBox("Usar o nível do meio das frases")
         self.auto_target.setChecked(True)
         form.addRow(self.auto_target)
-        self.target = _spin(*LEVEL_TARGET_RANGE, -18, " dB")
+        self.target = spin_box(*LEVEL_TARGET_RANGE, -18, " dB")
         self.target.setToolTip("Mais perto de zero é mais alto (valor aproximado)")
         form.addRow("Nível da fala", self.target)
         layout.addWidget(self.level)
@@ -180,7 +180,7 @@ class VoiceDialog(QDialog):
         self._timer.start()
 
 
-def _spin(low: int, high: int, value: int, suffix: str) -> QSpinBox:
+def spin_box(low: int, high: int, value: int, suffix: str) -> QSpinBox:
     spin = QSpinBox()
     spin.setRange(low, high)
     spin.setSuffix(suffix)

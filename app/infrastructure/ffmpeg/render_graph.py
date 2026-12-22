@@ -154,7 +154,7 @@ def _video_chain(plan: RenderPlan, segment: VideoSegment, rate: str, add_input: 
         "force_divisible_by=2:out_range=tv,"
         # cor antes das bordas (as barras pretas continuam pretas) e antes do fade (que
         # precisa chegar ao preto de verdade).
-        f"{_color(segment)}"
+        f"{_color(plan, segment)}"
         f"pad={plan.width}:{plan.height}:(ow-iw)/2:(oh-ih)/2,"
         f"{_video_fades(plan, segment)}{finish}"
     )
@@ -167,8 +167,9 @@ def _framed_chain(
     com o ponto de foco no centro. Cor antes da escala (as bordas continuam pretas; o ``eq``
     não precisa lidar com tamanho variável); fade depois (a tela inteira vai ao preto)."""
     source = _source_time(segment.source_start, segment.speed)
+    start, end = segment.source_start, _source_end(plan, segment)
     zoom, focus_x, focus_y = (
-        _expression(AnimatedValue(base, keys), source)
+        _expression(AnimatedValue(base, keys).within(start, end), source)
         for base, keys in (
             (segment.zoom, segment.zoom_keys),
             (segment.focus_x, segment.focus_x_keys),
@@ -186,7 +187,7 @@ def _framed_chain(
         f"[{index}:{stream}]"
         f"setpts=(PTS-STARTPTS){_slower(segment.speed)},fps={rate},"
         f"tpad=stop={segment.frames}:stop_mode=clone,"
-        f"{_color(segment)}"
+        f"{_color(plan, segment)}"
         f"scale=w='{width}':h='{height}'{each_frame}:out_range=tv,setsar=1[fg{index}];\n"
         f"color=c=black:s={plan.width}x{plan.height}:r={rate}:d={seconds}[bg{index}];\n"
         f"[bg{index}][fg{index}]overlay="
@@ -196,7 +197,12 @@ def _framed_chain(
     )
 
 
-def _color(segment: VideoSegment) -> str:
+def _source_end(plan: RenderPlan, segment: VideoSegment) -> Fraction:
+    length = segment.frames / plan.frame_rate.as_fraction() * segment.speed
+    return segment.source_start + length
+
+
+def _color(plan: RenderPlan, segment: VideoSegment) -> str:
     """-100..100 → ``eq``: brilho ±1/3, contraste 0,5–1,5, saturação 0 (cinza) a 2.
 
     Com keyframes, uma expressão por quadro no instante da origem (``t`` é o tempo da tela
@@ -209,7 +215,8 @@ def _color(segment: VideoSegment) -> str:
     if not any(v.base or v.keyframes for v in values):
         return ""
     source = _source_time(segment.source_start, segment.speed)
-    brightness, contrast, saturation = (_expression(v, source) for v in values)
+    start, end = segment.source_start, _source_end(plan, segment)
+    brightness, contrast, saturation = (_expression(v.within(start, end), source) for v in values)
     animated = any(v.keyframes for v in values)
     return (
         "eq=" + ("eval=frame:" if animated else "") + f"brightness='({brightness})/300'"

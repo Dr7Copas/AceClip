@@ -76,7 +76,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | 9.3 ✅ | **Cortar silêncios** (limite, duração mínima, margem e faixa de áudio, com prévia dos cortes) e o corte que fecha o espaço | Exportar arquivo com uma faixa e com jogo + microfone; sincronia medida; música, trilhas travadas, sobreposições e marcadores no lugar certo |
 | 9.4 ✅ | **Cortes rápidos** (apagar à esquerda ou à direita do cursor, apagar fechando) e **atalhos definidos pelo usuário** | Teclas reais; conflitos de atalho recusados |
 | 9.5 ✅ | **Abaixar a música na fala** e nivelar a voz | Níveis medidos no arquivo exportado |
-| 9.6 | **Zoom automático e tremida** nos cortes ou falas fortes, com intensidade | Quadros exportados comparados; até a 9.9, só aparece pausado ou na exportação |
+| 9.6 ✅ | **Zoom automático e tremida** nos cortes ou falas fortes, com intensidade | Quadros exportados comparados; até a 9.9, só aparece pausado ou na exportação |
 | 9.7 | **Sons nos cortes** (regras e volume escolhidos) e mais sons gerados | Posição do som no arquivo exportado |
 | 9.8 | Instalador **1.1.0** com o Bloco A | Testes do executável e do instalador |
 

@@ -14,9 +14,10 @@ from app.application.ports import PEAKS_PER_SECOND
 from app.application.use_cases.silence_cut import LevelKey, audio_track_options, on_timeline
 from app.domain.project import AceClipProject
 from app.domain.silence import sound_intervals
-from app.domain.timeline import AnimatedValue, Clip, Timeline, TimelineError
+from app.domain.timeline import AnimatedValue, Clip, Timeline
 from app.domain.timeline.adjustments import Keyframe
-from app.domain.timeline.ripple import FrameRange, track_name
+from app.domain.timeline.bulk import with_clips
+from app.domain.timeline.ripple import FrameRange
 from app.domain.voice import (
     Curve,
     DuckSettings,
@@ -138,7 +139,7 @@ def plan_voice_mix(
         result = _level(
             project, levels, settings, _clips(project, voices), volumes, skipped, result
         )
-    timeline = with_volumes(project.timeline, volumes)
+    timeline = _with_volumes(project.timeline, volumes)
     return replace(result, timeline=timeline, skipped=len(skipped))
 
 
@@ -149,26 +150,16 @@ def without_animation(project: AceClipProject, track_ids: Collection[str]) -> Vo
         for clip in _clips(project, track_ids)
         if clip.volume.animated
     }
-    return VoiceMix(with_volumes(project.timeline, volumes), leveled_clips=len(volumes))
+    return VoiceMix(_with_volumes(project.timeline, volumes), leveled_clips=len(volumes))
 
 
-def with_volumes(timeline: Timeline, volumes: Mapping[str, AnimatedValue]) -> Timeline:
-    """Troca o volume de vários clipes numa passada só."""
-    tracks = []
-    for track in timeline.tracks:
-        if not any(clip.clip_id in volumes for clip in track.clips):
-            tracks.append(track)
-            continue
-        if track.locked:
-            name = track_name(timeline, track.track_id)
-            raise TimelineError(
-                f"A trilha {name} está travada e teria de mudar. Destrave-a para continuar."
-            )
-        clips = tuple(
-            replace(clip, volume=volumes.get(clip.clip_id, clip.volume)) for clip in track.clips
-        )
-        tracks.append(replace(track, clips=clips))
-    return Timeline(tuple(tracks))
+def _with_volumes(timeline: Timeline, volumes: Mapping[str, AnimatedValue]) -> Timeline:
+    changes = {
+        clip.clip_id: replace(clip, volume=volumes[clip.clip_id])
+        for clip in timeline.clips()
+        if clip.clip_id in volumes
+    }
+    return with_clips(timeline, changes)
 
 
 def _clips(project: AceClipProject, track_ids: Collection[str]) -> list[Clip]:

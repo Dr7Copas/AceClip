@@ -2,6 +2,12 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.6 (Zoom e tremida)
+- Botão **Zoom e tremida…** na timeline: a imagem cresce e volta, treme, ou os dois, **nos cortes** e/ou **quando o som fica forte** na trilha escolhida. Você define intensidade, duração e tempo mínimo entre efeitos. A timeline mostra em dourado onde acontece, e um Desfazer volta tudo.
+- A tremida não cria bordas pretas: a imagem cresce um pouco enquanto treme.
+- O resultado são keyframes de zoom e foco comuns. Clipes já animados não mudam, a menos que se marque Substituir; **Voltar ao enquadramento fixo** tira os keyframes da trilha.
+- Ainda não aparece durante o play, só com o vídeo pausado e na exportação.
+
 ### Fase 9 — Etapa 9.5 (Música e voz)
 - Botão **Música e voz…** na timeline: você diz qual trilha é a voz e quais abaixam. **Abaixar a música na fala** (quanto, tempo de descida e de volta, pausa mínima) e **Nivelar o volume da voz** (cada frase no mesmo nível) podem ser usados juntos ou separados. A timeline mostra em dourado onde a música abaixa, e um Desfazer volta tudo.
 - O resultado são keyframes de volume comuns, que podem ser editados. Clipes que já têm keyframes não mudam, a menos que se marque Substituir. **Voltar ao volume fixo** tira os keyframes das trilhas escolhidas.

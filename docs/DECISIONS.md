@@ -141,3 +141,6 @@
 - **Música e voz viram keyframes de volume comuns** (2026-12-22, Etapa 9.5): nada novo no formato, e o usuário pode editar cada ponto. A conta parte do volume fixo do clipe, então repetir não abaixa duas vezes. Como não dá para saber quem criou um keyframe, clipes já animados só mudam com a opção Substituir.
 - **Nivelar respeita o máximo de 200% por clipe** (2026-12-22, Etapa 9.5): passar disso mudaria o formato. A janela diz quantas frases continuam baixas; escolher um nível mais baixo resolve sem distorcer.
 - **O papel de cada trilha é escolhido pelo usuário** (2026-12-22, Etapa 9.5): o AceClip só sugere (faixa com nome de microfone, ou a última da gravação, é a voz; áudio solto abaixa). Não há detector de fala: vale o volume da trilha escolhida.
+- **Zoom e tremida em keyframes de enquadramento** (2026-12-22, Etapa 9.6): cabe no formato v9 e pode ser editado. No corte, o efeito começa no pico e só no clipe que entra. O movimento da tremida é fixo, sem sorteio: recalcular dá o mesmo resultado.
+- **A tremida ganha o zoom que falta, em vez de mostrar bordas** (2026-12-22, Etapa 9.6): um eixo que já tem bordas pretas não treme.
+- **"Som forte" é relativo à mediana da própria trilha** (2026-12-22, Etapa 9.6): é só um gatilho de efeito, escolhido pelo usuário. Não indica destaques; essa ideia já foi reprovada nos testes dele.

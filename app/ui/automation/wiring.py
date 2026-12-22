@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QWidget
 
 from app.application.ports import UserPrompts, WaveformProvider
 from app.application.use_cases import Workspace
+from app.ui.automation.motion_controller import MotionController
 from app.ui.automation.silence_controller import SilenceController
 from app.ui.automation.voice_controller import VoiceMixController
 from app.ui.tasks import TaskRunner
@@ -22,13 +23,15 @@ def build_automations(
     *,
     pause: Callable[[], object],
     report: Callable[[str], object],
-) -> tuple[SilenceController, VoiceMixController]:
+) -> tuple[SilenceController, VoiceMixController, MotionController]:
     shared = (waveforms, runner, workspace, panel.view, prompts, window)
     silences, voice = SilenceController(*shared), VoiceMixController(*shared)
+    motion = MotionController(*shared)
     for requested, controller in (
         (panel.silence_requested, silences),
         (panel.voice_requested, voice),
+        (panel.motion_requested, motion),
     ):
         requested.connect(lambda c=controller: (pause(), c.open()))
         controller.applied.connect(report)
-    return silences, voice
+    return silences, voice, motion

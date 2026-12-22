@@ -62,6 +62,7 @@ def create_main_window(context: AppContext) -> MainWindow:
         models=context.models,
         model_tasks=context.model_tasks,
         library=context.library,
+        presets=context.presets,
         stills_folder=context.paths.cache_dir / "preview_frames",
         effects_folder=context.paths.cache_dir / "preview_effects",
         effect_tasks=context.effect_tasks,

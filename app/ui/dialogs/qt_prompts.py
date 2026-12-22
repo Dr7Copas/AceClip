@@ -16,12 +16,14 @@ IMPORT_FILE_FILTER = (
     "Vídeo, áudio e fotos (*.mp4 *.mov *.mkv *.webm *.avi *.mp3 *.wav *.m4a *.aac *.flac *.ogg"
     " *.jpg *.jpeg *.png *.webp *.bmp);;Todos os arquivos (*)"
 )
+PRESET_FILE_FILTER = "Presets do AceClip (*.acepreset)"
 FILE_FILTERS = {
     "import": IMPORT_FILE_FILTER,
     "media": MEDIA_FILE_FILTER,
     "image": "Imagens (*.png *.jpg *.jpeg *.webp);;Todos os arquivos (*)",
     "font": "Fontes (*.ttf *.otf);;Todos os arquivos (*)",
     "video": "Vídeos (*.mp4 *.mov *.webm *.mkv *.avi *.m4v);;Todos os arquivos (*)",
+    "preset": PRESET_FILE_FILTER,
     "lut": "Tabelas de cores (*.cube)",
 }
 
@@ -85,9 +87,24 @@ class QtUserPrompts:
         )
         return Path(path) if path else None
 
+    def choose_preset_path(self, suggested: Path) -> Path | None:
+        path, _ = QFileDialog.getSaveFileName(
+            self._parent, "Exportar preset", str(suggested), PRESET_FILE_FILTER
+        )
+        return Path(path) if path else None
+
     def confirm(self, title: str, message: str) -> bool:
-        answer = QMessageBox.question(self._parent, title, message)
-        return answer == QMessageBox.StandardButton.Yes
+        buttons = QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        box = self._box(QMessageBox.Icon.Question, title, message, buttons)
+        return box.exec() == QMessageBox.StandardButton.Yes
 
     def show_error(self, title: str, message: str) -> None:
-        QMessageBox.warning(self._parent, title, message)
+        self._box(QMessageBox.Icon.Warning, title, message, QMessageBox.StandardButton.Ok).exec()
+
+    def _box(self, icon, title: str, message: str, buttons) -> QMessageBox:
+        """Texto puro: nomes de arquivos e de presets vêm de fora e não podem virar HTML."""
+        box = QMessageBox(icon, title, "", buttons, self._parent)
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText(message)
+        return box

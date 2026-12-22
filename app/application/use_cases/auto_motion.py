@@ -116,6 +116,22 @@ def plan_auto_motion(
     )  # fmt: skip
 
 
+def punch_clip(
+    project: AceClipProject, clip: Clip, motion: MotionSettings, replace_animated: bool
+) -> AutoMotion:
+    """O mesmo efeito no começo de um clipe só, haja ou não um corte ali."""
+    fps = project.frame_rate.as_float()
+    if _animated(clip) and not replace_animated:
+        return AutoMotion(project.timeline, skipped=1)
+    if clip.duration < max(2, round(MIN_EVENT_SECONDS * fps)) or not _size(project, clip):
+        return AutoMotion(project.timeline)
+    end = min(clip.end, clip.start + max(2, round(motion.duration_ms / 1000 * fps)))
+    plan = MotionPlan("", motion=motion)
+    moved, limited = _moving(project, clip, [(clip.start, end, 0)], plan)
+    timeline = with_clips(project.timeline, {clip.clip_id: moved})
+    return AutoMotion(timeline, ((clip.start, end),), 1, limited=limited)
+
+
 def without_motion(project: AceClipProject, track_id: str) -> AutoMotion:
     """Volta ao enquadramento fixo os clipes animados dessa trilha."""
     changes = {c.clip_id: _fixed(c) for c in _clips(project, track_id) if _animated(c)}

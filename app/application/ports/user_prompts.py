@@ -22,7 +22,7 @@ class UserPrompts(Protocol):
     def choose_media_files(
         self, start_dir: Path | None, title: str = "Importar mídia", kind: str = "media"
     ) -> list[Path]:
-        """``kind``: "media" (vídeo e áudio), "video", "image", "font" ou "lut":
+        """``kind``: "media" (vídeo e áudio), "video", "image", "font", "lut" ou "preset":
         só muda o filtro."""
         ...
 
@@ -31,6 +31,10 @@ class UserPrompts(Protocol):
     def choose_export_path(self, suggested: Path) -> Path | None: ...
 
     def choose_save_path(self, suggested: Path) -> Path | None: ...
+
+    def choose_preset_path(self, suggested: Path) -> Path | None:
+        """Onde gravar um ``.acepreset`` exportado."""
+        ...
 
     def confirm(self, title: str, message: str) -> bool: ...
 

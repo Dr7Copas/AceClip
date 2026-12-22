@@ -82,8 +82,8 @@ def project_with(binaries, files, *, rate, resolution, gap=0):
     return project
 
 
-def export(binaries, project, output, progress=None, check=lambda: None):
-    service = ExportService(FFmpegRenderer(binaries.ffmpeg))
+def export(binaries, project, output, progress=None, check=lambda: None, engine=None):
+    service = ExportService(engine or FFmpegRenderer(binaries.ffmpeg))
     plan, output = service.prepare(project, output)
     service.run(plan, output, (progress or (lambda f: None)), check)
     return output

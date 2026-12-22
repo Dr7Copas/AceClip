@@ -51,11 +51,11 @@ def effect(kind, amount=70, file=None):
     return ClipEffect(kind, value, file=file if kind is EffectKind.LUT else None)
 
 
-def frames(binaries, plan, folder):
+def frames(binaries, plan, folder, engine=None):
     """Os quadros do grafo, sem codificar, em tamanho cheio (yuv420p)."""
     folder.mkdir(exist_ok=True)
     plan = replace(plan, audio=())
-    FFmpegRenderer(binaries.ffmpeg)._work_files(plan, folder)
+    (engine or FFmpegRenderer(binaries.ffmpeg))._work_files(plan, folder)
     inputs, graph, _audio = build_graph(plan)
     (folder / "g.txt").write_text(graph, encoding="utf-8")
     raw = subprocess.run(

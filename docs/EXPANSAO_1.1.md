@@ -9,9 +9,9 @@ Feito em 2026-12-22, a partir do pedido do usuário. **Nada daqui está pronto p
 | Efeitos visuais (VFX) | Brilho, contraste, saturação, zoom e foco com keyframes | Tremida, giro, glitch, VHS, desfoque, LUT, vídeos por cima (fogo, fumaça, luz) |
 | Efeitos sonoros (SFX) | 4 sons gerados pelo app; o usuário soma os seus arquivos; ouvir antes de usar | Categorias, busca, favoritos, importar pasta, mais sons |
 | Transições | 15 tipos, duração, direção em 5 deles, amostra visual, aplicar em todos os cortes | — |
-| Legendas animadas | Transcrição local com tempo por palavra, correção manual, palavra falada em destaque; fonte, tamanho, posição, cores, contorno ou caixa, 6 animações, brilho, sombra, espaçamento e 11 modelos prontos | Salvar os próprios estilos (9.15) |
+| Legendas animadas | Transcrição local com tempo por palavra, correção manual, palavra falada em destaque; fonte, tamanho, posição, cores, contorno ou caixa, 6 animações, brilho, sombra, espaçamento e 11 modelos prontos; estilos próprios guardados em presets | — |
 | Importar recursos | Mídia em lote; sons, imagens e fontes na biblioteca | Pastas inteiras, duplicados, transparência, licença e origem |
-| Presets `.acepreset` | Não existe | Tudo |
+| Presets `.acepreset` | 6 prontos; salvar, editar, duplicar, importar e exportar; aplicar por partes no clipe ou na trilha | — |
 | Automações | Destaques de gameplay, legendas pela fala, transição em todos os cortes | Silêncios, volume da música, zoom, sons nos cortes, sugestões |
 | Registro de licenças | Avisos de terceiros do programa; catálogo de modelos com licença e SHA-256 | Registro por recurso importado |
 
@@ -93,7 +93,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 ### Bloco C — Biblioteca e presets
 | Etapa | Entrega |
 |---|---|
-| 9.15 | Presets `.acepreset`: salvar, editar, exportar e importar; combinações como Gaming Impact, Cinematic Hit, Glitch e Viral Captions |
+| 9.15 ✅ | Presets `.acepreset`: salvar, editar, exportar e importar; combinações como Gaming Impact, Cinematic Hit, Glitch e Viral Captions |
 | 9.16 | Importador de pastas: tipo, duração, resolução, transparência, duplicados, categoria, amostra; origem e licença em `asset_manifest.json`; busca, filtros e favoritos |
 | 9.17 | Pacotes conferidos, baixados só com autorização. **Sons, fontes, imagens paradas e 11 animações em pixel art feitos** (com busca, filtros e favoritos) |
 | 9.18 | Conversor de `.prfpset` simples, se houver arquivos do usuário para medir |

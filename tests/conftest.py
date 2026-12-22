@@ -114,6 +114,7 @@ class FakePrompts:
         self.suggested_export_paths = []
         self.save_paths = []
         self.confirm_answers = []
+        self.preset_paths = []
         self.errors = []
         self.asked_unsaved = []
         self.suggested_save_paths = []
@@ -143,6 +144,10 @@ class FakePrompts:
     def choose_save_path(self, suggested):
         self.suggested_save_paths.append(suggested)
         return self.save_paths.pop(0)
+
+    def choose_preset_path(self, suggested):
+        self.suggested_save_paths.append(suggested)
+        return self.preset_paths.pop(0)
 
     def confirm(self, title, message):
         self.confirmations.append(title)

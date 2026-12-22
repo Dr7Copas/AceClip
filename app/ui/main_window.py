@@ -52,6 +52,7 @@ from app.application.use_cases import (
     SettingsUseCases,
     Workspace,
 )
+from app.application.use_cases.presets import PresetUseCases
 from app.domain.models import CATALOG
 from app.domain.preferences import AppSettings
 from app.domain.project import Resolution
@@ -147,6 +148,7 @@ class MainWindow(QMainWindow):
         models: ModelManager | None = None,
         model_tasks: TaskManager | None = None,
         library: LibraryUseCases | None = None,
+        presets: PresetUseCases | None = None,
         stills_folder: Path | None = None,
         effects_folder: Path | None = None,
         effects_lane: VideoLane | None = None,
@@ -291,10 +293,14 @@ class MainWindow(QMainWindow):
             self.import_paths,
             self,
         )
-        self.silences, self.voice_mix, self.motion, self.cut_sounds = build_automations(
+        presets = presets or PresetUseCases(None)
+        presets.fonts = self.library.fonts
+        (
+            self.silences, self.voice_mix, self.motion, self.cut_sounds, self.presets,
+        ) = build_automations(
             waveforms, TaskRunner(visual_tasks or tasks, self), self.workspace,
             self.editor_screen.timeline_panel, self._prompts, self,
-            library=library, importer=media_import,
+            library=library, importer=media_import, presets=presets,
             pause=lambda: self.preview.pause(),
             report=lambda text: self.statusBar().showMessage(text, 15_000),
         )  # fmt: skip

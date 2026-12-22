@@ -24,6 +24,7 @@ from app.application.use_cases import (
     RecentProjectsUseCases,
     SettingsUseCases,
 )
+from app.application.use_cases.presets import PresetUseCases
 from app.core.logging_bootstrap import setup_logging
 from app.domain.models import CATALOG, WHISPER_TURBO, ModelSpec
 from app.infrastructure.ffmpeg import (
@@ -44,6 +45,7 @@ from app.infrastructure.library import JsonLibraryStore, ManifestPacks
 from app.infrastructure.logging.qt_messages import install_qt_message_handler
 from app.infrastructure.models import FileModelStore
 from app.infrastructure.preferences import JsonPreferencesStore
+from app.infrastructure.presets import JsonPresetStore
 from app.infrastructure.project_files import JsonProjectRepository
 from app.infrastructure.project_files.recovery import RECOVERY_FOLDER, FileRecoveryStore
 
@@ -71,6 +73,7 @@ class AppContext:
     models: ModelManager
     model_tasks: TaskManager
     library: LibraryUseCases
+    presets: PresetUseCases
     render_journal: RenderJournal  # o mesmo da exportação e da limpeza ao abrir
     cache: FileCacheStore
     recovery: FileRecoveryStore  # cópias de projetos não salvos, na pasta de dados
@@ -252,6 +255,9 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
             JsonLibraryStore(paths.data_dir / "library"),
             font_family=font_family,
             packs=ManifestPacks(library_folder()),
+        ),
+        presets=PresetUseCases(
+            JsonPresetStore(paths.data_dir / "presets"), font_family=font_family
         ),
         render_journal=journal,
         cache=FileCacheStore(paths.cache_dir),

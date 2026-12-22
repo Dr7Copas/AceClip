@@ -403,6 +403,13 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - Conferido quadro a quadro contra a exportação (cor, fade entre pedaços, zoom animado, transição, texto, velocidade, 30 e 29,97). Num vídeo de taxa variável, um pedaço que começa no meio do clipe conta os tempos do seu primeiro quadro: a imagem pode sair deslocada em até um intervalo entre quadros da gravação (maior onde a captura engasgou).
 - Limites: imagem menos nítida que o original; logo depois de uma edição aparece o vídeo sem efeitos; os sons continuam no máximo dois; a caixa "Efeitos ao tocar" volta ligada ao abrir o app.
 
+## Presets (Fase 9.15)
+- Domínio: `domain/presets/` (`Preset`, com cinco partes opcionais em que `None` é "não mexe"; `BUILTIN_PRESETS` em código).
+- Aplicação: `use_cases/presets.py`. `plan_preset` monta timeline e estilo das legendas e conta o que não coube; `AppliedPreset.applied_to` vai para `Workspace.apply_edit`, um só passo de desfazer. Movimento reaproveita `auto_motion` (`punch_clip` é o efeito num clipe só). `PresetUseCases` guarda, importa, exporta e acha os arquivos que faltam.
+- Infraestrutura: porta `PresetStore`, implementação `infrastructure/presets/` (codec estrito e um arquivo por preset, gravação atômica). Ver `PRESET_FORMAT.md`.
+- UI: `ui/presets/` (`PresetsDialog`, `PresetEditDialog`, `PresetsController`), ligada em `ui/automation/wiring.py`.
+- Conferido na exportação: cada preset pronto, passado por um arquivo, dá quadros idênticos aos dos mesmos ajustes feitos à mão, e o quadro pausado mostra o mesmo.
+
 ## Fotos como clipes (Fase 9.14)
 - Domínio: uma foto é uma mídia com `still`, de duração combinada (`PHOTO_DURATION`, 1 h). O clipe começa no meio dela (`PHOTO_START`), então há sobra para esticar as bordas e para as transições, com as regras de sempre.
 - Aplicação: `AddMediaToTimeline` põe a foto depois da última imagem da trilha; `AddManyToTimeline` junta várias mídias num só desfazer; `looks_different` é sempre verdadeiro para fotos, o que as leva para os trechos preparados e o quadro exato.

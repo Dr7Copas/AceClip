@@ -6,6 +6,7 @@ from app.application.ports.media_analysis import MediaAnalyzer
 from app.application.ports.media_prober import MediaProber
 from app.application.ports.model_store import ModelStore
 from app.application.ports.preferences_store import RecentProjectsStore, SettingsStore
+from app.application.ports.preset_store import PresetStore
 from app.application.ports.project_store import LoadedProjectFile, ProjectStore
 from app.application.ports.recovery_store import RecoveryStore
 from app.application.ports.render_engine import RenderEngine
@@ -23,6 +24,7 @@ __all__ = [
     "MediaAnalyzer",
     "MediaProber",
     "ModelStore",
+    "PresetStore",
     "ProjectStore",
     "RecentProjectsStore",
     "RecoveryStore",

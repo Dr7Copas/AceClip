@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.15 (Presets)
+- Botão **Presets…** na barra da timeline: aplica de uma vez cor, efeitos, zoom e tremida, transição e estilo das legendas. Cada parte tem uma caixa para desmarcar, e vale para o clipe selecionado ou para todos os clipes de uma trilha. Antes de aplicar, a janela diz o que vai mudar e o que não cabe. Um desfazer volta tudo.
+- Seis prontos: **Gaming Impact**, **Cinematic Hit**, **Glitch**, **Viral Captions**, **Fita antiga** e **Vlog suave**. Usam só ajustes do AceClip, sem sons nem arquivos.
+- **Salvar novo…** guarda os ajustes do clipe selecionado e, se você escolher, o estilo das legendas; dá para editar, duplicar, apagar, **exportar** e **importar** arquivos `.acepreset` (`docs/PRESET_FORMAT.md`). Editar um do AceClip cria uma cópia sua.
+- O arquivo exportado não leva caminhos deste computador. Tabela de cores e fonte sua não vão dentro dele: a mensagem diz quais levar junto.
+- Avisos e perguntas do app agora mostram nomes de arquivos sempre como texto puro.
+- Limites: o estilo das legendas vale para o projeto inteiro. Um preset não guarda keyframes (fica o valor no cursor), enquadramento, velocidade, volume, sons nem sobreposições. Clipes com zoom já animado só mudam com a opção de trocar.
+
 ### Fase 9 — Etapa 9.14 (Fotos como clipes)
 - **Importar mídia** aceita fotos **JPG, PNG, WebP e BMP**, reconhecidas pelo conteúdo (um PNG chamado `.jpg` abre). As do celular entram em pé.
 - Na timeline, uma foto é um clipe comum: aparar, dividir, enquadramento e zoom com keyframes, cor, efeitos, fades e transições. Entra com 5 s, depois da última imagem da trilha de vídeo, e as bordas esticam para os dois lados.

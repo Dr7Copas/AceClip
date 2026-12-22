@@ -16,6 +16,7 @@ from app.domain.project.project import utc_now
 from app.domain.timeline import (
     AnimatedValue,
     Clip,
+    ClipEffect,
     Timeline,
     TimelineError,
     Track,
@@ -29,6 +30,7 @@ from app.domain.timeline import (
     new_id,
     set_animated,
     set_color,
+    set_effects,
     set_fades,
     set_framing,
     set_speed,
@@ -339,6 +341,18 @@ class SetFraming:
 
     def apply(self, project: AceClipProject) -> Timeline:
         return set_framing(project.timeline, self.clip_id, self.zoom, self.focus_x, self.focus_y)
+
+
+@dataclass(frozen=True)
+class SetEffects:
+    label: ClassVar[str] = "ajustar efeitos"
+
+    clip_id: str
+    effects: tuple[ClipEffect, ...]
+    whole_track: bool = False  # todos os clipes da trilha de vídeo
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return set_effects(project.timeline, self.clip_id, self.effects, self.whole_track)
 
 
 @dataclass(frozen=True)

@@ -20,11 +20,14 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 
+from app.domain.errors import DomainValidationError
 from app.domain.export.plan import (
     RenderError,
     RenderPlan,
 )
+from app.domain.timeline.cube import check_cube
 from app.infrastructure.ffmpeg.captions_ass import FONT_FILE, ass_document
+from app.infrastructure.ffmpeg.effect_graph import lut_name
 from app.infrastructure.ffmpeg.encoders import NVENC, PROCESSOR, VideoEncoder
 from app.infrastructure.ffmpeg.preview_render import plan_key, render_preview
 from app.infrastructure.ffmpeg.process import (
@@ -67,12 +70,15 @@ NO_FONT = "A fonte das legendas não foi encontrada na instalação do AceClip."
 _logger = logging.getLogger(__name__)
 
 
+_FILE_NAMES = {".ttf": "A fonte", ".otf": "A fonte", ".cube": "A tabela de cores"}
+
+
 def check_user_files(plan: RenderPlan) -> None:
     """Imagens e fontes do usuário precisam existir: recusa antes de começar, sem trocar
     por outra em silêncio."""
     for path in plan.user_files():
         if not path.is_file():
-            what = "A fonte" if path.suffix.lower() in (".ttf", ".otf") else "A imagem"
+            what = _FILE_NAMES.get(path.suffix.lower(), "A imagem")
             raise RenderError(f"{what} {path.name} não foi encontrada ({path.parent}).")
 
 
@@ -124,6 +130,20 @@ class FFmpegRenderer:
             # o libass procura pela família lida de dentro do arquivo, não pelo nome dele
             shutil.copyfile(path, work / FONTS_FOLDER / f"usuario{number}{path.suffix.lower()}")
         return document
+
+    def _work_files(self, plan: RenderPlan, work: Path) -> None:
+        """O que o grafo lê pelo nome, na pasta em que o FFmpeg roda."""
+        if plan.burns_text:
+            self._captions(plan, work)
+        for path in plan.luts:
+            target = work / lut_name(path)
+            if target.is_file():
+                continue  # outra parte já pôs
+            try:
+                check_cube(path.read_text(encoding="utf-8", errors="replace"))
+            except DomainValidationError as error:
+                raise RenderError(f"{path.name}: {error}") from error
+            shutil.copyfile(path, target)
 
     def check_encoder(self, check_cancelled: CancelCheck | None = None) -> None:
         """Codifica de verdade uma fração de segundo, como a exportação faz (grafo lido de
@@ -230,8 +250,8 @@ class FFmpegRenderer:
                 graph = Path(work) / "filtros.txt"
                 graph.write_text(filters, encoding="utf-8")
                 extra = {}
-                if plan.burns_text:
-                    self._captions(plan, Path(work))
+                if plan.burns_text or plan.luts:
+                    self._work_files(plan, Path(work))
                     extra["cwd"] = Path(work)
                 args = [str(self._ffmpeg), "-v", "error", "-nostdin", "-y"]
                 for one in inputs:
@@ -257,7 +277,7 @@ class FFmpegRenderer:
     ) -> Path:
         check_user_files(plan)
         return render_preview(
-            self._ffmpeg, self._runner, self._captions, plan, folder, check_cancelled
+            self._ffmpeg, self._runner, self._work_files, plan, folder, check_cancelled
         )
 
     def render(
@@ -329,8 +349,7 @@ class FFmpegRenderer:
         parts = split_video(plan, self._max_inputs, MAX_COMMAND_CHARS - 6_000)
         for number, (origin, segments) in enumerate(parts):
             part = part_plan(plan, origin, segments)
-            if part.burns_text:
-                self._captions(part, work)
+            self._work_files(part, work)
             inputs, filters, _ = build_graph(part)
             graph = work / f"video{number:04d}.txt"
             graph.write_text(filters, encoding="utf-8")

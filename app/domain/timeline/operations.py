@@ -13,6 +13,7 @@ from math import floor
 from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
 from app.domain.timeline.adjustments import AnimatedValue, Transition, validate_speed
+from app.domain.timeline.effects import ClipEffect
 from app.domain.timeline.model import (
     Clip,
     Timeline,
@@ -317,6 +318,20 @@ def set_framing(
     values = {"zoom": AnimatedValue(zoom), "focus_x": AnimatedValue(focus_x),
               "focus_y": AnimatedValue(focus_y)}  # fmt: skip
     return _rebuild(timeline, {c.clip_id: replace(c, **values) for c in videos})
+
+
+def set_effects(
+    timeline: Timeline, clip_id: str, effects: tuple[ClipEffect, ...], whole_track: bool = False
+) -> Timeline:
+    """Troca os efeitos do vídeo do grupo ou, com ``whole_track``, de toda a trilha dele."""
+    videos = [c for c in timeline.group(clip_id) if c.kind is TrackKind.VIDEO]
+    if not videos:
+        raise TimelineError("Esse clipe não tem imagem")
+    if any(_track_of(timeline, c).locked for c in videos):
+        raise TimelineError(LOCKED)
+    if whole_track:
+        videos = list(_track_of(timeline, videos[0]).clips)
+    return _rebuild(timeline, {c.clip_id: replace(c, effects=effects) for c in videos})
 
 
 def set_speed(

@@ -22,7 +22,7 @@ class UserPrompts(Protocol):
     def choose_media_files(
         self, start_dir: Path | None, title: str = "Importar mídia", kind: str = "media"
     ) -> list[Path]:
-        """``kind``: "media" (vídeo e áudio), "image" ou "font" (só muda o filtro)."""
+        """``kind``: "media" (vídeo e áudio), "image", "font" ou "lut" (só muda o filtro)."""
         ...
 
     def ask_text(self, title: str, label: str, current: str) -> str | None: ...

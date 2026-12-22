@@ -16,6 +16,8 @@ from app.domain.export.plan import (
     VideoSegment,
 )
 from app.domain.timeline.adjustments import AnimatedValue, Interpolation
+from app.domain.timeline.effects import ClipEffect
+from app.infrastructure.ffmpeg.effect_graph import EffectScene, canvas_chain, lut_chain
 from app.infrastructure.ffmpeg.encoders import PROCESSOR, VideoEncoder
 from app.infrastructure.ffmpeg.graph_time import seconds_text as _seconds
 from app.infrastructure.ffmpeg.overlay_graph import image_input, overlay_chains
@@ -147,8 +149,9 @@ def _video_chain(plan: RenderPlan, segment: VideoSegment, rate: str, add_input: 
     duration = segment.frames / plan.frame_rate.as_fraction() * segment.speed
     index = add_input(segment.media.path, segment.source_start, duration)
     stream = segment.media.info.video.index
+    scene = _scene(plan, segment, index)
     if segment.framed:
-        return _framed_chain(plan, segment, rate, index, stream, finish)
+        return _framed_chain(plan, segment, rate, index, stream, finish, scene)
     return (
         f"[{index}:{stream}]"
         # fps converte taxa variável; tpad repete o último quadro se o vídeo acabar antes.
@@ -159,14 +162,21 @@ def _video_chain(plan: RenderPlan, segment: VideoSegment, rate: str, add_input: 
         "force_divisible_by=2:out_range=tv,"
         # cor antes das bordas (as barras pretas continuam pretas) e antes do fade (que
         # precisa chegar ao preto de verdade).
-        f"{_color(plan, segment)}"
+        f"{_color(plan, segment)}{lut_chain(segment.effects, scene)}"
         f"pad={plan.width}:{plan.height}:(ow-iw)/2:(oh-ih)/2,"
+        f"{canvas_chain(segment.effects, scene)}"
         f"{_video_fades(plan, segment)}{finish}"
     )
 
 
 def _framed_chain(
-    plan: RenderPlan, segment: VideoSegment, rate: str, index: int, stream: int, finish: str
+    plan: RenderPlan,
+    segment: VideoSegment,
+    rate: str,
+    index: int,
+    stream: int,
+    finish: str,
+    scene: EffectScene,
 ) -> str:
     """Zoom e posição: a imagem é escalada (encaixe × zoom) e sobreposta numa tela preta,
     com o ponto de foco no centro. Cor antes da escala (as bordas continuam pretas; o ``eq``
@@ -192,13 +202,32 @@ def _framed_chain(
         f"[{index}:{stream}]"
         f"setpts=(PTS-STARTPTS){_slower(segment.speed)},fps={rate},"
         f"tpad=stop={segment.frames}:stop_mode=clone,"
-        f"{_color(plan, segment)}"
+        f"{_color(plan, segment)}{lut_chain(segment.effects, scene)}"
         f"scale=w='{width}':h='{height}'{each_frame}:out_range=tv,setsar=1[fg{index}];\n"
         f"color=c=black:s={plan.width}x{plan.height}:r={rate}:d={seconds}[bg{index}];\n"
         f"[bg{index}][fg{index}]overlay="
         f"x='({plan.width}-w*({focus_x})/500)/2':y='({plan.height}-h*({focus_y})/500)/2'"
         f"{each_frame},"
+        f"{canvas_chain(segment.effects, scene)}"
         f"{_video_fades(plan, segment)}{finish}"
+    )
+
+
+def _scene(plan: RenderPlan, segment: VideoSegment, index: int) -> EffectScene:
+    start, end = segment.source_start, _source_end(plan, segment)
+
+    def amount(effect: ClipEffect, time: str) -> str:
+        return _expression(
+            effect.amount.within(start, end), _source_time(start, segment.speed, time)
+        )
+
+    return EffectScene(
+        (plan.width, plan.height),
+        plan.frame_rate.as_fraction(),
+        _seconds(segment.frames / plan.frame_rate.as_fraction() + _SEEK_MARGIN),
+        f"e{index}x",
+        start / segment.speed,
+        amount,
     )
 
 
@@ -230,8 +259,8 @@ def _color(plan: RenderPlan, segment: VideoSegment) -> str:
     )
 
 
-def _source_time(start: Fraction, speed: Fraction) -> str:
-    return f"({_seconds(start)}+t*{float(speed):.6f})"
+def _source_time(start: Fraction, speed: Fraction, now: str = "t") -> str:
+    return f"({_seconds(start)}+{now}*{float(speed):.6f})"
 
 
 def _expression(value: AnimatedValue, time: str) -> str:

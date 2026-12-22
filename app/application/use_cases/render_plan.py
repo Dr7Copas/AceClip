@@ -198,6 +198,7 @@ def clip_segment(
         zoom_keys=clip.zoom.keyframes,
         focus_x_keys=clip.focus_x.keyframes,
         focus_y_keys=clip.focus_y.keyframes,
+        effects=tuple(effect for effect in clip.effects if effect.visible),
     )
 
 
@@ -210,7 +211,7 @@ def overlay_cues(project: AceClipProject, total: int) -> tuple[OverlayCue, ...]:
 def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     """Plano de um quadro só, para o preview pausado mostrar o que a exportação fará.
 
-    None quando o quadro não precisa disso: sem transição, cor, fade, enquadramento nem
+    None quando o quadro não precisa disso: sem transição, cor, efeito, fade, enquadramento nem
     legenda, e com a mesma proporção da tela, o player já mostra certo."""
     cues = caption_cues(project)
     last = bisect_right([c.start for c in cues], frame) if cues else 0
@@ -257,6 +258,7 @@ def looks_different(segment: VideoSegment, size: Resolution) -> bool:
         bool(segment.brightness or segment.contrast or segment.saturation)
         or bool(segment.brightness_keys or segment.contrast_keys or segment.saturation_keys)
         or segment.framed
+        or bool(segment.effects)
         or width * size.height != height * size.width
     )
 

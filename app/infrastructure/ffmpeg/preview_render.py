@@ -43,7 +43,7 @@ def plan_key(plan: RenderPlan, inputs: list[list[str]], filters: str, *extra: ob
 def render_preview(
     ffmpeg: Path,
     runner: CommandRunner,
-    write_captions: Callable[[RenderPlan, Path], object],
+    write_files: Callable[[RenderPlan, Path], object],
     plan: RenderPlan,
     folder: Path,
     check_cancelled: CancelCheck | None = None,
@@ -61,8 +61,7 @@ def render_preview(
             work = Path(name)
             graph = work / "filtros.txt"
             graph.write_text(filters, encoding="utf-8")
-            if plan.burns_text:
-                write_captions(plan, work)
+            write_files(plan, work)
             args = [str(ffmpeg), "-v", "error", "-nostdin", "-y"]
             for one in inputs:
                 args += one

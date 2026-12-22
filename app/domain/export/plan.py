@@ -12,6 +12,7 @@ from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
 from app.domain.overlays import Overlay, OverlayKind
 from app.domain.timeline.adjustments import Keyframe
+from app.domain.timeline.effects import ClipEffect
 
 
 class RenderError(Exception):
@@ -45,6 +46,7 @@ class VideoSegment:
     zoom_keys: tuple[Keyframe, ...] = ()
     focus_x_keys: tuple[Keyframe, ...] = ()
     focus_y_keys: tuple[Keyframe, ...] = ()
+    effects: tuple[ClipEffect, ...] = ()  # só os que mudam a imagem, em ordem
 
     @property
     def framed(self) -> bool:
@@ -165,16 +167,28 @@ class RenderPlan:
         files += [c.overlay.font_path for c in self.text_overlays]
         if self.captions:
             files.append(self.caption_style.font_path)
+        files += self.luts
         return tuple(dict.fromkeys(path for path in files if path is not None))
 
-    def media_sources(self) -> tuple[MediaSource, ...]:
-        """Arquivos usados, sem repetição."""
-        pieces = []
+    @property
+    def video_pieces(self) -> tuple[VideoSegment, ...]:
+        pieces: list[VideoSegment] = []
         for segment in self.video:
             if isinstance(segment, TransitionSegment):
                 pieces += [segment.left, segment.right]
             else:
                 pieces.append(segment)
+        return tuple(pieces)
+
+    @property
+    def luts(self) -> tuple[Path, ...]:
+        """Tabelas de cores usadas, sem repetição."""
+        files = (effect.file for piece in self.video_pieces for effect in piece.effects)
+        return tuple(dict.fromkeys(path for path in files if path is not None))
+
+    def media_sources(self) -> tuple[MediaSource, ...]:
+        """Arquivos usados, sem repetição."""
+        pieces = self.video_pieces
         used = [piece.media for piece in pieces if piece.media is not None]
         used += [piece.media for piece in self.audio]
         return tuple({source.media_id: source for source in used}.values())

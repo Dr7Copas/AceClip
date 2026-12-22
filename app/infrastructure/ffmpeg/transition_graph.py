@@ -231,8 +231,8 @@ def _distort(label, direction, frames, rate, size) -> str:
 
 
 # A mesma matriz na ida e na volta: sem isso, um vídeo bt709 volta como bt601 e muda de cor.
-_TO_RGB = "scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=gbrp"
-_FROM_RGB = "scale=out_color_matrix=bt709:in_range=pc:out_range=tv,format=yuv420p"
+TO_RGB = "scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=gbrp"
+FROM_RGB = "scale=out_color_matrix=bt709:in_range=pc:out_range=tv,format=yuv420p"
 
 
 _UNTAGGED = "setparams=colorspace=unknown:color_primaries=unknown:color_trc=unknown"
@@ -243,7 +243,7 @@ def _in_rgb(source: str, filters: str, when: str, label: str) -> str:
     saem intactos."""
     return (
         f"{source}split=3[{label}k][{label}g][{label}r];\n"
-        f"[{label}r]{_TO_RGB},{filters}{_FROM_RGB},{_tag_from(label)}[{label}s];\n"
+        f"[{label}r]{TO_RGB},{filters}{FROM_RGB},{_tag_from(label)}[{label}s];\n"
         f"[{label}k][{label}s]overlay=enable='{when or 0}',{_FINISH}"
     )
 

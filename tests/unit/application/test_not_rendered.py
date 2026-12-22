@@ -11,11 +11,6 @@ from app.application.use_cases import build_render_plan
 from app.domain.export.plan import RenderError
 from app.domain.overlays import Overlay, OverlayKind, new_overlay_id
 from app.domain.project import AceClipProject
-from app.domain.timeline import (
-    ClipEffect,
-    EffectKind,
-    Timeline,
-)
 
 
 def project(still=False):
@@ -29,16 +24,6 @@ def project(still=False):
     return result
 
 
-def change_first(target, **fields):
-    first, *others = target.timeline.tracks
-    clips = (replace(first.clips[0], **fields), *first.clips[1:])
-    target.set_timeline(Timeline((replace(first, clips=clips), *others)))
-
-
-def effects(target):
-    change_first(target, effects=(ClipEffect(EffectKind.BLUR),))
-
-
 def overlay(target):
     item = Overlay(
         new_overlay_id(), OverlayKind.VIDEO, 0, 30, media_id=target.media[0].media_id,
@@ -50,7 +35,6 @@ def overlay(target):
 @pytest.mark.parametrize(
     ("change", "name"),
     [
-        (effects, "efeitos nos clipes"),
         (overlay, "vídeos por cima"),
     ],
 )  # fmt: skip

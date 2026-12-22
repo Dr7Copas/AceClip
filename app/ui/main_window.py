@@ -67,6 +67,7 @@ from app.ui.dialogs import (
 from app.ui.dialogs.about_dialog import ShowAbout, show_about_dialog
 from app.ui.dialogs.format_dialog import FormatChoice, FormatDialog
 from app.ui.editing_actions import EditingActions
+from app.ui.effects.controller import connect_effects
 from app.ui.export_controller import ExportController
 from app.ui.gameplay.wiring import build_gameplay_tools
 from app.ui.library import LibraryController
@@ -443,6 +444,10 @@ class MainWindow(QMainWindow):
                 inspector.refresh()
 
         inspector.framing_changed.connect(change_framing)
+        connect_effects(
+            inspector.effects, self.workspace, self._prompts, inspector.refresh,
+            lambda text: self.statusBar().showMessage(text, 15_000),
+        )  # fmt: skip
         inspector.volume_changed.connect(
             lambda clip_id, percent: self.workspace.run_timeline(SetVolume(clip_id, percent))
         )

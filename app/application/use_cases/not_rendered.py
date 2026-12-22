@@ -12,8 +12,6 @@ def not_rendered(project: AceClipProject) -> tuple[str, ...]:
     clips = tuple(project.timeline.clips())
     media = project.media_by_id
     found = []
-    if any(clip.effects for clip in clips):
-        found.append("efeitos nos clipes")
     if any(overlay.kind is OverlayKind.VIDEO for overlay in project.overlays):
         found.append("vídeos por cima")
     videos = (media[clip.media_id].info.video for clip in clips)

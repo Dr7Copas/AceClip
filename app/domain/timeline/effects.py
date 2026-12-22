@@ -33,6 +33,12 @@ class ClipEffect:
     speed: int = 100  # % do ritmo normal (só importa nos que se mexem)
     file: Path | None = None  # só LUT; precisa existir ao exportar
 
+    @property
+    def visible(self) -> bool:
+        """Muda a imagem em algum momento (força sempre 0 é como não ter o efeito)."""
+        keys = self.amount.keyframes
+        return any(key.value for key in keys) if keys else self.amount.base > 0
+
     def __post_init__(self) -> None:
         if not isinstance(self.kind, EffectKind):
             raise DomainValidationError(f"Efeito inválido: {self.kind!r}")

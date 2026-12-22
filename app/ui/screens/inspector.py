@@ -38,6 +38,7 @@ from app.ui.formatting import (
     format_resolution,
     format_speed,
 )
+from app.ui.screens.effects_section import EffectsSection
 from app.ui.screens.framing_section import FramingSection
 from app.ui.screens.transition_section import TransitionSection
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
@@ -247,6 +248,9 @@ class Inspector(QWidget):
         self.framing.animation_changed.connect(self.animation_changed)
         form.addRow(self.framing)
 
+        self.effects = EffectsSection()
+        form.addRow(self.effects)
+
         self.transition = TransitionSection()
         self.transition.changed.connect(self.transition_changed)
         # nomes antigos (testes e janela)
@@ -271,6 +275,7 @@ class Inspector(QWidget):
             self.fade_out_spin,
             *self.color_sliders,
             *self.framing.controls,
+            *self.effects.controls,
             self.transition_kind,
             self.transition_direction,
             self.transition_length,
@@ -304,6 +309,7 @@ class Inspector(QWidget):
             self._show_keys(project, clip)
             self._clip_id = clip_id
             self.framing.show_clip(project, clip, frame)
+            self.effects.show_clip(project, clip, frame)
 
     def _toggle_key(self, name: str, checked: bool) -> None:
         current = self._animated.get(name)
@@ -515,6 +521,7 @@ class Inspector(QWidget):
         self.locked_label.setVisible(locked)
         self._show_color(project, clip)
         self.framing.show_clip(project, clip, self._playhead)
+        self.effects.show_clip(project, clip, self._playhead)
         self._rate = rate
         self.transition.show_clip(project, clip)
         self._show_keys(project, clip)

@@ -133,6 +133,14 @@ def bundled_ffmpeg_dir() -> Path | None:
     return Path(sys.executable).resolve().parent / "ffmpeg"
 
 
+def licenses_folder() -> Path:
+    """Avisos de terceiros e textos das licenças: ``licenses\\`` ao lado do ``AceClip.exe``
+    (montada por ``scripts/bundle_licenses.py``) ou ``resources/licenses`` no código-fonte."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent / "licenses"
+    return _SOURCE_ROOT / "resources" / "licenses"
+
+
 def fonts_folder() -> Path:
     """Fontes empacotadas (legendas)."""
     return bundle_root() / "resources" / "subtitles" / "fonts"

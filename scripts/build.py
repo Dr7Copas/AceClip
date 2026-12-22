@@ -1,20 +1,22 @@
 """Gera ``dist\\AceClip\\AceClip.exe`` (PyInstaller, pasta única) com o FFmpeg ao lado.
 
 Uso: ``.venv\\Scripts\\python.exe scripts\\build.py``. O FFmpeg copiado é o que o app acharia
-(``ACECLIP_FFMPEG_DIR`` ou PATH); precisa dos filtros ``whisper`` e ``ass``. A versão vem do
-``pyproject.toml``. A pasta de trabalho ``build\\`` é apagada no fim.
+(``ACECLIP_FFMPEG_DIR`` ou PATH); precisa dos filtros ``whisper`` e ``ass``. A versão vem de
+``app.__version__``. A pasta de trabalho ``build\\`` é apagada no fim.
 """
 
 import os
 import shutil
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from scripts.bundle_licenses import collect  # noqa: E402
+
+from app import __version__  # noqa: E402
 from app.infrastructure.ffmpeg.locator import (  # noqa: E402
     FFmpegLicense,
     has_filter,
@@ -30,8 +32,7 @@ REQUIRED_FILTERS = ("whisper", "ass")
 
 
 def project_version() -> str:
-    with (ROOT / "pyproject.toml").open("rb") as file:
-        return tomllib.load(file)["project"]["version"]
+    return __version__
 
 
 def version_numbers(version: str) -> tuple[int, int, int, int]:
@@ -61,7 +62,7 @@ def version_file(version: str) -> str:
 """
 
 
-def ffmpeg_to_bundle() -> tuple[Path, Path]:
+def ffmpeg_to_bundle() -> tuple[Path, Path, str]:
     installation = probe_installation(locate_ffmpeg(os.environ))
     binaries = installation.binaries
     if installation.license is FFmpegLicense.NONFREE:
@@ -70,12 +71,12 @@ def ffmpeg_to_bundle() -> tuple[Path, Path]:
     if missing:
         raise SystemExit(f"{binaries.ffmpeg}: faltam os filtros {', '.join(missing)}.")
     print(f"FFmpeg {installation.version} ({installation.license}) de {binaries.ffmpeg.parent}")
-    return binaries.ffmpeg, binaries.ffprobe
+    return binaries.ffmpeg, binaries.ffprobe, installation.version
 
 
 def main() -> int:
     version = project_version()
-    ffmpeg, ffprobe = ffmpeg_to_bundle()
+    ffmpeg, ffprobe, ffmpeg_version = ffmpeg_to_bundle()
     WORK.mkdir(exist_ok=True)
     version_path = WORK / "version_info.txt"
     version_path.write_text(version_file(version), encoding="utf-8")
@@ -98,6 +99,8 @@ def main() -> int:
     target.mkdir(exist_ok=True)
     for binary in (ffmpeg, ffprobe):
         shutil.copy2(binary, target / f"{binary.stem.lower()}.exe")
+    app_dir = DIST / NAME
+    collect(app_dir / "licenses", ffmpeg.parent, version, ffmpeg_version, app_dir / "_internal")
     shutil.rmtree(WORK, ignore_errors=True)
     size = sum(f.stat().st_size for f in (DIST / NAME).rglob("*") if f.is_file())
     print(f"{NAME} {version}: {DIST / NAME / (NAME + '.exe')} ({size / 2**20:.0f} MB na pasta)")

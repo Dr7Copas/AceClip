@@ -1,0 +1,67 @@
+AceClip — avisos de terceiros
+=============================
+
+O AceClip é software proprietário (ver LICENSE). Ele inclui ou chama os componentes
+abaixo, que continuam sob as licenças de seus autores. Os textos das licenças estão nesta
+pasta (licenses\). As versões usadas neste build estão no fim do arquivo.
+
+
+1. FFmpeg (ffmpeg.exe e ffprobe.exe, na pasta ffmpeg\)
+------------------------------------------------------
+Licença: GNU General Public License versão 3 (GPL-3.0.txt).
+Build estática do Gyan Doshi (www.gyan.dev), "full_build", incluída sem modificações.
+O FFmpeg é um programa separado: o AceClip o executa pela linha de comando e não é ligado
+ao código dele. Inclui bibliotecas de terceiros (entre elas x264, libass, whisper.cpp,
+FreeType, HarfBuzz, FriBidi), cada uma sob a própria licença; a lista completa está em
+licenses\FFmpeg-README.txt.
+Código-fonte do FFmpeg: https://github.com/FFmpeg/FFmpeg (commit indicado no fim deste
+arquivo). Builds e scripts do Gyan: https://www.gyan.dev/ffmpeg/builds/
+Você pode trocar o FFmpeg por outra build compatível substituindo os arquivos da pasta
+ffmpeg\ ou definindo a variável de ambiente ACECLIP_FFMPEG_DIR.
+
+
+2. Qt e Qt for Python (PySide6, shiboken6)
+------------------------------------------
+Licença: GNU Lesser General Public License versão 3 (LGPL-3.0.txt, que incorpora a
+GPL-3.0.txt). Copyright (C) The Qt Company Ltd. e outros colaboradores.
+As bibliotecas do Qt ficam como DLLs separadas na pasta _internal\PySide6 e podem ser
+substituídas por versões compatíveis modificadas por você.
+Código-fonte: https://download.qt.io/official_releases/ e https://code.qt.io/
+O Qt Multimedia inclui as bibliotecas do FFmpeg (avcodec, avformat, avutil, swresample,
+swscale) compiladas pela The Qt Company sob a LGPL; o código está nos endereços acima.
+
+
+3. Python
+---------
+Licença: Python Software Foundation License (Python-LICENSE.txt), que também lista os
+componentes incluídos no Python (OpenSSL, libffi, zlib, bzip2, xz, SQLite, entre outros).
+Copyright (c) Python Software Foundation. https://www.python.org/
+
+
+4. Bibliotecas Python
+---------------------
+- pydantic e pydantic-core — MIT (pydantic-LICENSE.txt, pydantic_core-LICENSE.txt)
+- annotated-types — MIT (annotated-types-LICENSE.txt)
+- typing-inspection — MIT (typing-inspection-LICENSE.txt)
+- typing_extensions — Python Software Foundation License (typing_extensions-LICENSE.txt)
+- PyInstaller (o carregador do AceClip.exe) — GPL-2.0 com exceção para o carregador, que
+  permite distribuir programas de qualquer licença. https://pyinstaller.org/
+
+
+5. Fonte Anton
+--------------
+Licença: SIL Open Font License 1.1 (OFL.txt, em _internal\resources\subtitles\fonts).
+Copyright 2020 The Anton Project Authors. Usada nas legendas gravadas no vídeo.
+
+
+6. Modelo de transcrição (não incluído)
+---------------------------------------
+O modelo Whisper large-v3-turbo (formato ggml, de github.com/ggerganov/whisper.cpp) não
+vem no instalador: o AceClip o baixa somente com a confirmação do usuário, na janela
+Modelos de IA, que mostra a licença (MIT) e a origem antes de baixar.
+
+
+7. Efeitos sonoros e ícone
+--------------------------
+Os efeitos sonoros da Biblioteca são gerados pelo próprio AceClip, e o ícone é um desenho
+próprio: não usam material de terceiros.

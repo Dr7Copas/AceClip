@@ -389,3 +389,10 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - O ícone da janela vem de `core/application.py::app_icon_path` (`bundle_root()`).
 - `tests/integration/test_frozen_app_real.py` abre o `AceClip.exe` gerado com um PATH sem FFmpeg e uma pasta de dados isolada e confere no log que ele usou o FFmpeg da própria pasta e abriu o projeto passado; é pulado quando o executável não foi gerado.
 
+## Licenças no executável (Fase 8.2)
+- `resources/licenses/`: `AVISOS_DE_TERCEIROS.txt` (escrito à mão: FFmpeg, Qt/PySide6 com o FFmpeg LGPL do Qt Multimedia, Python, bibliotecas Python, PyInstaller, Anton, modelo não incluído, efeitos e ícone próprios) e os textos `GPL-3.0.txt` (do pacote do FFmpeg) e `LGPL-3.0.txt` (texto da FSF).
+- `scripts/bundle_licenses.py::collect` (chamado por `scripts/build.py`) monta `dist\AceClip\licenses\`: copia esses arquivos, o `LICENSE` do AceClip, a licença do Python, as licenças dos pacotes de que o AceClip depende para rodar (seguindo `Requires-Dist`, sem os extras de dev) e o README do build do FFmpeg (lista das bibliotecas), e acrescenta aos avisos as versões do build com o link do commit do código-fonte do FFmpeg.
+- `core/bootstrap.py::licenses_folder` (ao lado do `AceClip.exe`, ou `resources/licenses` no código-fonte) chega à janela por `create_main_window`; Ajuda › Sobre o AceClip… (`ui/dialogs/about_dialog.py`) mostra versão, licença e o botão Abrir licenças.
+- A versão tem uma fonte só: `app/__init__.py::__version__` (o `pyproject.toml` a lê com `dynamic`; o build e o recurso de versão também).
+- Testes: todo pacote que vai junto aparece nos avisos; todo arquivo citado nos avisos existe depois do `collect`; o executável gerado tem a pasta `licenses\`.
+

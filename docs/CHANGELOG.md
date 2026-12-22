@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 8 — Etapa 8.2 (licenças e avisos de terceiros)
+- O executável leva a pasta `licenses\`: avisos de terceiros em português (FFmpeg, Qt/PySide6, Python, bibliotecas, fonte Anton), as versões exatas do build com o link do código-fonte do FFmpeg e os textos das licenças (GPL-3.0, LGPL-3.0, PSF, MIT).
+- Novo menu Ajuda › Sobre o AceClip…, com a versão, a licença e o botão Abrir licenças.
+- A versão do AceClip passa a ficar só em `app/__init__.py`.
+
 ### Fase 8 — Etapa 8.1 (o executável roda sozinho)
 - O `AceClip.exe` usa o FFmpeg da própria pasta (`ffmpeg\`), sem precisar de FFmpeg instalado no Windows; o log diz qual FFmpeg foi usado.
 - Abrir um arquivo `.aceclip` passado ao programa (dois cliques, quando o instalador associar a extensão) abre o projeto.

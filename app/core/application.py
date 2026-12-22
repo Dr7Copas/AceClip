@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from app.core.bootstrap import AppContext, bootstrap_runtime, bundle_root
+from app.core.bootstrap import AppContext, bootstrap_runtime, bundle_root, licenses_folder
 from app.infrastructure.filesystem.leftovers import clean_leftovers
 from app.ui.main_window import MainWindow
 
@@ -67,6 +67,7 @@ def create_main_window(context: AppContext) -> MainWindow:
         stills_folder=context.paths.cache_dir / "preview_frames",
         cache=context.cache,
         recovery=context.recovery,
+        licenses_folder=licenses_folder(),
     )
 
 

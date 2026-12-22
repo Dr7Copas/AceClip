@@ -64,6 +64,7 @@ from app.ui.dialogs import (
     SettingsChoice,
     SettingsDialog,
 )
+from app.ui.dialogs.about_dialog import ShowAbout, show_about_dialog
 from app.ui.dialogs.format_dialog import FormatChoice, FormatDialog
 from app.ui.export_controller import ExportController
 from app.ui.gameplay.wiring import build_gameplay_tools
@@ -148,6 +149,8 @@ class MainWindow(QMainWindow):
         ask_clear_cache: AskClear = ask_clear_with_dialog,
         recovery: RecoveryStore | None = None,
         ask_recovery: AskRecovery = ask_recovery_with_dialog,
+        licenses_folder: Path | None = None,
+        show_about: ShowAbout = show_about_dialog,
     ) -> None:
         super().__init__()
         self.setWindowTitle(APP_TITLE)
@@ -156,6 +159,8 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(WINDOW_STYLESHEET)
 
         self._recent = recent_projects
+        self._licenses_folder = licenses_folder
+        self._show_about = show_about
         self._settings = settings
         self._prompts = prompts or QtUserPrompts(self)
         self._ask_new_project = ask_new_project
@@ -499,6 +504,9 @@ class MainWindow(QMainWindow):
         self.clear_cache_action.setEnabled(self.cache.available)
         self.io.changed.connect(self._update_project_actions)
         self.quit_action = action("Sai&r", self.close, QKeySequence("Ctrl+Q"))
+        self.about_action = action(
+            "&Sobre o AceClip…", lambda: self._show_about(self, self._licenses_folder)
+        )
 
         file_menu = self.menuBar().addMenu("&Arquivo")
         file_menu.addActions([self.new_action, self.open_action])
@@ -519,6 +527,9 @@ class MainWindow(QMainWindow):
 
         edit_menu = self.menuBar().addMenu("&Editar")
         edit_menu.addActions([self.undo_action, self.redo_action])
+
+        help_menu = self.menuBar().addMenu("A&juda")
+        help_menu.addAction(self.about_action)
 
     def _connect_start_screen(self) -> None:
         self.start_screen.new_requested.connect(self.new_project)

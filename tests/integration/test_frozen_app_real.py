@@ -51,6 +51,9 @@ def test_the_built_exe_uses_its_own_ffmpeg_and_opens_the_given_project(tmp_path,
         assert f"Projeto aberto: {project}" in text
         assert "sem o filtro" not in text  # o FFmpeg da pasta rodou (whisper e ass)
         assert "Traceback" not in text
+        licenses = EXE.parent / "licenses"
+        assert (licenses / "AVISOS_DE_TERCEIROS.txt").is_file()
+        assert (licenses / "GPL-3.0.txt").is_file() and (licenses / "LGPL-3.0.txt").is_file()
     finally:
         process.kill()
         process.wait(10)

@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.1 (Projeto de vídeo, Play/Pause e atalhos)
+- Tela inicial com três cartões: Projeto de vídeo (o editor livre, no lugar do botão Novo projeto), Gameplay Clips e Music Edits.
+- O botão do preview agora se chama Play e Pause.
+- Dividir (S, e também Ctrl+B) e Play/Pause (Espaço) funcionam no editor inteiro, sem precisar clicar antes na timeline, e aparecem no menu Editar. Dentro de um campo de texto, as teclas continuam escrevendo. Dividir sem clipe sob o cursor explica o motivo.
+
 ### Fase 8 — Etapa 8.6 (fechamento da Fase 8)
 - ROADMAP: Fase 8 concluída, com o que não entrou, o que não foi conferido à mão e a decisão pendente sobre o código-fonte do FFmpeg e do Qt.
 - README e documentos técnicos atualizados para a 1.0.0. O programa não mudou.

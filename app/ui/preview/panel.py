@@ -86,10 +86,10 @@ class PreviewPanel(QWidget):
         bar.addStretch()
         self.start_button = QPushButton("|◀")
         self.start_button.setToolTip("Ir para o início (Home)")
-        self.play_button = QPushButton("Tocar")
+        self.play_button = QPushButton("Play")
         self.play_button.setObjectName("primary")
         self.play_button.setMinimumWidth(96)
-        self.play_button.setToolTip("Ou Espaço, depois de clicar na timeline. " + PREVIEW_NOTE)
+        self.play_button.setToolTip("Ou Espaço. " + PREVIEW_NOTE)
         self.end_button = QPushButton("▶|")
         self.end_button.setToolTip("Ir para o fim (End)")
         self.play_button.clicked.connect(self.play_toggled)
@@ -158,7 +158,7 @@ class PreviewPanel(QWidget):
         self._fit_still()
 
     def set_playing(self, playing: bool) -> None:
-        self.play_button.setText("Pausar" if playing else "Tocar")
+        self.play_button.setText("Pause" if playing else "Play")
 
     def set_time(self, frame: int, duration: int, frame_rate: FrameRate) -> None:
         self.time_label.setText(format_clock(frames_to_seconds(frame, frame_rate)))

@@ -66,6 +66,7 @@ from app.ui.dialogs import (
 )
 from app.ui.dialogs.about_dialog import ShowAbout, show_about_dialog
 from app.ui.dialogs.format_dialog import FormatChoice, FormatDialog
+from app.ui.editing_actions import EditingActions
 from app.ui.export_controller import ExportController
 from app.ui.gameplay.wiring import build_gameplay_tools
 from app.ui.library import LibraryController
@@ -373,6 +374,7 @@ class MainWindow(QMainWindow):
             self.format_action,
         ):
             item.setEnabled(has_document and free)
+        self.editing.set_enabled(has_document)
         self._update_export_action()
 
     def _update_export_action(self) -> None:
@@ -527,6 +529,10 @@ class MainWindow(QMainWindow):
 
         edit_menu = self.menuBar().addMenu("&Editar")
         edit_menu.addActions([self.undo_action, self.redo_action])
+
+        edit_menu.addSeparator()
+        self.editing = EditingActions(self.editor_screen, lambda: self.preview.toggle(), self)
+        edit_menu.addActions(self.editing.all)
 
         help_menu = self.menuBar().addMenu("A&juda")
         help_menu.addAction(self.about_action)

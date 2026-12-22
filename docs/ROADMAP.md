@@ -36,5 +36,7 @@
   - **Não conferido manualmente:** exportar e gerar legendas num PC confirmado sem placa NVIDIA; Windows 10; instalar para todos os usuários; as telas do instalador e a janela Sobre (o usuário informou só que o teste no outro PC funcionou).
   - **Decisão pendente do usuário:** como fornecer o código-fonte correspondente do FFmpeg (GPL) e do Qt (LGPL) antes de divulgar o instalador (ver DECISIONS.md, 8.2).
   - **Dívida técnica:** `ui/main_window.py` tem 767 linhas; o teste do instalador só roda com `ACECLIP_TEST_INSTALLER=1`.
+- **Fase 9 — Substituir o CapCut no uso do dia a dia (1.1.0):** pedido do usuário depois de testar a 1.0.0. 🚧 **Em andamento:** 9.1 cartão Projeto de vídeo, botão Play/Pause e atalhos no editor inteiro ✅.
+  - **Proposto, a aprovar etapa por etapa:** 9.2 cortes rápidos (cortar o que está à esquerda ou à direita do cursor, apagar fechando o espaço) e atalhos que o usuário define; 9.3 fotos como clipes da timeline (hoje a importação recusa imagens); 9.4 modelos prontos (edit já montado com imagens de exemplo, transições e música; o usuário só troca as fotos e os vídeos), com desenhos próprios do AceClip; 9.5 músicas livres para baixar pelo app, com licença e origem à vista (fonte ainda não confirmada); 9.6 painel de efeitos e transições com amostra visual e arrastar para a timeline; 9.7 decidir se o Music Edits atual fica, com base no uso, e gerar a 1.1.0.
 
 Uma fase só pode ser marcada como concluída após implementação real, testes e documentação.

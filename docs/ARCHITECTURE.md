@@ -146,7 +146,7 @@ Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e
 ## Preview (implementado na Fase 2.8)
 - `application/use_cases/preview.py` (sem Qt): `preview_at(projeto, quadro)` diz que arquivo, instante exato e faixa de áudio mostrar. Vale o clipe da última trilha de vídeo; o som é o do áudio vinculado; sem vídeo, o primeiro clipe de áudio; sem nada, tela preta.
 - `ui/preview/`: `player.py` (adaptador do `QMediaPlayer`), `controller.py` e `panel.py`. **O tempo é de um relógio próprio**, não da posição do player: não há realimentação, vazios funcionam sozinhos e o player só é reposicionado se se afastar mais de 250 ms (no máximo a cada 0,7 s). Mudanças seguidas do cursor viram um único seek.
-- O botão toca/pausa (ou Espaço, com a timeline em foco); a timeline segue o cursor. Arquivo ausente, só áudio ou que o player não consegue abrir mostra aviso (o erro do Qt vai para o log). H.264, HEVC e AV1 (gerado por NVENC) foram abertos pelo player. Fechar, trocar de projeto ou fechar o app para e solta o arquivo.
+- O botão toca/pausa (ou Espaço, no editor inteiro desde a 9.1); a timeline segue o cursor. Arquivo ausente, só áudio ou que o player não consegue abrir mostra aviso (o erro do Qt vai para o log). H.264, HEVC e AV1 (gerado por NVENC) foram abertos pelo player. Fechar, trocar de projeto ou fechar o app para e solta o arquivo.
 - Medido em gravações reais 1080p: posicionar leva ~60–120 ms no mesmo arquivo e ~370 ms ao trocar; a troca durante a reprodução pausa ~300 ms.
 - Limitações: aproximado (o quadro exato é o da exportação); até dois áudios ao mesmo tempo desde a 5.3 (o do vídeo e um extra; um terceiro só na exportação); pré-carrega o próximo trecho num segundo player de vídeo desde a 5.7b (volume e fades desde a 3.5); a verificação de arquivo ausente usa o resultado da checagem em background.
 
@@ -399,3 +399,6 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 ## Instalador (Fase 8.3)
 - `installer/aceclip.iss` (só ASCII; os textos vêm do `BrazilianPortuguese.isl`), compilado por `scripts/build_installer.py`. Comportamento e comandos em `INSTALLATION.md`.
 - `core/running.py::running_mark` mantém o mutex `AceClipEmExecucao` durante `run()`; o `AppMutex` do instalador usa o mesmo nome (há teste). Não é trava de instância única: uma segunda janela continua abrindo.
+
+## Atalhos de edição no editor inteiro (Fase 9.1)
+- `ui/editing_actions.py::EditingActions`: ações Dividir (S, Ctrl+B) e Play/Pause (Espaço) com atalho da janela, ligadas só com projeto aberto. Campos de texto e número recebem as teclas antes (`ShortcutOverride` do Qt). Um botão com foco pelo teclado continua sendo acionado pelo Espaço; depois de um clique do mouse, o foco vai para a timeline. As outras teclas (M, Del, setas, Home, End) ainda pedem a timeline em foco.

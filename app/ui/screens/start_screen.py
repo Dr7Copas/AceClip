@@ -1,5 +1,5 @@
-"""Tela inicial: novo projeto, abrir projeto, os fluxos Gameplay Clips e Music Edits e
-projetos recentes.
+"""Tela inicial: Projeto de vídeo (editor livre), Gameplay Clips, Music Edits, abrir projeto
+e projetos recentes.
 
 Só exibe e emite sinais; quem carrega a lista e decide o que fazer é a ``MainWindow``.
 """
@@ -44,16 +44,13 @@ class StartScreen(QWidget):
         layout.addWidget(title)
 
         actions = QHBoxLayout()
-        self.new_button = QPushButton("Novo projeto")
-        self.new_button.setObjectName("primary")
         self.open_button = QPushButton("Abrir projeto…")
-        self.new_button.clicked.connect(self.new_requested)
         self.open_button.clicked.connect(self.open_requested)
-        actions.addWidget(self.new_button)
         actions.addWidget(self.open_button)
         actions.addStretch()
         layout.addLayout(actions)
         cards = QHBoxLayout()
+        cards.addWidget(self._video_card(), 1)
         cards.addWidget(self._gameplay_card(), 1)
         cards.addWidget(self._music_card(), 1)
         layout.addLayout(cards)
@@ -104,6 +101,22 @@ class StartScreen(QWidget):
         reason.hide()
         return card, box, reason
 
+    def _video_card(self) -> QWidget:
+        card, box, _reason = self._card(
+            "Projeto de vídeo",
+            "O editor livre: junte vídeos e músicas na timeline, corte, e use transições, cor, "
+            "velocidade, legendas, textos, imagens por cima e efeitos sonoros.",
+        )
+        self.new_button = QPushButton("Novo projeto de vídeo…")
+        self.new_button.setObjectName("primary")
+        self.new_button.clicked.connect(self.new_requested)
+        row = QHBoxLayout()
+        row.addWidget(self.new_button)
+        row.addStretch()
+        box.addLayout(row)
+        box.addStretch()
+        return card
+
     def _music_card(self) -> QWidget:
         card, box, self.music_reason = self._card(
             "Music Edits",
@@ -118,9 +131,12 @@ class StartScreen(QWidget):
         self.music_format.addItem("Vertical 9:16 (Shorts)", True)
         self.music_format.addItem("Horizontal 16:9", False)
         row.addWidget(self.music_button)
-        row.addWidget(self.music_format)
         row.addStretch()
         box.addLayout(row)
+        shape = QHBoxLayout()  # embaixo: três cartões cabem na janela mínima
+        shape.addWidget(self.music_format)
+        shape.addStretch()
+        box.addLayout(shape)
         box.addWidget(self.music_reason)
         box.addStretch()
         return card

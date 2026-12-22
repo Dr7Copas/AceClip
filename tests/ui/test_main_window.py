@@ -199,16 +199,15 @@ def test_starts_on_start_screen_without_recent_projects(window):
     assert window.new_action.isEnabled()
 
 
-def test_only_the_working_module_card_is_on_the_start_screen(window):
-    # Gameplay Clips voltou na 4.10 e Music Edits na 5.8 (os fluxos funcionam); Manual
-    # Editor, não.
+def test_only_the_working_module_cards_are_on_the_start_screen(window):
+    # Gameplay Clips voltou na 4.10, Music Edits na 5.8 e Projeto de vídeo (o editor) na 9.1.
     texts = [
         b.text() for b in window.start_screen.findChildren(type(window.start_screen.new_button))
     ]
     assert "Em desenvolvimento" not in texts
     assert texts == [
-        "Novo projeto",
         "Abrir projeto…",
+        "Novo projeto de vídeo…",
         "Começar com uma gravação…",
         "Instalar modelo…",
         "Começar com uma música…",
@@ -804,7 +803,7 @@ def test_preview_follows_timeline_and_is_released(
 
     qtbot.keyClick(view, Qt.Key.Key_Space)
     assert window.preview.playing
-    assert window.editor_screen.preview_panel.play_button.text().startswith("Pausar")
+    assert window.editor_screen.preview_panel.play_button.text().startswith("Pause")
 
     prompts.unsaved_answers.append(CloseDecision.DISCARD)
     checks = window._media_check_request

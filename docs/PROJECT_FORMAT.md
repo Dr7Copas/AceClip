@@ -40,7 +40,7 @@ Exemplo completo: `tests/fixtures/projects/v10_reference.aceclip`. **Pode ser aj
 | | `fill` | cobre a tela, sem `position` nem `size` | `false` |
 
 - `effects` em clipe de áudio e campos de vídeo em imagem ou texto só aceitam o valor neutro.
-- **Exportação:** as transições novas já são desenhadas (9.11); o resto ainda não. Um projeto que use algum dos que faltam é recusado ao exportar, com o nome do que falta (`app/application/use_cases/not_rendered.py`); cada etapa de 9.12 a 9.14 tira o seu item. Nenhuma tela do app grava os que faltam por enquanto.
+- **Exportação:** as transições novas (9.11) e as legendas animadas (9.12) já são desenhadas; o resto ainda não. Um projeto que use algum dos que faltam é recusado ao exportar, com o nome do que falta (`app/application/use_cases/not_rendered.py`); cada etapa que falta, 9.13 e 9.14, tira o seu item. Nenhuma tela do app grava os que faltam por enquanto.
 
 Migração v9→v10: acrescenta os valores neutros (nada muda no vídeo); um v9 que já tenha um desses campos é recusado. Antes de regravar um v9, o original é copiado para `<nome>.v9-backup.aceclip`. A 1.0.0 recusa um v10 pedindo atualização.
 

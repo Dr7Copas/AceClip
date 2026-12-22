@@ -24,6 +24,7 @@ Primeira versão implementada na Fase 2.9 (MP4, H.264 pelo processador e AAC).
 - Keyframes: expressões por quadro (`eval=frame`) com a mesma regra do domínio; em árvore, porque o FFmpeg recusa cerca de 100 `if` aninhados (conferido com 8.000 keyframes), e só com os keyframes do trecho (`scale`, `overlay` e `eq` conferidos com 12.000). O volume animado usa blocos de 240 amostras (5 ms) para a rampa não ter degraus.
 - Fades de vídeo do/para o preto, medidos no tempo do clipe inteiro (mesmo se uma trilha de cima cobrir parte dele).
 - Legendas (Fase 4.9): por último, sobre a imagem pronta, com o filtro `ass` (libass) e a fonte Anton empacotada; detalhes em `ARCHITECTURE.md` (Legendas na tela).
+- Legendas animadas (9.12, `captions_motion.py`): um evento ASS por quadro, com os iguais juntados. Para a quebra de linha não mudar, a escala vai junto com as margens do evento; no meio da tela, onde a margem vertical não conta, a posição vai num `\pos`. O que ainda não apareceu fica transparente, sem mudar o lugar do resto. O brilho é outro evento, numa camada por baixo. O estilo sem animação gera o mesmo ASS de antes.
 
 ## Limitações
 - Zoom animado muda de tamanho em passos de 2 px (exigência do `yuv420p`). Medido num zoom de 100% a 317% em 2 s: a borda da imagem anda 8 a 10 px por quadro, sempre no mesmo sentido; a variação de 2 px vem desse arredondamento e pode aparecer como leve irregularidade num zoom muito lento (não conferido a olho).

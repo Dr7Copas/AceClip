@@ -96,6 +96,13 @@ class CaptionCue:
     end: int
     text: str
     words: tuple[CueWord, ...] = ()
+    # a legenda inteira, nos quadros deste plano (pode começar antes de 0): só quando um corte
+    # tirou um pedaço dela. A animação conta daqui
+    full: "CaptionCue | None" = None
+
+    def moved(self, frames: int) -> "CaptionCue":
+        words = tuple(CueWord(w.start + frames, w.end + frames, w.text) for w in self.words)
+        return CaptionCue(self.start + frames, self.end + frames, self.text, words)
 
     def shifted(self, origin: int, frames: int) -> "CaptionCue | None":
         """A mesma legenda num plano que começa no quadro ``origin`` e tem ``frames`` quadros."""
@@ -106,7 +113,11 @@ class CaptionCue:
         for word in self.words:
             first = min(end, max(start, word.start - origin))
             words.append(CueWord(first, max(first, min(end, word.end - origin)), word.text))
-        return CaptionCue(start, end, self.text, tuple(words))
+        full = self.full
+        if full is None and (start, end) != (self.start - origin, self.end - origin):
+            full = self
+        full = None if full is None else full.moved(-origin)
+        return CaptionCue(start, end, self.text, tuple(words), full)
 
 
 @dataclass(frozen=True)

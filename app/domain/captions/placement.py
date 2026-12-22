@@ -30,6 +30,9 @@ class PlacedCaption:
     start: int  # quadros da timeline, [start, end)
     end: int
     words: tuple[PlacedWord, ...] = ()
+    # a legenda como seria sem a borda do clipe (None quando ela aparece inteira): o movimento
+    # continua depois de um corte em vez de recomeçar
+    full: "PlacedCaption | None" = None
 
 
 def captions_on_timeline(
@@ -112,7 +115,19 @@ def _place(clip: Clip, caption: Caption, mapper: _Mapper) -> PlacedCaption | Non
         if b > a or (a == b and start <= a < end):
             wa, wb = _frames(mapper, a, b)
             words.append(PlacedWord(wa, max(wa, wb), word.text))
-    return PlacedCaption(caption, clip.clip_id, first, last, tuple(words))
+    full = None
+    if start > caption.start_ms or end < caption.end_ms:
+        full = _whole(clip, caption, mapper)
+    return PlacedCaption(caption, clip.clip_id, first, last, tuple(words), full)
+
+
+def _whole(clip: Clip, caption: Caption, mapper: _Mapper) -> PlacedCaption:
+    def frames(start_ms: int, end_ms: int) -> tuple[int, int]:
+        first = mapper.frame(start_ms, end=False)
+        return first, max(first + 1, mapper.frame(end_ms, end=True))
+
+    words = tuple(PlacedWord(*frames(w.start_ms, w.end_ms), w.text) for w in caption.words)
+    return PlacedCaption(caption, clip.clip_id, *frames(caption.start_ms, caption.end_ms), words)
 
 
 def _frames(mapper: _Mapper, start_ms: int, end_ms: int) -> tuple[int, int]:

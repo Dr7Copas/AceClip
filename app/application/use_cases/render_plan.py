@@ -10,6 +10,7 @@ from itertools import pairwise
 from app.application.use_cases.captions import placed_captions
 from app.application.use_cases.not_rendered import not_rendered
 from app.application.use_cases.preview import clip_at
+from app.domain.captions import PlacedCaption
 from app.domain.export.plan import (
     AudioPiece,
     CaptionCue,
@@ -92,10 +93,16 @@ def _cues(placed, total: int) -> tuple[CaptionCue, ...]:
             item.end,
             item.caption.text,
             tuple(CueWord(w.start, w.end, w.text) for w in item.words),
+            None if item.full is None else _whole_cue(item.full),
         ).shifted(0, total)
         if cue is not None:
             cues.append(cue)
     return tuple(cues)
+
+
+def _whole_cue(item: PlacedCaption) -> CaptionCue:
+    words = tuple(CueWord(w.start, w.end, w.text) for w in item.words)
+    return CaptionCue(item.start, item.end, item.caption.text, words)
 
 
 def video_segments(

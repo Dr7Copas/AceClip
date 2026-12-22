@@ -8,7 +8,6 @@ from tests.unit.domain.test_timeline import media
 
 from app.application.commands.timeline import AddMediaToTimeline, execute
 from app.application.use_cases import build_render_plan
-from app.domain.captions import Caption, CaptionAnimation, CaptionStyle, new_caption_id
 from app.domain.export.plan import RenderError
 from app.domain.overlays import Overlay, OverlayKind, new_overlay_id
 from app.domain.project import AceClipProject
@@ -40,13 +39,6 @@ def effects(target):
     change_first(target, effects=(ClipEffect(EffectKind.BLUR),))
 
 
-def captions(target):
-    target.set_caption_style(CaptionStyle(animation=CaptionAnimation.BOUNCE))
-    build_render_plan(target)  # sem legendas, o estilo não muda nada
-    media_id = target.media[0].media_id
-    target.replace_captions({media_id}, (Caption(new_caption_id(), media_id, 0, 900, "oi"),))
-
-
 def overlay(target):
     item = Overlay(
         new_overlay_id(), OverlayKind.VIDEO, 0, 30, media_id=target.media[0].media_id,
@@ -58,7 +50,7 @@ def overlay(target):
 @pytest.mark.parametrize(
     ("change", "name"),
     [
-        (effects, "efeitos nos clipes"), (captions, "legendas animadas"),
+        (effects, "efeitos nos clipes"),
         (overlay, "vídeos por cima"),
     ],
 )  # fmt: skip

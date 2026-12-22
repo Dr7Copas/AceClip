@@ -56,6 +56,7 @@ from app.domain.preferences import AppSettings
 from app.domain.project import Resolution
 from app.ui.automation import build_automations
 from app.ui.cache_controller import AskClear, CacheController, ask_clear_with_dialog
+from app.ui.captions.samples import CaptionSamples
 from app.ui.dialogs import (
     NewProjectDialog,
     NewProjectRequest,
@@ -399,6 +400,10 @@ class MainWindow(QMainWindow):
         self.preview.state_changed.connect(self.exact_frames.update)
         self.exact_frames.image_ready.connect(panel.show_still)
         self.exact_frames.cleared.connect(panel.clear_still)
+        self.captions.use_samples(CaptionSamples(
+            self.workspace, self._export, self._thumbnail_runner,
+            folder.with_name("preview_captions"), self,
+        ), self.preview.pause)  # fmt: skip
         self.editor_screen.inspector.transition.samples_requested.connect(
             lambda _clip_id: self.preview.pause()
         )

@@ -9,7 +9,7 @@ Feito em 2026-12-22, a partir do pedido do usuário. **Nada daqui está pronto p
 | Efeitos visuais (VFX) | Brilho, contraste, saturação, zoom e foco com keyframes | Tremida, giro, glitch, VHS, desfoque, LUT, vídeos por cima (fogo, fumaça, luz) |
 | Efeitos sonoros (SFX) | 4 sons gerados pelo app; o usuário soma os seus arquivos; ouvir antes de usar | Categorias, busca, favoritos, importar pasta, mais sons |
 | Transições | 15 tipos, duração, direção em 5 deles, amostra visual, aplicar em todos os cortes | — |
-| Legendas animadas | Transcrição local com tempo por palavra, correção manual, palavra falada em destaque; fonte, 3 tamanhos, 3 posições, cores, contorno ou caixa | Animação (salto, batida, digitação...), tamanho e posição livres, sombra, espaçamento, estilos prontos salvos |
+| Legendas animadas | Transcrição local com tempo por palavra, correção manual, palavra falada em destaque; fonte, tamanho, posição, cores, contorno ou caixa, 6 animações, brilho, sombra, espaçamento e 11 modelos prontos | Salvar os próprios estilos (9.15) |
 | Importar recursos | Mídia em lote; sons, imagens e fontes na biblioteca | Pastas inteiras, duplicados, transparência, licença e origem |
 | Presets `.acepreset` | Não existe | Tudo |
 | Automações | Destaques de gameplay, legendas pela fala, transição em todos os cortes | Silêncios, volume da música, zoom, sons nos cortes, sugestões |
@@ -86,7 +86,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | 9.9 ✅ | **Preview que mostra os efeitos tocando** (trechos preparados em segundo plano) |
 | 9.10 ✅ | Formato v10 com migração: efeitos por clipe, LUT, vídeos por cima, transições novas, legendas animadas e fotos. Só o arquivo: os recursos chegam nas etapas seguintes. A 1.0.0 não abrirá projetos salvos nele |
 | 9.11 ✅ | Transições novas (chicote, giro, glitch, RGB, luz, distorção; o flash é o Clarão, da 6.4) com amostra visual e aplicação em lote |
-| 9.12 | Legendas animadas: palavra por palavra, salto, batida, tremida, zoom, digitação, neon, mínima; tamanho, posição, sombra, espaçamento, velocidade e intensidade |
+| 9.12 ✅ | Legendas animadas: palavra por palavra, salto, batida, tremida, zoom, digitação, neon, mínima; tamanho, posição, sombra, espaçamento, velocidade e intensidade |
 | 9.13 | Efeitos: tremida, glitch, VHS, desfoque, vinheta, LUT `.cube`, vídeo transparente ou de fundo preto |
 | 9.14 | Fotos como clipes na timeline |
 

@@ -1,15 +1,22 @@
 """Estilo das legendas: a janela (modelos prontos e campos) e o botão "Estilo…" da aba
 Legendas, num passo de desfazer. Nada muda sem "Aplicar"."""
 
+from types import SimpleNamespace
+
 import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage
 from tests.ui.test_highlights_panel import FakeFinder, make_window
 
 from app.domain.captions import (
     DEFAULT_CAPTION_STYLE,
+    CaptionAnimation,
     CaptionBackground,
     CaptionPosition,
     CaptionStyle,
 )
+from app.domain.project import AceClipProject
+from app.ui.captions.samples import FAILED, PREPARING, CaptionSamples
 from app.ui.captions.style_dialog import CUSTOM, PRESETS, CaptionStyleDialog
 
 __all__ = ["make_window"]
@@ -80,3 +87,79 @@ def test_user_font_is_listed_once(qtbot, tmp_path):
     gone = CaptionStyleDialog(CaptionStyle(font="Outra", font_path=tmp_path / "sumiu.ttf"))
     qtbot.addWidget(gone)
     assert gone.font_combo.currentText() == "Outra (arquivo)"
+
+
+def test_motion_controls_change_the_style_and_turn_off_when_useless(qtbot):
+    dialog = CaptionStyleDialog(DEFAULT_CAPTION_STYLE)
+    qtbot.addWidget(dialog)
+    motion = dialog.motion
+    assert not motion.speed.isEnabled() and not motion.force.isEnabled()
+    motion.animation_combo.setCurrentIndex(motion.animation_combo.findText("Tremida"))
+    assert motion.speed.isEnabled() and motion.force.isEnabled()
+    motion.speed.set_value(180)
+    motion.force.set_value(80)
+    motion.scale.set_value(130)
+    motion.offset.set_value(-12)
+    motion.spacing.set_value(8)
+    motion.shadow.set_value(40)
+    motion.glow_combo.setCurrentIndex(motion.glow_combo.findText("Rosa"))
+    assert dialog.style() == CaptionStyle(
+        animation=CaptionAnimation.SHAKE, animation_speed=180, animation_intensity=80,
+        scale=130, offset_y=-12, spacing=8, shadow=40, glow="#FF4FA3",
+    )  # fmt: skip
+    motion.animation_combo.setCurrentIndex(motion.animation_combo.findText("Digitação"))
+    assert motion.speed.isEnabled() and not motion.force.isEnabled()
+    dialog.background_combo.setCurrentIndex(dialog.background_combo.findText("Caixa escura"))
+    assert not motion.glow_combo.isEnabled()
+
+
+class Runner:
+    def __init__(self):
+        self.jobs = []
+
+    def run_with_context(self, _name, work, done, failed):
+        handle = SimpleNamespace(cancelled=False)
+        handle.cancel = lambda: setattr(handle, "cancelled", True)
+        self.jobs.append((handle, work, done, failed))
+        return handle
+
+
+def test_the_sample_follows_the_last_style_and_reports_a_failure(qtbot, tmp_path):
+    picture = QImage(36 * 20, 10, QImage.Format.Format_RGB32)
+    picture.fill(Qt.GlobalColor.red)
+    picture.save(str(tmp_path / "tira.png"))
+    project = AceClipProject.create("P")
+    workspace = SimpleNamespace(document=SimpleNamespace(project=project))
+    plans = []
+    export = SimpleNamespace(
+        strip=lambda plan, count, _folder, _check: (
+            plans.append((plan, count)) or tmp_path / "tira.png"
+        )
+    )
+    runner, context = Runner(), SimpleNamespace(raise_if_cancelled=lambda: None)
+    samples = CaptionSamples(workspace, export, runner, tmp_path)
+    dialog = CaptionStyleDialog(DEFAULT_CAPTION_STYLE, with_sample=True)
+    qtbot.addWidget(dialog)
+    samples.begin(dialog.sample, dialog.style())
+    dialog.style_changed.connect(samples.request)
+    qtbot.waitUntil(lambda: len(runner.jobs) == 1)
+    dialog.motion.scale.set_value(120)  # muda durante a geração
+    dialog.motion.scale.set_value(140)
+    assert runner.jobs[0][0].cancelled
+    runner.jobs[0][2](tmp_path / "tira.png")  # a antiga chega atrasada e é ignorada
+    assert dialog.sample.status.text() == PREPARING
+    qtbot.waitUntil(lambda: len(runner.jobs) == 2)
+    _handle, work, done, _failed = runner.jobs[1]
+    done(work(context))
+    assert dialog.sample.status.text() == ""
+    assert dialog.sample.picture.pixmap().width() == 20
+    (plan, count), = plans  # fmt: skip
+    assert plan.caption_style.scale == 140 and count == 36 and plan.captions[0].words
+    dialog.motion.scale.set_value(150)
+    qtbot.waitUntil(lambda: len(runner.jobs) == 3)
+    runner.jobs[2][3]("falhou")
+    assert dialog.sample.status.text() == FAILED and dialog.apply_button.isEnabled()
+    samples.end()
+    dialog.motion.scale.set_value(160)
+    qtbot.wait(400)
+    assert len(runner.jobs) == 3  # janela fechada: nada mais é gerado

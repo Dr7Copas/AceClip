@@ -25,6 +25,7 @@ QUICK_FOLDERS = (
     "preview_frames",
     "preview_effects",
     "preview_transitions",
+    "preview_captions",
 )
 # "footage" e "music": de análises que saíram na 9.2; seguem na lista para poder limpá-las
 SLOW_FOLDERS = ("transcripts", "analysis", "footage", "music")

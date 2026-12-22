@@ -2,6 +2,15 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.12 (Legendas animadas)
+- Na janela **Estilo das legendas**, seis animações: **Palavra por palavra**, **Salto**, **Batida** (pulsa a cada palavra falada), **Tremida**, **Zoom** e **Digitação**, com velocidade e intensidade. O padrão continua sem animação, e nada muda sem **Aplicar** (um passo de desfazer).
+- Ajustes finos: tamanho, altura, espaço entre letras, brilho de neon e sombra. Seis modelos prontos novos: Palavra por palavra, Batida, Salto, Neon, Máquina de escrever e Mínima.
+- A janela mostra uma **amostra animada**, com uma legenda do projeto sobre a imagem dela, no mesmo desenho da exportação.
+- As animações aparecem na exportação, no quadro pausado e com o vídeo tocando (nos trechos preparados). Cortar o clipe no meio de uma legenda não recomeça a animação.
+- Corrigido: depois de um corte no meio de uma legenda, a palavra falada deixava de ficar em destaque.
+- Medido: 1 hora de legendas tremendo (49 mil eventos) soma cerca de 0,1 s a cada 900 quadros; o neon em 1080×1920, 0,2 s a cada 300 quadros.
+- Limites: o estilo e a animação valem para todas as legendas do projeto. Em legendas com o texto editado não há o tempo de cada palavra: o ritmo é estimado pelo tamanho das palavras. O brilho não aparece com a caixa escura.
+
 ### Fase 9 — Etapa 9.11 (Transições novas)
 - Seis transições novas no painel do clipe: **Chicote**, **Giro** (anti-horário ou horário), **Glitch**, **Cores separadas (RGB)**, **Luz** e **Distorção**. Com o Clarão, que já existia, são 15 tipos. Valem na exportação, no quadro pausado e com o vídeo tocando (nos trechos preparados).
 - Botão **Ver amostras…**: abre uma janela com todas as transições se mexendo, feitas com as imagens do próprio corte. Marcar uma não muda nada; **Usar neste corte** ou **Usar em todos os cortes** aplica, num passo de desfazer.

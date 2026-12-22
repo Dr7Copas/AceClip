@@ -389,6 +389,7 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 ## Formato v10 (Fase 9.10)
 - `domain/timeline/effects.py`: `ClipEffect` e `EffectKind`; `Clip.effects`. `CaptionAnimation` e os campos novos em `CaptionStyle`; `OverlayKind.VIDEO` e `OverlayBlend`; `VideoStreamInfo.still`. `checked_overlays` recebe as mídias do projeto e confere a do vídeo por cima.
 - `infrastructure/project_files/`: `schema_v10.py`, migração v9→v10, e `file_refs.py` (caminho absoluto e relativo de arquivos do usuário, comum a fontes, imagens e `.cube`).
+- **Legendas animadas (9.12):** `domain/captions/motion.py::caption_pose` diz como a legenda está num quadro (tamanho, posição, letras e palavras à mostra); durações em segundos e nada sorteado. `infrastructure/ffmpeg/captions_motion.py` transforma isso em eventos ASS. `CaptionCue.full` (e `PlacedCaption.full`) guarda a legenda inteira quando um corte, um trecho do preview ou uma parte da exportação tira um pedaço dela: o movimento conta do início real. `use_cases/caption_sample.py` monta a amostra da janela, gerada por `ui/captions/samples.py` com `ExportService.strip`, em background, depois que o usuário para de mexer.
 - `application/use_cases/not_rendered.py`: lista do que a exportação ainda recusa. Uma etapa que passa a desenhar um recurso tira o item dali.
 - As janelas atuais não mostram os campos novos, mas os preservam ao editar.
 - `RecoveryStore.load` devolve também a versão de origem: uma cópia de um AceClip anterior pede o backup ao salvar.

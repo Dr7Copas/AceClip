@@ -43,7 +43,7 @@ class CaptionBackground(StrEnum):
 
 
 class CaptionAnimation(StrEnum):
-    """Movimento das legendas (formato v10; a exportação entra na 9.12)."""
+    """Movimento das legendas (formato v10; as contas estão em ``motion``)."""
 
     NONE = "none"
     WORD_BY_WORD = "word_by_word"

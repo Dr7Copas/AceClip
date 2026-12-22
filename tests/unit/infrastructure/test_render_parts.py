@@ -47,7 +47,13 @@ def test_part_plan_moves_captions_to_the_part_time():
     part = part_plan(plan, 10, (clip(),))
     assert part.total_frames == 10 and part.audio == ()
     assert part.captions == (
-        CaptionCue(0, 10, "Que jogada", (CueWord(0, 5, "Que"), CueWord(5, 10, "jogada"))),
+        CaptionCue(
+            0,
+            10,
+            "Que jogada",
+            (CueWord(0, 5, "Que"), CueWord(5, 10, "jogada")),
+            CaptionCue(-2, 15, "Que jogada", (CueWord(-2, 5, "Que"), CueWord(5, 15, "jogada"))),
+        ),
     )
     assert part_plan(plan, 20, (clip(),)).captions[0].end == 5
 

@@ -3,7 +3,7 @@
 from fractions import Fraction
 from pathlib import Path
 
-from app.application.commands.timeline import AddMediaToTimeline, execute
+from app.application.commands.timeline import AddMediaToTimeline, SplitClip, execute
 from app.application.use_cases import build_render_plan, build_still_plan
 from app.domain.captions import Caption, CaptionWord, new_caption_id
 from app.domain.export.plan import CaptionCue, CueWord, VideoSegment
@@ -56,7 +56,9 @@ def test_paused_frame_with_a_caption_needs_the_exact_image():
     still = build_still_plan(project, 80)
     assert still.total_frames == 1
     words = (CueWord(0, 0, "Boa"), CueWord(0, 1, "demais"))
-    assert still.captions == (CaptionCue(0, 1, "Boa demais", words),)
+    whole = (CueWord(-20, -5, "Boa"), CueWord(-5, 10, "demais"))
+    full = CaptionCue(-20, 10, "Boa demais", whole)  # a animação conta do início inteiro
+    assert still.captions == (CaptionCue(0, 1, "Boa demais", words, full),)
     assert build_still_plan(project, 100) is None  # sem legenda, o player basta
 
 
@@ -69,4 +71,18 @@ def test_caption_of_an_audio_only_recording_shows_over_black():
 def test_cue_shifted_outside_the_plan_disappears():
     cue = CaptionCue(10, 20, "x", (CueWord(10, 15, "x"),))
     assert cue.shifted(20, 5) is None
-    assert cue.shifted(12, 5) == CaptionCue(0, 5, "x", (CueWord(0, 3, "x"),))
+    full = CaptionCue(-2, 8, "x", (CueWord(-2, 3, "x"),))
+    assert cue.shifted(12, 5) == CaptionCue(0, 5, "x", (CueWord(0, 3, "x"),), full)
+    twice = cue.shifted(11, 6).shifted(1, 5)  # duas vezes dá o mesmo
+    assert twice == cue.shifted(12, 5)
+    assert cue.shifted(5, 30).full is None  # inteira: nada a guardar
+
+
+def test_splitting_the_clip_keeps_the_caption_moving_from_its_real_start():
+    project = project_with_caption()
+    clip = next(iter(project.timeline.clips()))
+    execute(project, SplitClip(clip.clip_id, 70))
+    first, second = build_render_plan(project).captions
+    assert (first.start, first.end, second.start, second.end) == (60, 70, 70, 90)
+    assert (first.full.start, first.full.end) == (second.full.start, second.full.end) == (60, 90)
+    assert [w.text for w in second.full.words] == ["Boa", "demais"]

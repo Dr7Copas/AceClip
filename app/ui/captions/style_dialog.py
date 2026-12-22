@@ -1,28 +1,35 @@
 """Janela "Estilo das legendas": modelos prontos que preenchem os campos, e os campos
-(fonte, tamanho, posição, cores, fundo, maiúsculas). Só monta um ``CaptionStyle``."""
+(fonte, tamanho, posição, cores, fundo, maiúsculas, animação e ajustes finos), com uma
+amostra animada ao lado. Só monta um ``CaptionStyle``."""
 
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QHBoxLayout,
     QLabel,
+    QVBoxLayout,
     QWidget,
 )
 
 from app.domain.captions import (
     CAPTION_FONTS,
     DEFAULT_CAPTION_STYLE,
+    CaptionAnimation,
     CaptionBackground,
     CaptionPosition,
     CaptionSize,
     CaptionStyle,
 )
+from app.ui.captions.samples import CaptionSamples, SampleView
+from app.ui.captions.style_motion import MotionFields
 from app.ui.style import MUTED_STYLE
 
 PRESETS: tuple[tuple[str, CaptionStyle], ...] = (
@@ -36,6 +43,22 @@ PRESETS: tuple[tuple[str, CaptionStyle], ...] = (
     ("Grande no meio", CaptionStyle(
         "Anton", CaptionSize.LARGE, CaptionPosition.MIDDLE, highlight="#00E676",
         uppercase=True)),
+    ("Palavra por palavra", CaptionStyle(
+        "Arial Black", highlight="#FFE600", animation=CaptionAnimation.WORD_BY_WORD)),
+    ("Batida", CaptionStyle(
+        "Anton", CaptionSize.LARGE, highlight="#FFE600", uppercase=True,
+        animation=CaptionAnimation.BEAT, animation_intensity=70)),
+    ("Salto", CaptionStyle(
+        "Anton", CaptionSize.LARGE, highlight="#00E676", animation=CaptionAnimation.BOUNCE)),
+    ("Neon", CaptionStyle(
+        "Bahnschrift", highlight="#FF4FA3", background=CaptionBackground.NONE,
+        animation=CaptionAnimation.ZOOM, glow="#00E5FF")),
+    ("Máquina de escrever", CaptionStyle(
+        "Bahnschrift", highlight=None, background=CaptionBackground.BOX,
+        animation=CaptionAnimation.TYPEWRITER)),
+    ("Mínima", CaptionStyle(
+        "Bahnschrift", CaptionSize.SMALL, highlight=None, background=CaptionBackground.NONE,
+        scale=90, spacing=5, shadow=30)),
 )  # fmt: skip
 CUSTOM = "Personalizado"
 TEXT_COLORS = (
@@ -44,7 +67,8 @@ TEXT_COLORS = (
 )  # fmt: skip
 HIGHLIGHTS = (
     ("Dourado (AceClip)", "#F2A81D"), ("Amarelo", "#FFE600"), ("Verde", "#00E676"),
-    ("Ciano", "#00E5FF"), ("Vermelho", "#FF3D3D"), ("Branco", "#FFFFFF"),
+    ("Ciano", "#00E5FF"), ("Vermelho", "#FF3D3D"), ("Rosa", "#FF4FA3"),
+    ("Branco", "#FFFFFF"),
     ("Sem destaque", None),
 )  # fmt: skip
 SIZES = (("Pequeno", CaptionSize.SMALL), ("Médio", CaptionSize.MEDIUM),
@@ -69,11 +93,14 @@ def _combo(choices) -> QComboBox:
 
 
 class CaptionStyleDialog(QDialog):
+    style_changed = Signal(object)  # CaptionStyle, a cada mudança nos campos
+
     def __init__(
         self,
         current: CaptionStyle,
         parent: QWidget | None = None,
         user_fonts: list[tuple[str, Path]] = (),
+        with_sample: bool = False,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Estilo das legendas")
@@ -96,7 +123,16 @@ class CaptionStyleDialog(QDialog):
         note = QLabel(FONT_NOTE)
         note.setStyleSheet(MUTED_STYLE)
         note.setWordWrap(True)
-        form = QFormLayout(self)
+        self.motion = MotionFields()
+        self.sample = SampleView() if with_sample else None
+        outer = QVBoxLayout(self)
+        columns = QHBoxLayout()
+        columns.setSpacing(16)
+        outer.addLayout(columns)
+        form = QFormLayout()
+        columns.addLayout(form)
+        if self.sample is not None:
+            columns.addWidget(self.sample)
         form.addRow("Modelo pronto", self.preset_combo)
         for title, control in (
             ("Fonte", self.font_combo), ("Tamanho", self.size_combo),
@@ -105,6 +141,7 @@ class CaptionStyleDialog(QDialog):
         ):  # fmt: skip
             form.addRow(title, control)
         form.addRow(self.uppercase_check)
+        form.addRow(self.motion)
         form.addRow(note)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -115,7 +152,7 @@ class CaptionStyleDialog(QDialog):
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Cancelar")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
-        form.addRow(buttons)
+        outer.addWidget(buttons)
 
         self._filling = False
         self.show_style(current)
@@ -123,6 +160,7 @@ class CaptionStyleDialog(QDialog):
         for combo in self._field_combos():
             combo.currentIndexChanged.connect(lambda _i: self._on_field())
         self.uppercase_check.toggled.connect(lambda _c: self._on_field())
+        self.motion.changed.connect(self._on_field)
 
     def _field_combos(self) -> tuple[QComboBox, ...]:
         return (
@@ -132,7 +170,7 @@ class CaptionStyleDialog(QDialog):
 
     def show_style(self, style: CaptionStyle) -> None:
         self._filling = True
-        self._shown = style  # os campos sem controle nesta janela vêm daqui
+        self._shown = style
         key = font_key(style.font, style.font_path)
         select_data(self.font_combo, key, lambda _k: f"{style.font} (arquivo)")
         select_data(self.size_combo, style.size)
@@ -141,12 +179,13 @@ class CaptionStyleDialog(QDialog):
         select_data(self.highlight_combo, style.highlight, lambda v: f"Outra ({v})")
         select_data(self.background_combo, style.background)
         self.uppercase_check.setChecked(style.uppercase)
+        self.motion.show_style(style)
         self._filling = False
         self._sync_preset()
 
     def style(self) -> CaptionStyle:
         family, path = font_choice(self.font_combo.currentData())
-        return replace(
+        base = replace(
             self._shown,
             font=family,
             size=CaptionSize(self.size_combo.currentData()),
@@ -157,6 +196,7 @@ class CaptionStyleDialog(QDialog):
             uppercase=self.uppercase_check.isChecked(),
             font_path=path,
         )
+        return self.motion.filled(base)
 
     def _on_preset(self, index: int) -> None:
         if not self._filling and index < len(PRESETS):
@@ -173,6 +213,8 @@ class CaptionStyleDialog(QDialog):
         self.preset_combo.setCurrentIndex(index)
         self._filling = False
         self.apply_button.setEnabled(chosen != self._current)
+        self.motion.sync(chosen)
+        self.style_changed.emit(chosen)
 
 
 def font_label(family: str, path: Path | None) -> str:
@@ -199,9 +241,19 @@ def select_data(combo: QComboBox, value, other: Callable | None = None) -> None:
 
 
 def ask_caption_style_with_dialog(
-    current: CaptionStyle, parent: QWidget, user_fonts: list[tuple[str, Path]] = ()
+    current: CaptionStyle,
+    parent: QWidget,
+    user_fonts: list[tuple[str, Path]] = (),
+    samples: CaptionSamples | None = None,
 ) -> CaptionStyle | None:
-    dialog = CaptionStyleDialog(current, parent, user_fonts)
-    if dialog.exec() != QDialog.DialogCode.Accepted:
-        return None
-    return dialog.style()
+    dialog = CaptionStyleDialog(current, parent, user_fonts, samples is not None)
+    if samples is not None:
+        samples.begin(dialog.sample, current)
+        dialog.style_changed.connect(samples.request)
+    try:
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        return dialog.style() if accepted else None
+    finally:
+        if samples is not None:
+            samples.end()
+        dialog.deleteLater()

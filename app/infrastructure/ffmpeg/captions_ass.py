@@ -10,8 +10,16 @@ import itertools
 import re
 from fractions import Fraction
 
-from app.domain.captions import CaptionBackground, CaptionPosition, CaptionSize, CaptionStyle
+from app.domain.captions import (
+    CaptionAnimation,
+    CaptionBackground,
+    CaptionPosition,
+    CaptionSize,
+    CaptionStyle,
+)
+from app.domain.captions.motion import BEAT_SIDE_MARGIN
 from app.domain.export.plan import CaptionCue, OverlayCue, RenderPlan
+from app.infrastructure.ffmpeg.captions_motion import CaptionBox, animated_events
 
 FONT_NAME = "Anton"
 FONT_FILE = "Anton-Regular.ttf"
@@ -26,6 +34,8 @@ TOP_MARGIN_TALL = Fraction(15, 100)  # em pé: abaixo da barra do topo das redes
 BOX_COLOR = "&H40000000"  # caixa preta com 25% de transparência
 SHADOW_COLOR = "&H80000000"
 ALIGNMENT = {CaptionPosition.BOTTOM: 2, CaptionPosition.MIDDLE: 5, CaptionPosition.TOP: 8}
+SHADOW_REACH = 0.12  # do tamanho da letra, com a sombra no máximo
+MIDDLE_LIMIT = Fraction(10, 100)  # da altura: o centro da legenda não passa disto
 OUTLINE_RATIO = Fraction(1, 11)  # do tamanho da letra
 SIDE_MARGIN_RATIO = Fraction(6, 100)  # da largura
 BOTTOM_MARGIN = Fraction(8, 100)  # da altura, vídeo deitado
@@ -42,30 +52,85 @@ def ass_color(hex_color: str) -> str:
     return f"&H00{blue}{green}{red}"
 
 
-def _style_line(plan: RenderPlan, style: CaptionStyle) -> str:
+def caption_box(plan: RenderPlan, style: CaptionStyle) -> CaptionBox:
+    """As medidas do estilo neste tamanho de vídeo."""
     width, height = plan.width, plan.height
-    size = max(8, round(min(width, height) * SIZE_RATIOS[style.size]))
-    outline = max(1, round(size * OUTLINE_RATIO))
-    side = round(width * SIDE_MARGIN_RATIO)
-    if style.position is CaptionPosition.TOP:
-        vertical = round(height * (TOP_MARGIN_TALL if height > width else TOP_MARGIN))
-    else:  # no meio a margem não conta
-        vertical = round(height * (BOTTOM_MARGIN_TALL if height > width else BOTTOM_MARGIN))
-    text = WHITE if style.text_color == "#FFFFFF" else ass_color(style.text_color)
-    edge, back, border, shadow = BLACK, BLACK, 1, 0
+    size = max(8, round(min(width, height) * SIZE_RATIOS[style.size] * style.scale / 100))
+    outline: float = max(1, round(size * OUTLINE_RATIO))
+    shadow: float = 0
     if style.background is CaptionBackground.BOX:
-        edge, back, border, outline = BOX_COLOR, BOX_COLOR, 3, max(2, size // 6)
+        outline = max(2, size // 6)
     elif style.background is CaptionBackground.NONE:
-        back, outline, shadow = SHADOW_COLOR, 0, max(1, size // 20)
+        outline, shadow = 0, max(1, size // 20)
+    if style.shadow is not None:
+        shadow = round(size * SHADOW_REACH * style.shadow / 100, 1)
+    side = SIDE_MARGIN_RATIO
+    if style.animation is CaptionAnimation.BEAT:
+        side = Fraction(BEAT_SIDE_MARGIN).limit_denominator(100)
+    tall = height > width
+    offset = Fraction(style.offset_y, 100)  # positivo desce
+    edge = Fraction(2, 100)
+    if style.position is CaptionPosition.TOP:
+        place = max(edge, (TOP_MARGIN_TALL if tall else TOP_MARGIN) + offset)
+    elif style.position is CaptionPosition.BOTTOM:
+        place = max(edge, (BOTTOM_MARGIN_TALL if tall else BOTTOM_MARGIN) - offset)
+    else:
+        place = min(1 - MIDDLE_LIMIT, max(MIDDLE_LIMIT, Fraction(1, 2) + offset))
+    return CaptionBox(
+        width,
+        height,
+        size,
+        outline,
+        shadow,
+        round(width * side),
+        round(height * place),
+        _inline(style.text_color),
+        None if style.highlight is None else _inline(style.highlight),
+        None if style.glow is None else _inline(style.glow),
+    )
+
+
+def _style_lines(plan: RenderPlan, style: CaptionStyle, box: CaptionBox) -> list[str]:
+    text = WHITE if style.text_color == "#FFFFFF" else ass_color(style.text_color)
+    edge, back, border = BLACK, BLACK, 1
+    if style.background is CaptionBackground.BOX:
+        edge, back, border = BOX_COLOR, BOX_COLOR, 3
+    elif style.background is CaptionBackground.NONE:
+        back = SHADOW_COLOR
+    if style.shadow is not None:
+        back = SHADOW_COLOR
+    vertical = box.vertical
+    if style.position is CaptionPosition.MIDDLE:  # ali a margem não conta
+        tall = plan.height > plan.width
+        vertical = round(plan.height * (BOTTOM_MARGIN_TALL if tall else BOTTOM_MARGIN))
+    spacing = f"{box.size * style.spacing / 100:g}"
+    places = f"{ALIGNMENT[style.position]},{box.side},{box.side},{vertical},1"
+    lines = [
+        f"Style: Default,{style.font},{box.size},{text},{text},{edge},{back},0,0,0,0,100,100,"
+        f"{spacing},0,{border},{box.outline},{box.shadow},{places}"
+    ]
+    if style.glow is not None:  # estilo próprio: com a caixa, o desfoque pegaria a caixa
+        color = ass_color(style.glow)
+        lines.append(
+            f"Style: Brilho,{style.font},{box.size},{color},{color},{color},{color},0,0,0,0,"
+            f"100,100,{spacing},0,1,{box.outline},0,{places}"
+        )
+    return lines
+
+
+def _moves(style: CaptionStyle) -> bool:
+    """Precisa dos eventos de ``captions_motion`` (senão, os da Fase 4)."""
     return (
-        f"Style: Default,{style.font},{size},{text},{text},{edge},{back},0,0,0,0,100,100,"
-        f"0,0,{border},{outline},{shadow},{ALIGNMENT[style.position]},{side},{side},{vertical},1"
+        style.animation is not CaptionAnimation.NONE
+        or style.glow is not None
+        or (style.position is CaptionPosition.MIDDLE and style.offset_y != 0)
     )
 
 
 def ass_document(plan: RenderPlan) -> str:
     style = plan.caption_style
     width, height = plan.width, plan.height
+    box = caption_box(plan, style)
     lines = [
         "[Script Info]",
         "ScriptType: v4.00+",
@@ -79,7 +144,7 @@ def ass_document(plan: RenderPlan) -> str:
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
         "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
         "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        _style_line(plan, style),
+        *_style_lines(plan, style, box),
         *(_overlay_style(plan, n, cue) for n, cue in enumerate(plan.text_overlays)),
         "",
         "[Events]",
@@ -92,7 +157,15 @@ def ass_document(plan: RenderPlan) -> str:
             f"Dialogue: 0,{ass_time(cue.start, rate)},{ass_time(cue.end, rate)},"
             f"Sobre{number},,0,0,0,,{_anchor(plan, cue)}{text}"
         )
-    for cue in plan.captions:
+    for cue in plan.captions if _moves(style) else ():
+        for layer, start, end, name, margins, text in animated_events(
+            cue, style, box, float(rate), escape
+        ):
+            lines.append(
+                f"Dialogue: {layer},{ass_time(start, rate)},{ass_time(end, rate)},{name},,"
+                f"{margins},,{text}"
+            )
+    for cue in () if _moves(style) else plan.captions:
         for start, end, text in cue_events(cue, style):
             lines.append(
                 f"Dialogue: 0,{ass_time(start, rate)},{ass_time(end, rate)},Default,,0,0,0,,{text}"
@@ -144,7 +217,8 @@ def cue_events(cue: CaptionCue, style: CaptionStyle | None = None) -> list[tuple
     text = cue.text.upper() if style.uppercase else cue.text
     pieces = re.split(r"(\s+)", text)
     tokens = pieces[0::2]
-    words = cue.words if len(cue.words) == len(tokens) else ()
+    timed = (cue.full or cue).words  # cortada, a legenda continua sabendo o tempo de todas
+    words = timed if len(timed) == len(tokens) else ()
     highlight = None if style.highlight is None else _inline(style.highlight)
     if not words or highlight is None:
         return [(cue.start, cue.end, _render(pieces, None, highlight))]

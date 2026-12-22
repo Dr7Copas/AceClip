@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from fractions import Fraction
+from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import QObject
@@ -18,6 +19,7 @@ from app.application.use_cases import (
 from app.domain.captions import Caption, CaptionStyle, PlacedCaption
 from app.domain.errors import DomainValidationError
 from app.ui.captions.panel import HINT, CaptionsPanel
+from app.ui.captions.samples import CaptionSamples
 from app.ui.captions.style_dialog import ask_caption_style_with_dialog
 from app.ui.tasks import TaskRunner
 from app.ui.timeline.widget import TimelineWidget
@@ -50,6 +52,7 @@ class CaptionsController(QObject):
         self._model_missing = model_missing
         self._ask_style = ask_style
         self.user_fonts = user_fonts
+        self._pause: Callable[[], object] = lambda: None
         self._task: TaskHandle | None = None
         self._outside: tuple[str, ...] = ()
         panel.remove_outside_requested.connect(self.remove_outside)
@@ -61,11 +64,18 @@ class CaptionsController(QObject):
         panel.remove_requested.connect(self.remove)
         panel.style_requested.connect(self.choose_style)
 
+    def use_samples(self, samples: CaptionSamples, pause: Callable[[], object]) -> None:
+        """A janela de estilo passa a mostrar a amostra animada; o vídeo pausa ao abri-la."""
+        self._pause = pause
+        if self._ask_style is ask_caption_style_with_dialog:
+            self._ask_style = partial(ask_caption_style_with_dialog, samples=samples)
+
     def choose_style(self) -> bool:
         """Estilo das legendas do projeto (um passo de desfazer); nada muda sem "Aplicar"."""
         document = self._workspace.document
         if document is None:
             return False
+        self._pause()
         chosen = self._ask_style(document.project.caption_style, self.panel, self.user_fonts())
         if chosen is None or not self._workspace.set_caption_style(chosen):
             return False

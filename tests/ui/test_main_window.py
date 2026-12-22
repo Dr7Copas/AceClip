@@ -801,6 +801,10 @@ def test_preview_follows_timeline_and_is_released(
     # projeto a 25 fps: o quadro 30 fica em 1200 ms
     qtbot.waitUntil(lambda: ("seek", 1200) in preview_player.calls, timeout=WAIT_MS)
 
+    window.show()  # as teclas trocáveis são ações da janela: só valem com ela ativa
+    window.activateWindow()
+    qtbot.waitUntil(window.isActiveWindow)
+    view.setFocus()
     qtbot.keyClick(view, Qt.Key.Key_Space)
     assert window.preview.playing
     assert window.editor_screen.preview_panel.play_button.text().startswith("Pause")

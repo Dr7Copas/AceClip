@@ -7,6 +7,7 @@ preferência nova exige nova versão do arquivo ``settings.json`` e migração.
 from dataclasses import dataclass, field
 
 from app.domain.errors import DomainValidationError
+from app.domain.preferences.shortcuts import CustomShortcuts, cleaned_shortcuts
 from app.domain.project import FrameRate, Resolution
 
 MIN_RECENT_PROJECTS_LIMIT = 1
@@ -21,10 +22,13 @@ class AppSettings:
     recent_projects_limit: int = DEFAULT_RECENT_PROJECTS_LIMIT
     # "Automático": a placa de vídeo quando ela funciona de verdade, senão o processador
     export_with_gpu: bool = True
+    shortcuts: CustomShortcuts = ()  # só as teclas trocadas
 
     def __post_init__(self) -> None:
         if not isinstance(self.export_with_gpu, bool):
             raise DomainValidationError("Escolha da placa de vídeo inválida")
+        if cleaned_shortcuts(dict(self.shortcuts)) != self.shortcuts:
+            raise DomainValidationError("Atalhos do teclado inválidos")
         if not isinstance(self.new_project_frame_rate, FrameRate):
             raise DomainValidationError("Taxa de quadros padrão inválida")
         if not isinstance(self.new_project_resolution, Resolution):

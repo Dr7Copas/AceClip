@@ -2,6 +2,12 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.4 (Cortes rápidos e atalhos)
+- **Apagar à esquerda (Q)** e **à direita (W)** do cursor, e **Apagar e juntar (Shift+Del)**: no vídeo principal, o espaço fecha e som, marcadores, textos, imagens e legendas acompanham. Num vídeo por cima ou numa música, só o clipe muda, e a barra avisa. Um Desfazer volta tudo. O Del continua deixando o espaço.
+- **Editar › Atalhos do teclado…**: uma tecla por ação, com Tirar, Padrão e Restaurar todos. Teclas reservadas ou já usadas são recusadas, dizendo por quem.
+- A barra da timeline passou a ter duas linhas, e as teclas aparecem na dica de cada botão.
+- As configurações passam para a versão 3 ao salvar; a 1.0.0 não lê esse arquivo e usa os padrões, sem apagá-lo.
+
 ### Fase 9 — Etapa 9.17, imagens de efeito
 - A Biblioteca vem com **66 imagens transparentes** (brilhos, fumaça, raios, impactos, chamas, símbolos) do Brackeys VFX Bundle, CC0, sem crédito obrigatório. São paradas, não animadas.
 - **Pôr por cima do vídeo** com uma delas já sugere o centro, 45% do tamanho e 1 segundo; tudo pode ser mudado na janela antes de aplicar. As suas imagens continuam como antes (no canto, até o fim).

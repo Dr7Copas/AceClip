@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
+from PySide6.QtGui import QAction, QCloseEvent
 from PySide6.QtWidgets import (
     QDialog,
     QMainWindow,
@@ -78,8 +78,10 @@ from app.ui.preview.captions import LiveCaptions
 from app.ui.preview.exact import ExactFrames
 from app.ui.preview.video_lane import VideoLane
 from app.ui.project_io import ProjectIo
+from app.ui.quick_cuts import QuickCuts
 from app.ui.recovery_controller import AskRecovery, RecoveryController, ask_recovery_with_dialog
 from app.ui.screens import EditorScreen, StartScreen
+from app.ui.shortcuts import ShortcutsController
 from app.ui.style import WINDOW_STYLESHEET
 from app.ui.tasks import TaskRunner
 from app.ui.timeline.visuals import ClipVisuals
@@ -287,7 +289,6 @@ class MainWindow(QMainWindow):
         view = self.editor_screen.timeline_panel.view
         panel.set_video_widget(self._preview_player.video_widget())
         panel.play_toggled.connect(self.preview.toggle)
-        view.play_requested.connect(self.preview.toggle)
         view.playhead_changed.connect(self.preview.set_frame)
         self.preview.frame_changed.connect(view.set_playhead)
         self.preview.playing_changed.connect(panel.set_playing)
@@ -360,7 +361,7 @@ class MainWindow(QMainWindow):
         reason = None if self._export.available else self._export.unavailable_reason
         self.editor_screen.set_export_unavailable(reason)
         self.export_action.setStatusTip(reason or "")
-        self.export_button.setToolTip(reason or "Exportar vídeo (Ctrl+E)")
+        self.export_button.setToolTip(reason or self.shortcuts.hint("Exportar vídeo", "export"))
         document = self.workspace.document
         self.export_action.setEnabled(
             document is not None
@@ -453,38 +454,30 @@ class MainWindow(QMainWindow):
         self.menuBar().setCornerWidget(self.export_button, Qt.Corner.TopRightCorner)
 
     def _create_actions(self) -> None:
-        def action(text: str, slot: Callable[[], object], shortcut=None) -> QAction:
+        def action(text: str, slot: Callable[[], object]) -> QAction:
             item = QAction(text, self)
-            if shortcut is not None:
-                item.setShortcut(shortcut)
             item.triggered.connect(lambda _checked=False: slot())
             return item
 
         self.undo_action = action("&Desfazer", self.workspace.undo)
-        self.undo_action.setShortcuts([QKeySequence("Ctrl+Z")])
         self.redo_action = action("&Refazer", self.workspace.redo)
-        self.redo_action.setShortcuts([QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")])
         timeline = self.editor_screen.timeline_panel
         timeline.undo_requested.connect(self.workspace.undo)
         timeline.redo_requested.connect(self.workspace.redo)
-        self.new_action = action("&Novo projeto…", self.new_project, QKeySequence.StandardKey.New)
-        self.open_action = action(
-            "&Abrir projeto…", lambda: self.io.open(), QKeySequence.StandardKey.Open
-        )
-        self.save_action = action("&Salvar", lambda: self.io.save(), QKeySequence.StandardKey.Save)
-        self.save_as_action = action(
-            "Salvar &como…", lambda: self.io.save(as_new=True), QKeySequence("Ctrl+Shift+S")
-        )
+        self.new_action = action("&Novo projeto…", self.new_project)
+        self.open_action = action("&Abrir projeto…", lambda: self.io.open())
+        self.save_action = action("&Salvar", lambda: self.io.save())
+        self.save_as_action = action("Salvar &como…", lambda: self.io.save(as_new=True))
         self.close_project_action = action("&Fechar projeto", self.workspace.close_project)
-        self.import_action = action("&Importar mídia…", self.import_media, QKeySequence("Ctrl+I"))
-        self.export_action = action("&Exportar vídeo…", self.export_video, QKeySequence("Ctrl+E"))
+        self.import_action = action("&Importar mídia…", self.import_media)
+        self.export_action = action("&Exportar vídeo…", self.export_video)
         self.models_action = action("&Modelos de IA…", self.show_models)
         self.format_action = action("&Formato do projeto…", self.change_format)
-        self.settings_action = action("Confi&gurações…", self.edit_settings, QKeySequence("Ctrl+,"))
+        self.settings_action = action("Confi&gurações…", self.edit_settings)
         self.clear_cache_action = action("&Limpar cache…", self.cache.clear)
         self.clear_cache_action.setEnabled(self.cache.available)
         self.io.changed.connect(self._update_project_actions)
-        self.quit_action = action("Sai&r", self.close, QKeySequence("Ctrl+Q"))
+        self.quit_action = action("Sai&r", self.close)
         self.about_action = action(
             "&Sobre o AceClip…", lambda: self._show_about(self, self._licenses_folder)
         )
@@ -510,11 +503,42 @@ class MainWindow(QMainWindow):
         edit_menu.addActions([self.undo_action, self.redo_action])
 
         edit_menu.addSeparator()
-        self.editing = EditingActions(self.editor_screen, lambda: self.preview.toggle(), self)
+        self.quick_cuts = QuickCuts(self.workspace, timeline)
+        self.editing = EditingActions(
+            self.editor_screen, lambda: self.preview.toggle(), self.quick_cuts.run, self
+        )
         edit_menu.addActions(self.editing.all)
+        edit_menu.addSeparator()
+        self.shortcuts_action = action("A&talhos do teclado…", lambda: self.shortcuts.open())
+        edit_menu.addAction(self.shortcuts_action)
+        self.shortcuts = ShortcutsController(
+            self._settings,
+            self._prompts,
+            self.editing.by_id
+            | {
+                "undo": self.undo_action,
+                "redo": self.redo_action,
+                "new": self.new_action,
+                "open": self.open_action,
+                "save": self.save_action,
+                "save_as": self.save_as_action,
+                "import": self.import_action,
+                "export": self.export_action,
+                "settings": self.settings_action,
+                "quit": self.quit_action,
+            },
+            self,
+        )
+        self.shortcuts.changed.connect(self._show_shortcuts)
+        self._show_shortcuts()
 
         help_menu = self.menuBar().addMenu("A&juda")
         help_menu.addAction(self.about_action)
+
+    def _show_shortcuts(self) -> None:
+        self.editor_screen.timeline_panel.show_shortcuts(self.shortcuts.hint)
+        if hasattr(self, "export_button"):  # a barra de cima é montada depois das ações
+            self._update_export_action()
 
     def _connect_start_screen(self) -> None:
         self.start_screen.new_requested.connect(self.new_project)

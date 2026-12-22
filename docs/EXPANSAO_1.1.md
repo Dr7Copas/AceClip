@@ -17,11 +17,11 @@ Feito em 2026-12-22, a partir do pedido do usuário. **Nada daqui está pronto p
 
 ### Limites encontrados no código
 - **O preview tocando é aproximado:** transições aparecem como corte seco, e cor, zoom, enquadramento, fades de imagem, textos e imagens por cima só aparecem com o vídeo pausado ou na exportação. É a maior diferença para o CapCut e fica pior a cada efeito novo; por isso há uma etapa só para isso antes dos efeitos visuais.
-- **Apagar não fecha o espaço:** não havia corte que puxasse o resto da timeline (resolvido na 9.3 para os silêncios; o Apagar comum vem na 9.4).
+- **Apagar não fecha o espaço:** não havia corte que puxasse o resto da timeline (resolvido na 9.3 para os silêncios e na 9.4 para os clipes).
 - **A detecção de silêncio atual não serve direto:** usa -45 dB e 1,5 s fixos e só mede arquivos com uma faixa de áudio. Gravações com jogo e microfone separados ficam sem silêncios. O corte precisa de análise própria, sem mexer na do Gameplay.
 - **O volume para em 200% (cerca de +6 dB):** não basta para levantar uma voz muito baixa.
 - Um estilo de legenda por projeto, usado também pelo Gameplay: o padrão atual não pode mudar.
-- Atalhos ainda não são configuráveis, e fotos não entram como clipe na timeline.
+- Atalhos não eram configuráveis (resolvido na 9.4), e fotos não entram como clipe na timeline.
 
 ## 2. Fontes pesquisadas
 
@@ -74,7 +74,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | Etapa | Entrega | Como será conferida |
 |---|---|---|
 | 9.3 ✅ | **Cortar silêncios** (limite, duração mínima, margem e faixa de áudio, com prévia dos cortes) e o corte que fecha o espaço | Exportar arquivo com uma faixa e com jogo + microfone; sincronia medida; música, trilhas travadas, sobreposições e marcadores no lugar certo |
-| 9.4 | **Cortes rápidos** (apagar à esquerda ou à direita do cursor, apagar fechando) e **atalhos definidos pelo usuário** | Teclas reais; conflitos de atalho recusados |
+| 9.4 ✅ | **Cortes rápidos** (apagar à esquerda ou à direita do cursor, apagar fechando) e **atalhos definidos pelo usuário** | Teclas reais; conflitos de atalho recusados |
 | 9.5 | **Abaixar a música na fala** e nivelar a voz | Níveis medidos no arquivo exportado |
 | 9.6 | **Zoom automático e tremida** nos cortes ou falas fortes, com intensidade | Quadros exportados comparados; até a 9.9, só aparece pausado ou na exportação |
 | 9.7 | **Sons nos cortes** (regras e volume escolhidos) e mais sons gerados | Posição do som no arquivo exportado |

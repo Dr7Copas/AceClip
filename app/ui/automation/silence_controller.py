@@ -118,7 +118,8 @@ class SilenceController(QObject):
         dialog.show_result(
             f"{_cuts(cut)}: saem {_length(frames_to_seconds(cut.removed_frames, rate))}. O vídeo "
             f"passa de {format_duration(frames_to_seconds(project.timeline.duration, rate))} para "
-            f"{format_duration(frames_to_seconds(cut.timeline.duration, rate))}." + _losses(cut),
+            f"{format_duration(frames_to_seconds(cut.timeline.duration, rate))}."
+            + losses_text(cut),
             True,
         )
 
@@ -189,7 +190,7 @@ def _length(seconds: Fraction) -> str:
     return format_duration(seconds)
 
 
-def _losses(cut: RangeCut) -> str:
+def losses_text(cut: RangeCut) -> str:
     lost = [
         f"{count} {one if count == 1 else many}"
         for count, one, many in (

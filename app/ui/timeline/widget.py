@@ -97,7 +97,6 @@ class TimelineWidget(QWidget):
     playhead_changed = Signal(int)
     zoom_requested = Signal(int)
     edit_rejected = Signal(str)  # soltar onde o domínio não permite
-    play_requested = Signal()
     marker_requested = Signal(int)  # quadro
     marker_rename_requested = Signal(str)  # marker_id
     marker_remove_requested = Signal(str)
@@ -379,18 +378,11 @@ class TimelineWidget(QWidget):
             event.ignore()  # rolagem normal fica com a área de rolagem
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
+        """Teclas fixas; as que o usuário pode trocar estão em ``ui/editing_actions.py``."""
         key = event.key()
         step = 10 if event.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1
         if key == Qt.Key.Key_Escape:
             self._cancel_drag()
-        elif key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
-            self.delete_selected()
-        elif key == Qt.Key.Key_Space:
-            self.play_requested.emit()
-        elif key == Qt.Key.Key_M:
-            self.marker_requested.emit(self.playhead)
-        elif key == Qt.Key.Key_S:
-            self.split_at_playhead()
         elif key == Qt.Key.Key_Left:
             self.set_playhead(self.playhead - step)
         elif key == Qt.Key.Key_Right:

@@ -189,20 +189,20 @@ def test_overlapping_move_is_marked_and_reported_to_owner(qtbot, panel):
     assert "sobrepõem" in panel.hint_label.text()
 
 
-def test_split_at_playhead_with_key_and_delete(qtbot, panel, commands):
+def test_split_at_playhead_and_delete(qtbot, panel, commands):
     project = make_project()
     panel.show_project(project)
     assert not panel.split_button.isEnabled()
     panel.view.set_playhead(40)
     assert panel.split_button.isEnabled()
 
-    qtbot.keyClick(panel.view, Qt.Key.Key_S)
+    panel.split_button.click()
 
     assert isinstance(commands[0], SplitClip)
     assert [c.duration for c in video_clips(project)] == [40, 60]
 
     qtbot.mouseClick(panel.view, Qt.MouseButton.LeftButton, pos=point(panel, 70))
-    qtbot.keyClick(panel.view, Qt.Key.Key_Delete)
+    panel.delete_button.click()
 
     assert isinstance(commands[1], DeleteClip)
     assert [c.duration for c in video_clips(project)] == [40]
@@ -382,7 +382,7 @@ def test_marker_flag_click_moves_playhead_and_menu_emits(qtbot, panel):
     assert seen == [marker.marker_id, (marker.marker_id, "#4aa3d9")]
 
 
-def test_m_key_and_marker_snapping(qtbot, panel, commands):
+def test_marker_button_and_marker_snapping(qtbot, panel, commands):
     project = two_apart()
     project.add_marker(Marker(new_marker_id(), 180, ""))
     panel.show_project(project)
@@ -390,7 +390,7 @@ def test_m_key_and_marker_snapping(qtbot, panel, commands):
     panel.view.marker_requested.connect(requested.append)
     panel.view.set_playhead(40)
 
-    qtbot.keyClick(panel.view, Qt.Key.Key_M)
+    panel.marker_button.click()
     assert requested == [40]
 
     panel.view.set_playhead(0)

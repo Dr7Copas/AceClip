@@ -36,7 +36,11 @@ def test_settings_round_trip(store):
     assert store.load_settings() == settings
     data = json.loads(store.settings_path.read_text(encoding="utf-8"))
     assert data["format_name"] == "AceClip.settings"
-    assert data["format_version"] == 2 and data["export"] == {"use_gpu": True}
+    assert (
+        data["format_version"] == 3
+        and data["shortcuts"] == {}
+        and data["export"] == {"use_gpu": True}
+    )
     assert data["new_project"]["frame_rate"] == {"numerator": 30000, "denominator": 1001}
 
 
@@ -202,6 +206,31 @@ def test_card_off_round_trip_and_recent_projects_stay_v1(store):
     store.save_recent(RecentProjects(()))
     data = json.loads(store.recent_projects_path.read_text(encoding="utf-8"))
     assert data["format_version"] == 1
+
+
+def test_settings_from_before_the_shortcuts_keep_their_values(store):
+    data = json.loads(v1_settings())
+    store.settings_path.parent.mkdir(parents=True)
+    store.settings_path.write_text(
+        json.dumps({**data, "format_version": 2, "export": {"use_gpu": False}}), encoding="utf-8"
+    )
+    assert store.load_settings() == AppSettings(
+        FrameRate.FPS_60, Resolution.VERTICAL_FULL_HD, 4, export_with_gpu=False
+    )
+
+
+def test_shortcuts_round_trip_and_unknown_ones_do_not_lose_the_rest(store):
+    settings = AppSettings(recent_projects_limit=7, shortcuts=(("split", ("K",)), ("marker", ())))
+    store.save_settings(settings)
+    assert store.load_settings() == settings
+    data = json.loads(store.settings_path.read_text(encoding="utf-8"))
+    data["shortcuts"] |= {"do_futuro": ["J"], "play": ["K"], "undo": ["Esc"]}
+    store.settings_path.write_text(json.dumps(data), encoding="utf-8")
+    loaded = store.load_settings()
+    assert loaded.recent_projects_limit == 7
+    # "K" já é de uma escolha anterior e "Esc" é reservada: ficam de fora
+    keys = [key for _name, group in loaded.shortcuts for key in group]
+    assert keys == ["K"] and dict(loaded.shortcuts)["marker"] == ()
 
 
 def test_card_option_must_be_a_boolean(store):

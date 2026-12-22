@@ -8,6 +8,7 @@ import pytest
 from tests.integration.test_render_real import binaries, export, make, probe, project_with
 
 from app.application.commands.timeline import AddAudioAtCursor, execute
+from app.application.use_cases.quick_cut import QuickCutKind, plan_quick_cut, quick_cut_target
 from app.application.use_cases.silence_cut import (
     audio_track_options,
     find_silent_ranges,
@@ -108,6 +109,23 @@ def test_flash_and_beep_stay_together_after_many_cuts(
     offsets = [beep - light for light, beep in zip(lights, beeps, strict=True)]
     assert max(map(abs, offsets)) < 0.05, offsets  # menos de um quadro e meio, sem acumular
     assert abs(offsets[-1] - offsets[0]) < 0.034
+
+
+def test_quick_cut_left_keeps_image_game_and_voice_together(binaries, make, tmp_path):
+    """Q no meio do clipe: o arquivo começa no quadro do cursor, com as duas faixas juntas."""
+    source = recording(make, 12, game=True)
+    project = project_with(
+        binaries, [(source, 360)], rate=FrameRate.FPS_30, resolution=Resolution.HD_720
+    )
+    clip = quick_cut_target(project.timeline, 45, None)
+    cut = plan_quick_cut(project, clip.clip_id, QuickCutKind.LEFT, 45)  # 1,5 s
+    project.restore(cut.change(project.state()))
+    output = export(binaries, project, tmp_path / "saida.mp4")
+    streams, _format = probe(binaries, output)
+    assert int(streams["video"]["nb_read_frames"]) == 315
+    lights, beeps = flash_times(binaries, output), beep_times(binaries, output)
+    assert lights == pytest.approx([0.5, 2.5, 4.5, 6.5, 8.5], abs=0.001)
+    assert beeps == pytest.approx(lights, abs=0.05)
 
 
 def test_music_under_the_cuts_has_no_holes(binaries, make, tmp_path):

@@ -1,11 +1,14 @@
 """Barra de ferramentas da timeline e a área rolável com o desenho."""
 
+from collections.abc import Callable
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -34,14 +37,16 @@ class TimelinePanel(QWidget):
         bar = QHBoxLayout()
         self.undo_button = QPushButton("Desfazer")
         self.redo_button = QPushButton("Refazer")
-        self.split_button = QPushButton("Dividir (S)")
-        self.split_button.setToolTip("Corta o clipe no cursor (S ou Ctrl+B)")
-        self.delete_button = QPushButton("Apagar (Del)")
+        self.split_button = QPushButton("Dividir")
+        self.cut_left_button = QPushButton("⇤ Apagar")
+        self.cut_right_button = QPushButton("Apagar ⇥")
+        self.delete_button = QPushButton("Apagar")
+        self.delete_close_button = QPushButton("Apagar e juntar")
         self.snap_button = QPushButton("Encaixe")
         self.snap_button.setCheckable(True)
         self.snap_button.setChecked(True)
         self.snap_button.setToolTip("Bordas grudam em outros clipes e no cursor (Alt: ignora)")
-        self.marker_button = QPushButton("Marcador (M)")
+        self.marker_button = QPushButton("Marcador")
         self.silence_button = QPushButton("Cortar silêncios…")
         self.silence_button.setToolTip("Tira as pausas da fala e junta o resto, com prévia")
         self.zoom_out_button = QPushButton("−")
@@ -50,27 +55,36 @@ class TimelinePanel(QWidget):
         self.position_label.setStyleSheet(MUTED_STYLE)
         self.hint_label = QLabel()
         self.hint_label.setStyleSheet(MUTED_STYLE)
+        # uma mensagem longa é cortada em vez de alargar a janela (inteira na dica)
+        self.hint_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         bar.addWidget(self.undo_button)
         bar.addWidget(self.redo_button)
         bar.addSpacing(12)
         bar.addWidget(self.split_button)
+        bar.addWidget(self.cut_left_button)
+        bar.addWidget(self.cut_right_button)
         bar.addWidget(self.delete_button)
-        bar.addSpacing(12)
+        bar.addWidget(self.delete_close_button)
+        bar.addStretch()
+        layout.addLayout(bar)
+        bar = QHBoxLayout()  # numa linha só, a janela não caberia em telas menores
         bar.addWidget(self.snap_button)
         bar.addWidget(self.marker_button)
         bar.addWidget(self.silence_button)
         bar.addSpacing(12)
         bar.addWidget(self.position_label)
         bar.addSpacing(12)
-        bar.addWidget(self.hint_label)
-        bar.addStretch()
+        bar.addWidget(self.hint_label, 1)
         bar.addWidget(self.zoom_out_button)
         bar.addWidget(self.zoom_in_button)
         for button in (
             self.undo_button,
             self.redo_button,
             self.split_button,
+            self.cut_left_button,
+            self.cut_right_button,
             self.delete_button,
+            self.delete_close_button,
             self.snap_button,
             self.marker_button,
             self.silence_button,
@@ -129,6 +143,18 @@ class TimelinePanel(QWidget):
             button.setEnabled(label is not None)
             button.setToolTip(f"{verb}: {label}" if label else f"Nada para {verb.lower()}")
 
+    def show_shortcuts(self, hint: Callable[[str, str], str]) -> None:
+        """``hint(texto, ação)`` junta a tecla em vigor."""
+        for button, text, action in (
+            (self.split_button, "Corta o clipe no cursor", "split"),
+            (self.cut_left_button, "Apaga do começo do clipe até o cursor e junta", "cut_left"),
+            (self.cut_right_button, "Apaga do cursor até o fim do clipe e junta", "cut_right"),
+            (self.delete_button, "Apaga o clipe e deixa o espaço", "delete"),
+            (self.delete_close_button, "Apaga o clipe e fecha o espaço", "delete_close"),
+            (self.marker_button, "Põe um marcador no cursor", "marker"),
+        ):
+            button.setToolTip(hint(text, action))
+
     def reset(self) -> None:
         self.view.set_project(None)
         self.view.reset()
@@ -166,11 +192,14 @@ class TimelinePanel(QWidget):
     def _update_controls(self) -> None:
         project = self._project
         has_clips = project is not None and project.timeline.has_clips
-        self.split_button.setEnabled(self.view.split_target() is not None)
-        self.delete_button.setEnabled(self.view.selected_id is not None)
+        for button in (self.split_button, self.cut_left_button, self.cut_right_button):
+            button.setEnabled(self.view.split_target() is not None)
+        for button in (self.delete_button, self.delete_close_button):
+            button.setEnabled(self.view.selected_id is not None)
         self.marker_button.setEnabled(project is not None)
         self.silence_button.setEnabled(has_clips)
         self.hint_label.setText(self._message or ("" if has_clips else EMPTY_HINT))
+        self.hint_label.setToolTip(self._message)
         self.position_label.setText(
             format_position(self.view.playhead, project.frame_rate) if project else ""
         )

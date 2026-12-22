@@ -1,5 +1,7 @@
 """Fotos na janela (9.14): importar, escolher a duração, várias de uma vez e o preview."""
 
+from dataclasses import replace
+
 import pytest
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QColor, QImage, QImageWriter
@@ -11,8 +13,11 @@ from tests.ui.test_main_window import (
     settings_choices,
     window,
 )
+from tests.ui.test_preview import FakePlayer, Now, make_project, media
 
-from app.ui.preview.controller import PHOTO
+from app.domain.media import PHOTO_DURATION, MediaInfo, VideoStreamInfo
+from app.ui.preview import PreviewController
+from app.ui.preview.controller import FAILED, MISSING, PHOTO
 from app.ui.preview.photos import fitted_photo
 
 __all__ = ["new_requests", "services", "settings_choices", "window"]
@@ -76,6 +81,62 @@ def test_preview_shows_the_photo_without_the_player(qtbot, window, new_requests,
         return shown.pixelColor(shown.width() // 2, shown.height() // 2).blue() > 190
 
     qtbot.waitUntil(second_is_shown, timeout=5000)
+
+
+def test_a_photo_that_does_not_open_says_so(qtbot, window, new_requests, prompts, tmp_path):
+    broken = tmp_path / "x.jpg"
+    broken.write_bytes(b"nada")
+    create_project(window, new_requests)
+    project = bring(qtbot, window, prompts, [broken])
+    window.add_to_timeline(project.media[0].media_id)
+    panel = window.editor_screen.preview_panel
+    qtbot.waitUntil(lambda: panel.message_label.text() == FAILED, timeout=5000)
+    assert panel.stack.currentWidget() is panel.message_label
+
+
+def photo_media():
+    video = VideoStreamInfo(0, "mjpeg", 400, 300, still=True)
+    return replace(media("f.jpg"), info=MediaInfo(PHOTO_DURATION, video))
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_playing_through_a_photo_leaves_the_player_alone(qapp, same):
+    first, photo = media("a.mp4"), photo_media()
+    second = first if same else media("b.mp4")
+    project = make_project((first, 0, 30), (photo, 30, 30), (second, 60, 30))
+    player, now, messages = FakePlayer(), Now(), []
+    controller = PreviewController(player, now_ms=now)
+    controller.message_changed.connect(messages.append)
+    controller.set_project(project)
+    controller.play()
+    player.calls.clear()
+    for ms in range(1010, 1990, 100):
+        now.ms = ms
+        controller.tick()
+        assert messages[-1] == PHOTO and controller.playing
+    assert set(player.calls) == {("pause",)}
+    now.ms = 2010
+    controller.tick()
+    assert messages[-1] is None and ("play",) in player.calls
+    assert player.named("seek") == [("seek", 0)]
+    assert player.named("load") == ([] if same else [("load", "b.mp4")])
+    controller.clear()
+
+
+def test_play_pressed_on_a_photo_and_a_missing_one(qapp):
+    photo = photo_media()
+    player, now, messages, gone = FakePlayer(), Now(), [], []
+    controller = PreviewController(player, lambda media_id: media_id in gone, now_ms=now)
+    controller.message_changed.connect(messages.append)
+    controller.set_project(make_project((photo, 0, 30)))
+    controller.play()
+    now.ms = 500
+    controller.tick()
+    assert controller.frame == 15 and player.calls == [] and messages[-1] == PHOTO
+    gone.append(photo.media_id)
+    controller.refresh()
+    assert messages[-1] == MISSING
+    controller.clear()
 
 
 def test_removing_several_is_one_step_and_one_warning(qtbot, window, new_requests, prompts, photos):

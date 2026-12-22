@@ -84,8 +84,9 @@ def test_big_photos_shrink_once_but_keep_what_the_zoom_shows():
     project = project_with(source)
     execute(project, AddMediaToTimeline(source.media_id))
     inputs, graph, _ = build_graph(build_render_plan(project))
-    assert inputs == [
-        ["-protocol_whitelist", "file", "-f", "jpeg_pipe", "-i", str(source.path)]
+    (opening,) = inputs
+    assert opening[2:] == [
+        "-f", "image2", "-pattern_type", "none", "-c:v", "mjpeg", "-i", str(source.path)
     ]  # fmt: skip
     assert "scale=1440:1080:out_color_matrix=bt709" in graph
     assert graph.index("scale=1440:1080") < graph.index("loop=loop=")

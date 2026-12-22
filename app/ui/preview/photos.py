@@ -49,6 +49,7 @@ def fitted_photo(path: Path, canvas: tuple[int, int]) -> QImage | None:
 
 class PhotoPictures(QObject):
     changed = Signal(object)  # QImage da foto na tela, ou None
+    failed = Signal()  # a foto na tela não abriu
 
     def __init__(self, runner: TaskRunner, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -68,9 +69,17 @@ class PhotoPictures(QObject):
         self._wanted = key
         if project is None:
             self._kept.clear()
-        self.changed.emit(self._kept.get(key))
+        if key in self._kept:
+            self._show(self._kept[key])
+        else:
+            self.changed.emit(None)
         if key is not None and key not in self._kept and key not in self._loading:
             self._load(key)
+
+    def _show(self, image: QImage | None) -> None:
+        self.changed.emit(image)
+        if image is None:
+            self.failed.emit()
 
     def _load(self, key: tuple) -> None:
         self._loading.add(key)
@@ -81,7 +90,7 @@ class PhotoPictures(QObject):
             while len(self._kept) > KEPT:
                 self._kept.popitem(last=False)
             if key == self._wanted:
-                self.changed.emit(image)
+                self._show(image)
 
         def failed(_message: str) -> None:
             self._loading.discard(key)

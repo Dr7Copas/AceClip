@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from app.domain.frame_rate import FrameRate
 from app.domain.timing import frames_to_seconds
 from app.ui.formatting import format_clock
-from app.ui.preview.controller import AUDIO_ONLY, NOTHING, PHOTO
+from app.ui.preview.controller import AUDIO_ONLY, FAILED, NOTHING, PHOTO
 from app.ui.style import ACCENT, HEADING_STYLE, MUTED, MUTED_STYLE
 
 PREVIEW_NOTE = (
@@ -73,6 +73,7 @@ class PreviewPanel(QWidget):
         self.still_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self.stack.addWidget(self.still_label)
         self._still: QPixmap | None = None
+        self._photo_failed = False
         self._photo: QPixmap | None = None  # sem efeitos, até a imagem certa ficar pronta
         self._video: QWidget | None = None
         self._showing_video = False
@@ -134,8 +135,12 @@ class PreviewPanel(QWidget):
         self._message = message
         self._showing_video = message is None and self._video is not None
         if not self._showing_video:
-            self.message_label.setText(message or "")
+            self._show_text()
         self._refresh()
+
+    def _show_text(self) -> None:
+        failed = self._message == PHOTO and self._photo_failed
+        self.message_label.setText(FAILED if failed else self._message or "")
 
     def show_still(self, path: Path) -> None:
         pixmap = QPixmap(str(path))
@@ -148,7 +153,13 @@ class PreviewPanel(QWidget):
 
     def show_photo(self, image: QImage | None) -> None:
         self._photo = None if image is None else QPixmap.fromImage(image)
+        self._photo_failed = False
+        self._show_text()
         self._refresh()
+
+    def show_photo_failed(self) -> None:
+        self._photo_failed = True
+        self._show_text()
 
     def set_captions_available(self, available: bool) -> None:
         """Reserva a faixa só em projetos com legendas (o vídeo não pula a cada frase)."""

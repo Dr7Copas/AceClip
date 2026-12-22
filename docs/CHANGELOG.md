@@ -8,8 +8,8 @@
 - Várias mídias de uma vez: marque com Ctrl, Shift ou Ctrl+A e clique em Adicionar. Entram na ordem da lista, num só desfazer. O campo **Duração de cada foto** aparece quando há fotos marcadas. Remover também vale para várias.
 - No play, a foto aparece nos trechos preparados; enquanto não ficam prontos, ou com "Efeitos ao tocar" desligado, aparece sem efeitos.
 - Em **Sobreposições**, o botão Vídeo… não oferece mais GIF (nunca foi aceito) e recusa fotos, apontando para Imagem….
-- Medido: 24 fotos de 24 megapixels, 24 s em 1080p30, exportadas em 22 s, com pico de 1,9 GB de memória.
-- Limites: GIF, HEIC e AVIF são recusados (converta para JPG ou PNG). O perfil de cor da foto (ex.: Display P3 do iPhone) é ignorado. As partes transparentes ficam pretas; para pôr uma imagem sobre o vídeo, use Sobreposições.
+- Medido: 24 fotos de 24 megapixels, 24 s em 1080p30, exportadas em 22 s, com pico de 1,9 GB de memória. Fotos de 48 megapixels devem pedir cerca do dobro (estimativa).
+- Limites: GIF, HEIC e AVIF são recusados (converta para JPG ou PNG). O perfil de cor da foto (ex.: Display P3 do iPhone) é ignorado. As partes transparentes ficam pretas; para pôr uma imagem sobre o vídeo, use Sobreposições. Conferido só com fotos geradas, inclusive com giro EXIF e com uma segunda imagem dentro do JPG; nenhuma foto real de celular foi testada.
 
 ### Fase 9 — Etapa 9.13 (Efeitos nos clipes e vídeos por cima)
 - No painel do clipe, seção **Efeitos**: **Tremida**, **Glitch**, **VHS**, **Desfoque**, **Vinheta** e **Tabela de cores (.cube)**, cada um com força e keyframes, no clipe ou em todos da trilha. Nada entra sozinho, e cada mudança é um passo de desfazer.

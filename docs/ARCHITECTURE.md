@@ -408,7 +408,7 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - Aplicação: `AddMediaToTimeline` põe a foto depois da última imagem da trilha; `AddManyToTimeline` junta várias mídias num só desfazer; `looks_different` é sempre verdadeiro para fotos, o que as leva para os trechos preparados e o quadro exato.
 - Infraestrutura: `ffmpeg/photos.py` (leitor pelo conteúdo, trecho de vídeo a partir de um quadro, matriz de cor); `probe.py` lê um quadro para achar o giro EXIF. Ver `RENDER_ENGINE.md`.
 - UI: `ui/preview/photos.py` lê a foto em background, já reduzida, para quando não há trecho pronto. O player nunca recebe uma foto; durante ela, o vídeo seguinte já fica preparado.
-- O Gameplay não mudou: a janela dele não oferece fotos, e a aba Destaques as ignora.
+- Gameplay: a janela dele não oferece fotos; uma escolhida por "Todos os arquivos" é recusada com aviso. A aba Destaques as ignora. O resto do fluxo não mudou.
 
 ## Efeitos nos clipes e vídeos por cima (Fase 9.13)
 - Domínio: `timeline/effects.py` e `timeline/cube.py` (`check_cube`, conferência da tabela); `overlays/model.py` (`require_inside`). `SetEffects` é o comando, com a opção de valer para a trilha.

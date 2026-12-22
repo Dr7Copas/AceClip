@@ -405,6 +405,7 @@ class MainWindow(QMainWindow):
         self.photos = PhotoPictures(self._thumbnail_runner, self)
         self.preview.state_changed.connect(self.photos.update)
         self.photos.changed.connect(self.editor_screen.preview_panel.show_photo)
+        self.photos.failed.connect(self.editor_screen.preview_panel.show_photo_failed)
         if folder is None:
             return
         self.exact_frames = ExactFrames(self._export, self._thumbnail_runner, folder, self)

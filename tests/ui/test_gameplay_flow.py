@@ -138,3 +138,12 @@ def test_closing_the_project_mid_analysis_ends_the_flow(qtbot, make_window, prom
     window.workspace.close_project()
     qtbot.waitUntil(lambda: not window.highlights.busy, timeout=WAIT_MS)
     assert window.workspace.document is None and prompts.suggested_export_paths == []
+
+
+def test_a_photo_chosen_by_hand_is_refused(qtbot, make_window, prompts, tmp_path):
+    finder = SpeakingFinder(found=(hl(2, 8, 90),))
+    window = make_window(finder)
+    prompts.media_paths.append([tmp_path / "foto.jpg"])
+    window.start_screen.gameplay_button.click()
+    qtbot.waitUntil(lambda: bool(prompts.errors), timeout=WAIT_MS)
+    assert "é uma foto" in prompts.errors[0][1] and finder.calls == []

@@ -74,7 +74,11 @@ class GameplayFlow(QObject):
             if self._workspace.document is not document:
                 return
             source = gameplay_clips.recording_in(document.project, recording)
-            if source is not None:  # se a leitura falhou, o erro já foi mostrado
+            if source is not None and source.info.is_photo:  # "Todos os arquivos" deixa escolher
+                self._prompts.show_error(
+                    "Gameplay Clips", f"{source.display_name} é uma foto: escolha um vídeo."
+                )
+            elif source is not None:  # se a leitura falhou, o erro já foi mostrado
                 self._open_highlights(source.media_id)
                 self._highlights.analyze()
 

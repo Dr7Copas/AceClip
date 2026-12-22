@@ -24,7 +24,7 @@ from app.application.commands.timeline import (
 from app.application.use_cases import ExportService, build_render_plan, build_still_plan
 from app.application.use_cases.effect_preview import chunk_plan, effect_chunks
 from app.domain.export.plan import RenderError
-from app.domain.media import MediaProbeError
+from app.domain.media import PHOTO_START, MediaProbeError
 from app.domain.project import AceClipProject, FrameRate, Resolution
 from app.domain.timeline import (
     AnimatedValue,
@@ -109,6 +109,7 @@ def yuv(binaries, path):
 
 
 # cor (200, 60, 60) na matriz de cada vídeo
+RED_YUV = (91, 114, 189)
 SPACES = {"bt709": "bt709", "smpte170m": "smpte170m", None: "bt709"}
 
 
@@ -134,6 +135,70 @@ def test_colors_match_beside_any_video_and_the_video_does_not_change(
     assert len(seen) == 90
     for frame in (0, 15, 24, 35, 45, 54, 58, 62, 70, 89):  # foto, vídeo e as duas transições
         assert max(abs(a - b) for a, b in zip(seen[frame], alone, strict=True)) <= 2, frame
+
+
+@pytest.mark.parametrize("tag", list(SPACES))
+@pytest.mark.parametrize("animated", [False, True])
+def test_a_zoomed_photo_keeps_its_color(binaries, make, tmp_path, tag, animated):
+    """Com zoom, a foto passa por uma tela preta antes de se juntar aos vídeos."""
+    name = tag or "unknown"
+    video = make("v.mp4", "-f", "lavfi", "-i", f"color=0xC83C3C:s={W}x{H}:r=30:d=4", "-vf",
+                 f"scale=out_color_matrix={SPACES[tag]}:out_range=tv,format=yuv420p,"
+                 f"setparams=colorspace={name}:color_primaries={name}:color_trc={name}",
+                 "-c:v", "libx264", "-crf", "4")  # fmt: skip
+    alone = yuv(binaries, video)[10]
+    photo = picture(tmp_path / "f.png", W, H, RED, RED)
+    keys = (Keyframe(PHOTO_START, 110), Keyframe(PHOTO_START + 1, 200)) if animated else ()
+    for order in ((photo, video), (video, photo), (photo,)):
+        project = project_of(binaries, *order)
+        for clip in clips(project):
+            if project.media_by_id[clip.media_id].info.is_photo:
+                change(project, clip, zoom=AnimatedValue(150, keys))
+        export(binaries, project, tmp_path / "s.mp4")
+        seen = yuv(binaries, tmp_path / "s.mp4")
+        # sozinha, a foto usa a matriz padrão
+        expected = alone if len(order) > 1 or SPACES[tag] == "bt709" else RED_YUV
+        for frame in range(5, len(seen), 10):
+            wrong = max(abs(a - b) for a, b in zip(seen[frame], expected, strict=True))
+            assert wrong <= 2, (order, frame, seen[frame], expected)
+
+
+@pytest.mark.parametrize("zoom", [100, 150])
+def test_gaps_around_a_photo_do_not_change_it(binaries, tmp_path, zoom):
+    path = picture(tmp_path / "f.png", W, H, RED, RED)
+    project = project_of(binaries, path)
+    change(project, clips(project)[0], start=20, zoom=AnimatedValue(zoom))
+    media_id = project.media[0].media_id
+    execute(project, AddMediaToTimeline(media_id, start=70, duration=20))
+    export(binaries, project, tmp_path / "s.mp4")
+    seen = yuv(binaries, tmp_path / "s.mp4")
+    assert len(seen) == 90
+    for frame in (25, 45, 75, 88):
+        near_red = zip(seen[frame], RED_YUV, strict=True)
+        assert max(abs(a - b) for a, b in near_red) <= 2, (frame, seen[frame])
+    for frame in (5, 60):
+        assert seen[frame][0] <= 17
+
+
+@pytest.mark.parametrize("zoom", [100, 150])
+def test_a_second_image_inside_the_file_is_ignored(binaries, make, tmp_path, zoom):
+    """Celulares guardam outra imagem (HDR, prévia) no fim do JPG."""
+    big = picture(tmp_path / "a.jpg", 1600, 1200, RED, RED, "JPG")
+    small = picture(tmp_path / "b.jpg", 160, 90, BLUE, BLUE, "JPG")
+    big.write_bytes(big.read_bytes() + small.read_bytes())
+    video = make("v.mp4", "-f", "lavfi", "-i", f"color=0x3CC83C:s={W}x{H}:r=30:d=4",
+                 "-pix_fmt", "yuv420p")  # fmt: skip
+    project = project_of(binaries, big, video, big)
+    assert project.media[0].info.video.display_size == (1600, 1200)
+    for clip in clips(project):
+        if project.media_by_id[clip.media_id].info.is_photo:
+            change(project, clip, zoom=AnimatedValue(zoom))
+    frames = export(binaries, project, tmp_path / "s.mp4")
+    assert len(frames) == 90
+    seen = yuv(binaries, tmp_path / "s.mp4")
+    for n in (0, 1, 2, 15, 29, 60, 61, 62, 89):
+        assert max(abs(a - b) for a, b in zip(seen[n], RED_YUV, strict=True)) <= 2, (n, seen[n])
+    assert pixel(frames[45], W // 2, H // 2)[1] > 150
 
 
 def test_a_photo_does_not_change_videos_of_different_kinds(binaries, make, tmp_path):

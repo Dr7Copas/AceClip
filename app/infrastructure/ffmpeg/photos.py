@@ -12,7 +12,6 @@ from pathlib import Path
 from app.domain.export.plan import RenderPlan, VideoSegment
 from app.infrastructure.ffmpeg.process import CommandError, CommandRunner
 
-_READERS = {"mjpeg": "jpeg_pipe", "png": "png_pipe", "webp": "webp_pipe", "bmp": "bmp_pipe"}
 _WITH_ALPHA = frozenset({"png", "webp"})
 DEFAULT_MATRIX = "bt709"
 UNKNOWN = "unknown"
@@ -45,7 +44,13 @@ def photo_reader(path: Path) -> str | None:
 
 
 def photo_input(path: Path, codec: str) -> list[str]:
-    return ["-protocol_whitelist", "file", "-f", _READERS[codec], "-i", str(path)]
+    """``image2`` entrega o arquivo inteiro como um quadro só. Fotos de celular guardam outra
+    imagem, menor, no fim do JPG (HDR, prévia); ``jpeg_pipe`` a daria como segundo quadro, e a
+    mudança de tamanho refaria o grafo no meio da exportação. O decodificador vem do conteúdo."""
+    return [
+        "-protocol_whitelist", "file", "-f", "image2", "-pattern_type", "none",
+        "-c:v", codec, "-i", str(path),
+    ]  # fmt: skip
 
 
 def is_photo(segment: VideoSegment) -> bool:

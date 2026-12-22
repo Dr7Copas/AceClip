@@ -174,11 +174,11 @@ class Inspector(QWidget):
         form.setContentsMargins(0, 8, 0, 0)
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
 
-        speed_title = QLabel("Velocidade")
-        speed_title.setStyleSheet(MUTED_STYLE)
+        self.speed_title = QLabel("Velocidade")
+        self.speed_title.setStyleSheet(MUTED_STYLE)
         self.speed_combo = QComboBox()
         self.speed_combo.currentIndexChanged.connect(lambda _i: self._commit_speed())
-        form.addRow(speed_title, self.speed_combo)
+        form.addRow(self.speed_title, self.speed_combo)
 
         self.volume_title = QLabel("Volume")
         self.volume_title.setStyleSheet(MUTED_STYLE)
@@ -555,11 +555,15 @@ class Inspector(QWidget):
         length = frames_to_seconds(clip.duration, rate)
         source_end = clip.source_in + clip.source_seconds(clip.duration, rate)
         self.clip_name_label.setText(source.display_name)
-        self.clip_kind_label.setText("Vídeo" if clip.kind is TrackKind.VIDEO else "Áudio")
+        photo = source.info.is_photo
+        kind = "Vídeo" if clip.kind is TrackKind.VIDEO else "Áudio"
+        self.clip_kind_label.setText("Foto" if photo else kind)
+        for widget in (self.speed_title, self.speed_combo):
+            widget.setVisible(not photo)  # uma imagem parada não tem velocidade
         self.clip_start_label.setText(format_clock(frames_to_seconds(clip.start, rate)))
         self.clip_duration_label.setText(format_clock(length))
         self.clip_source_label.setText(
-            f"{format_clock(clip.source_in)} – {format_clock(source_end)}"
+            "—" if photo else f"{format_clock(clip.source_in)} – {format_clock(source_end)}"
         )
         self._show_controls(project, clip)
         self.stack.setCurrentWidget(self.clip_page)

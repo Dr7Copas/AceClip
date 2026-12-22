@@ -88,7 +88,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | 9.11 ✅ | Transições novas (chicote, giro, glitch, RGB, luz, distorção; o flash é o Clarão, da 6.4) com amostra visual e aplicação em lote |
 | 9.12 ✅ | Legendas animadas: palavra por palavra, salto, batida, tremida, zoom, digitação, neon, mínima; tamanho, posição, sombra, espaçamento, velocidade e intensidade |
 | 9.13 ✅ | Efeitos: tremida, glitch, VHS, desfoque, vinheta, LUT `.cube`, vídeo transparente ou de fundo preto |
-| 9.14 | Fotos como clipes na timeline |
+| 9.14 ✅ | Fotos como clipes na timeline (JPG, PNG, WebP e BMP), várias de uma vez e com duração escolhida |
 
 ### Bloco C — Biblioteca e presets
 | Etapa | Entrega |

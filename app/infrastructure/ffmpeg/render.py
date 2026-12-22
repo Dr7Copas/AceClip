@@ -30,6 +30,7 @@ from app.infrastructure.ffmpeg.captions_ass import FONT_FILE, ass_document
 from app.infrastructure.ffmpeg.effect_graph import lut_name
 from app.infrastructure.ffmpeg.encoders import NVENC, PROCESSOR, VideoEncoder
 from app.infrastructure.ffmpeg.overlay_graph import loop_files
+from app.infrastructure.ffmpeg.photos import MatrixReader
 from app.infrastructure.ffmpeg.preview_render import plan_key, render_preview
 from app.infrastructure.ffmpeg.process import (
     CancelCheck,
@@ -98,6 +99,7 @@ class FFmpegRenderer:
     ) -> None:
         self._ffmpeg = ffmpeg
         self._runner = runner
+        self._matrices = MatrixReader(ffmpeg, runner)
         self._streamer = streamer
         self._checked = False
         self._fonts = fonts
@@ -239,7 +241,7 @@ class FFmpegRenderer:
         self, plan: RenderPlan, finish: str, folder: Path, check_cancelled: CancelCheck | None
     ) -> Path:
         check_user_files(plan)
-        inputs, filters, _ = build_graph(plan)
+        inputs, filters, _ = build_graph(plan, self._matrices.of(plan))
         filters += f";\n[video]{finish}[still]"
         key = plan_key(plan, inputs, filters)
         target = folder / f"{key}.png"
@@ -277,8 +279,9 @@ class FFmpegRenderer:
     ) -> Path:
         check_user_files(plan)
         return render_preview(
-            self._ffmpeg, self._runner, self._work_files, plan, folder, check_cancelled
-        )
+            self._ffmpeg, self._runner, self._work_files, plan, folder, check_cancelled,
+            matrix=self._matrices.of(plan),
+        )  # fmt: skip
 
     def render(
         self,
@@ -347,10 +350,11 @@ class FFmpegRenderer:
             return frames * 95 // 100
 
         parts = split_video(plan, self._max_inputs, MAX_COMMAND_CHARS - 6_000)
+        matrix = self._matrices.of(plan)  # a do projeto todo: as partes são só juntadas
         for number, (origin, segments) in enumerate(parts):
             part = part_plan(plan, origin, segments)
             self._work_files(part, work)
-            inputs, filters, _ = build_graph(part)
+            inputs, filters, _ = build_graph(part, matrix)
             graph = work / f"video{number:04d}.txt"
             graph.write_text(filters, encoding="utf-8")
             name = f"video{number:04d}.mp4"

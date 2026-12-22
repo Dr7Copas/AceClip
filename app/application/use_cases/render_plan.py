@@ -10,7 +10,6 @@ from itertools import pairwise
 from math import floor
 
 from app.application.use_cases.captions import placed_captions
-from app.application.use_cases.not_rendered import not_rendered
 from app.application.use_cases.preview import clip_at
 from app.domain.captions import PlacedCaption
 from app.domain.export.plan import (
@@ -36,11 +35,6 @@ def build_render_plan(project: AceClipProject) -> RenderPlan:
     total = timeline.duration
     if total == 0:
         raise RenderError("A timeline está vazia: adicione um clipe antes de exportar.")
-    missing = not_rendered(project)
-    if missing:
-        raise RenderError(
-            f"Este projeto usa {', '.join(missing)}, que esta versão do AceClip ainda não exporta."
-        )
     media = project.media_by_id
     rate = project.frame_rate
     video = tuple(segment for _start, segment in video_segments(project))
@@ -268,9 +262,11 @@ def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
 
 def looks_different(segment: VideoSegment, size: Resolution) -> bool:
     """O player mostra este trecho diferente da exportação do começo ao fim (cor, zoom ou
-    posição, ou as bordas pretas de um vídeo de outra proporção)."""
+    posição, ou as bordas pretas de um vídeo de outra proporção). Foto ele nem abre."""
     if segment.media is None:
         return False
+    if segment.media.info.is_photo:
+        return True
     video = segment.media.info.video
     width, height = video.display_size if video is not None else (0, 1)
     return (

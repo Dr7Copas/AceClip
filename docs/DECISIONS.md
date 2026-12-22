@@ -158,3 +158,6 @@
 - **Tirar e Trocar valem para todos os clipes do som marcado** (2026-12-22, Etapa 9.7): o projeto não guarda quem pôs cada clipe, e guardar mudaria o formato. A janela avisa que inclui os postos à mão.
 - **Repetir um vídeo por cima em quadros inteiros** (2026-12-22, Etapa 9.13): a volta é arredondada para cima (até um quadro a mais no fim). Com a duração exata, partes diferentes da exportação e o preview podiam mostrar quadros vizinhos.
 - **Animações da Brackeys só em pixel art** (2026-12-22, Etapa 9.13): as realistas têm 128 px por quadro e ficariam borradas. As de CodeManu entram como CC BY 4.0, a mais exigente das duas licenças que a página dá.
+- **O clipe de uma foto começa no meio de uma duração combinada de 1 h** (2026-12-22, Etapa 9.14): começando em zero, a borda esquerda não esticaria e nenhuma transição para a foto teria sobra. Assim as regras da timeline valem sem exceção.
+- **As fotos se adaptam à cor dos vídeos, e não o contrário** (2026-12-22, Etapa 9.14): marcar todos os trechos igual mudaria a cor de um segundo vídeo com outra matriz só por haver uma foto no projeto.
+- **A foto entra depois da última imagem, não do último som** (2026-12-22, Etapa 9.14): com uma música mais longa na timeline, as fotos cairiam depois do fim dela.

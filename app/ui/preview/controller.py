@@ -34,6 +34,7 @@ NOTHING = ""
 MISSING = "Arquivo não encontrado"
 FAILED = "O preview não consegue mostrar este arquivo"
 AUDIO_ONLY = "Somente áudio"
+PHOTO = "Abrindo a foto…"
 
 _logger = logging.getLogger(__name__)
 
@@ -162,7 +163,9 @@ class PreviewController(QObject):
         source = self._source
         if not self.playing or self._project is None:
             return 0.0
-        if source is None or not source.has_picture or not self._player.is_ready():
+        if source is None or not source.has_picture or source.is_photo:
+            return self._clock_extra_ms
+        if not self._player.is_ready():
             return self._clock_extra_ms
         expected = float(source.seconds_at(self.frame, self._project.frame_rate)) * 1000
         offset = (self._player.position() - expected) / float(source.speed)
@@ -229,6 +232,14 @@ class PreviewController(QObject):
                 self.message_changed.emit(MISSING)
             else:
                 self.message_changed.emit(AUDIO_ONLY if extra_playing else NOTHING)
+            return
+        if source.is_photo:
+            self._source = source
+            if self._loaded_path is not None:
+                self._player.pause()
+            self.message_changed.emit(PHOTO)
+            if self.playing and self._lane is not None:
+                self._prepare_next(frame, source)  # o vídeo depois da foto já entra pronto
             return
 
         target = int(source.seconds_at(frame, self._project.frame_rate) * 1000)
@@ -300,6 +311,7 @@ class PreviewController(QObject):
         upcoming = preview_sources_at(project, boundary, two_players=self._extra is not None)[0]
         if (
             upcoming is None
+            or upcoming.is_photo
             or self._is_missing(upcoming.media.media_id)
             or upcoming.media.path == self._failed_path
         ):

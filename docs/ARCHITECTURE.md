@@ -403,6 +403,13 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - Conferido quadro a quadro contra a exportação (cor, fade entre pedaços, zoom animado, transição, texto, velocidade, 30 e 29,97). Num vídeo de taxa variável, um pedaço que começa no meio do clipe conta os tempos do seu primeiro quadro: a imagem pode sair deslocada em até um intervalo entre quadros da gravação (maior onde a captura engasgou).
 - Limites: imagem menos nítida que o original; logo depois de uma edição aparece o vídeo sem efeitos; os sons continuam no máximo dois; a caixa "Efeitos ao tocar" volta ligada ao abrir o app.
 
+## Fotos como clipes (Fase 9.14)
+- Domínio: uma foto é uma mídia com `still`, de duração combinada (`PHOTO_DURATION`, 1 h). O clipe começa no meio dela (`PHOTO_START`), então há sobra para esticar as bordas e para as transições, com as regras de sempre.
+- Aplicação: `AddMediaToTimeline` põe a foto depois da última imagem da trilha; `AddManyToTimeline` junta várias mídias num só desfazer; `looks_different` é sempre verdadeiro para fotos, o que as leva para os trechos preparados e o quadro exato.
+- Infraestrutura: `ffmpeg/photos.py` (leitor pelo conteúdo, trecho de vídeo a partir de um quadro, matriz de cor); `probe.py` lê um quadro para achar o giro EXIF. Ver `RENDER_ENGINE.md`.
+- UI: `ui/preview/photos.py` lê a foto em background, já reduzida, para quando não há trecho pronto. O player nunca recebe uma foto; durante ela, o vídeo seguinte já fica preparado.
+- O Gameplay não mudou: a janela dele não oferece fotos, e a aba Destaques as ignora.
+
 ## Efeitos nos clipes e vídeos por cima (Fase 9.13)
 - Domínio: `timeline/effects.py` e `timeline/cube.py` (`check_cube`, conferência da tabela); `overlays/model.py` (`require_inside`). `SetEffects` é o comando, com a opção de valer para a trilha.
 - Aplicação: `VideoSegment.effects`, `RenderPlan.luts` e `OverlayCue.media`/`skipped`; `use_cases/luts.py` confere o arquivo antes de entrar no projeto. O grafo da exportação serve também ao quadro pausado e ao play.

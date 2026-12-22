@@ -15,6 +15,7 @@ from pathlib import Path
 
 from app.domain.media import MediaSource, ThumbnailError
 from app.domain.preferences import path_key
+from app.infrastructure.ffmpeg.photos import photo_input
 from app.infrastructure.ffmpeg.process import (
     CancelCheck,
     CommandError,
@@ -55,6 +56,7 @@ class FFmpegThumbnailer:
             stat = source.path.stat()
         except OSError:
             return None
+        seconds = Fraction(0) if source.info.is_photo else seconds  # um quadro só
         target = self._folder / f"{_cache_key(source.path, stat, seconds, 'tira')}.jpg"
         if _is_ready(target):
             return target
@@ -78,7 +80,7 @@ class FFmpegThumbnailer:
             return None
         if not source.path.is_file():
             return None
-        middle = source.info.duration / 2
+        middle = Fraction(0) if source.info.is_photo else source.info.duration / 2
         target = self._folder / f"{_cache_key(source.path, stat, middle)}.jpg"
         if _is_ready(target):
             return target
@@ -106,14 +108,19 @@ class FFmpegThumbnailer:
         scale = (
             f"scale=w={width}:h={height}:force_original_aspect_ratio=decrease:force_divisible_by=2"
         )
+        video = source.info.video
+        opening = (
+            photo_input(source.path, video.codec_name)
+            if video.still
+            else ["-protocol_whitelist", "file", "-ss", f"{float(seconds):.3f}",
+                  "-i", str(source.path)]
+        )  # fmt: skip
         args = [
             str(self._ffmpeg),
             "-v", "error",
             "-nostdin",
             "-y",
-            "-protocol_whitelist", "file",
-            "-ss", f"{float(seconds):.3f}",
-            "-i", str(source.path),
+            *opening,
             "-map", f"0:{source.info.video.index}",
             "-frames:v", "1",
             "-vf", scale,

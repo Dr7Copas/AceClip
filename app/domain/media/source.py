@@ -13,6 +13,10 @@ from app.domain.frame_rate import FrameRate
 from app.domain.timing import exact_seconds
 
 ROTATIONS = (0, 90, 180, 270)
+# Uma foto não tem fim. Ela ganha uma duração combinada, e o clipe começa no meio dela: sobra
+# para os dois lados, tanto para esticar as bordas quanto para as transições.
+PHOTO_DURATION = Fraction(3600)
+PHOTO_START = PHOTO_DURATION / 2
 
 
 @dataclass(frozen=True)
@@ -93,6 +97,10 @@ class MediaInfo:
             indexes.append(self.video.index)
         if len(indexes) != len(set(indexes)):
             raise DomainValidationError("Faixas com índice repetido")
+
+    @property
+    def is_photo(self) -> bool:
+        return self.video is not None and self.video.still
 
     @property
     def has_video(self) -> bool:

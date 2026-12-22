@@ -12,11 +12,16 @@ MEDIA_FILE_FILTER = (
     "Vídeo e áudio (*.mp4 *.mov *.mkv *.webm *.avi *.mp3 *.wav *.m4a *.aac *.flac *.ogg);;"
     "Todos os arquivos (*)"
 )
+IMPORT_FILE_FILTER = (
+    "Vídeo, áudio e fotos (*.mp4 *.mov *.mkv *.webm *.avi *.mp3 *.wav *.m4a *.aac *.flac *.ogg"
+    " *.jpg *.jpeg *.png *.webp *.bmp);;Todos os arquivos (*)"
+)
 FILE_FILTERS = {
+    "import": IMPORT_FILE_FILTER,
     "media": MEDIA_FILE_FILTER,
     "image": "Imagens (*.png *.jpg *.jpeg *.webp);;Todos os arquivos (*)",
     "font": "Fontes (*.ttf *.otf);;Todos os arquivos (*)",
-    "video": "Vídeos (*.mp4 *.mov *.webm *.mkv *.avi *.gif *.m4v);;Todos os arquivos (*)",
+    "video": "Vídeos (*.mp4 *.mov *.webm *.mkv *.avi *.m4v);;Todos os arquivos (*)",
     "lut": "Tabelas de cores (*.cube)",
 }
 

@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QPixmap
+from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QHBoxLayout,
@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from app.domain.frame_rate import FrameRate
 from app.domain.timing import frames_to_seconds
 from app.ui.formatting import format_clock
-from app.ui.preview.controller import AUDIO_ONLY, NOTHING
+from app.ui.preview.controller import AUDIO_ONLY, NOTHING, PHOTO
 from app.ui.style import ACCENT, HEADING_STYLE, MUTED, MUTED_STYLE
 
 PREVIEW_NOTE = (
@@ -73,6 +73,7 @@ class PreviewPanel(QWidget):
         self.still_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self.stack.addWidget(self.still_label)
         self._still: QPixmap | None = None
+        self._photo: QPixmap | None = None  # sem efeitos, até a imagem certa ficar pronta
         self._video: QWidget | None = None
         self._showing_video = False
         self._message: str | None = ""
@@ -145,6 +146,10 @@ class PreviewPanel(QWidget):
         self._still = None
         self._refresh()
 
+    def show_photo(self, image: QImage | None) -> None:
+        self._photo = None if image is None else QPixmap.fromImage(image)
+        self._refresh()
+
     def set_captions_available(self, available: bool) -> None:
         """Reserva a faixa só em projetos com legendas (o vídeo não pula a cada frase)."""
         if available:
@@ -165,21 +170,29 @@ class PreviewPanel(QWidget):
 
     def _refresh(self) -> None:
         # num vazio da timeline, um texto ou imagem por cima ainda aparece
-        effects = self._effects and self._message in (None, NOTHING, AUDIO_ONLY)
-        if not (self._showing_video or effects):
-            self.stack.setCurrentWidget(self.message_label)
-        elif self._still is not None:
+        effects = self._effects and self._message in (None, NOTHING, AUDIO_ONLY, PHOTO)
+        photo = self._message == PHOTO
+        if self._picture() is not None and (self._showing_video or photo):
             self.stack.setCurrentWidget(self.still_label)
             self._fit_still()
+        elif not (self._showing_video or effects):
+            self.stack.setCurrentWidget(self.message_label)
         else:
             self.stack.setCurrentWidget(self._video)
         # no quadro exato e nos trechos com efeitos, a legenda já está na imagem
         self.caption_label.setText("" if self._still is not None or effects else self._caption)
 
-    def _fit_still(self) -> None:
+    def _picture(self) -> QPixmap | None:
+        """A imagem parada a mostrar: o quadro exato ou, numa foto sem trecho pronto, ela."""
         if self._still is not None:
+            return self._still
+        return self._photo if self._message == PHOTO and not self._effects else None
+
+    def _fit_still(self) -> None:
+        picture = self._picture()
+        if picture is not None:
             self.still_label.setPixmap(
-                self._still.scaled(
+                picture.scaled(
                     self.stack.size(),
                     Qt.AspectRatioMode.KeepAspectRatio,
                     Qt.TransformationMode.SmoothTransformation,

@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
+    QDoubleSpinBox,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.application.commands.timeline import PHOTO_SECONDS
 from app.domain.media import MediaSource
 from app.ui.formatting import describe_media, format_duration
 from app.ui.style import BACKGROUND, HEADING_STYLE, MUTED, MUTED_STYLE, RAISED
@@ -22,6 +24,7 @@ from app.ui.style import BACKGROUND, HEADING_STYLE, MUTED, MUTED_STYLE, RAISED
 MISSING_MEDIA_SUFFIX = "\nnão encontrado"
 THUMBNAIL_SIZE = QSize(128, 72)
 CELL_SIZE = QSize(148, 152)
+_IS_PHOTO = Qt.ItemDataRole.UserRole + 1
 
 
 def _placeholder(text: str) -> QIcon:
@@ -37,8 +40,9 @@ def _placeholder(text: str) -> QIcon:
 class MediaPanel(QWidget):
     import_requested = Signal()
     cancel_requested = Signal()
-    remove_requested = Signal(str)  # media_id
+    remove_requested = Signal(list)  # media_ids
     add_to_timeline_requested = Signal(str)  # media_id
+    add_many_requested = Signal(list)  # media_ids, na ordem da lista
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -74,6 +78,25 @@ class MediaPanel(QWidget):
         self.status_label.hide()
         layout.addWidget(self.status_label)
 
+        self.photo_spin = QDoubleSpinBox()
+        self.photo_spin.setRange(0.1, 600)
+        self.photo_spin.setDecimals(1)
+        self.photo_spin.setSingleStep(0.5)
+        self.photo_spin.setSuffix(" s")
+        self.photo_spin.setValue(PHOTO_SECONDS)
+        self.photo_spin.setToolTip(
+            "Quanto dura cada foto ao entrar na timeline; depois, é só arrastar as bordas do clipe"
+        )
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(QLabel("Duração de cada foto"))
+        row.addWidget(self.photo_spin)
+        row.addStretch()
+        self.photo_row = QWidget()
+        self.photo_row.setLayout(row)
+        self.photo_row.hide()
+        layout.addWidget(self.photo_row)
+
         self._thumbnails: dict[str, QIcon] = {}
         self._missing: set[str] = set()
         self._shown: tuple | None = None  # evita reconstruir a lista a cada edição
@@ -81,6 +104,7 @@ class MediaPanel(QWidget):
         self.media_list.setViewMode(QListWidget.ViewMode.IconMode)
         self.media_list.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.media_list.setMovement(QListWidget.Movement.Static)
+        self.media_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         self.media_list.setIconSize(THUMBNAIL_SIZE)
         self.media_list.setGridSize(CELL_SIZE)
         self.media_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
@@ -89,6 +113,7 @@ class MediaPanel(QWidget):
         self.media_list.currentItemChanged.connect(
             lambda current, _previous: self.add_button.setEnabled(current is not None)
         )
+        self.media_list.itemSelectionChanged.connect(self._on_selection_changed)
         add_action = QAction("Adicionar à timeline", self.media_list)
         add_action.triggered.connect(self._on_add_selected)
         self.media_list.addAction(add_action)
@@ -105,8 +130,9 @@ class MediaPanel(QWidget):
         selected = self.selected_media_id()
         self.media_list.clear()
         for source in media:
-            duration = format_duration(source.info.duration)
-            item = QListWidgetItem(f"{source.display_name}\n{duration}")
+            detail = "Foto" if source.info.is_photo else format_duration(source.info.duration)
+            item = QListWidgetItem(f"{source.display_name}\n{detail}")
+            item.setData(_IS_PHOTO, source.info.is_photo)
             item.setData(Qt.ItemDataRole.UserRole, source.media_id)
             item.setToolTip(f"{source.path}\n{describe_media(source.info)}")
             icon = self._thumbnails.get(source.media_id)
@@ -175,12 +201,27 @@ class MediaPanel(QWidget):
         item = self.media_list.currentItem()
         return None if item is None else item.data(Qt.ItemDataRole.UserRole)
 
+    def selected_media_ids(self) -> list[str]:
+        """Na ordem da lista (Ctrl ou Shift marcam várias)."""
+        items = sorted(self.media_list.selectedItems(), key=self.media_list.row)
+        return [item.data(Qt.ItemDataRole.UserRole) for item in items]
+
+    def _on_selection_changed(self) -> None:
+        items = self.media_list.selectedItems()
+        self.photo_row.setVisible(any(item.data(_IS_PHOTO) for item in items))
+        # Ctrl+A marca todas sem que nenhuma seja a atual
+        self.add_button.setEnabled(bool(items) or self.media_list.currentItem() is not None)
+
     def _on_add_selected(self) -> None:
+        chosen = self.selected_media_ids()
         media_id = self.selected_media_id()
-        if media_id is not None:
+        if len(chosen) > 1:
+            self.add_many_requested.emit(chosen)
+        elif media_id is not None:
             self.add_to_timeline_requested.emit(media_id)
 
     def _on_remove_selected(self) -> None:
-        media_id = self.selected_media_id()
-        if media_id is not None:
-            self.remove_requested.emit(media_id)
+        current = self.selected_media_id()
+        chosen = self.selected_media_ids() or [current] * (current is not None)
+        if chosen:
+            self.remove_requested.emit(chosen)

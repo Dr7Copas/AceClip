@@ -117,7 +117,7 @@ def test_stream_duration_used_when_file_has_none():
 
 @pytest.mark.parametrize("name", ["png_pipe", "image2", "gif", "webp_pipe"])
 def test_images_are_rejected(name):
-    with pytest.raises(MediaProbeError, match="Imagens"):
+    with pytest.raises(MediaProbeError, match="JPG ou PNG"):
         parse(video(), format_name=name)
 
 

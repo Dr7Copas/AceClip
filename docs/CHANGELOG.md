@@ -2,6 +2,15 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.14 (Fotos como clipes)
+- **Importar mídia** aceita fotos **JPG, PNG, WebP e BMP**, reconhecidas pelo conteúdo (um PNG chamado `.jpg` abre). As do celular entram em pé.
+- Na timeline, uma foto é um clipe comum: aparar, dividir, enquadramento e zoom com keyframes, cor, efeitos, fades e transições. Entra com 5 s, depois da última imagem da trilha de vídeo, e as bordas esticam para os dois lados.
+- Várias mídias de uma vez: marque com Ctrl, Shift ou Ctrl+A e clique em Adicionar. Entram na ordem da lista, num só desfazer. O campo **Duração de cada foto** aparece quando há fotos marcadas. Remover também vale para várias.
+- No play, a foto aparece nos trechos preparados; enquanto não ficam prontos, ou com "Efeitos ao tocar" desligado, aparece sem efeitos.
+- Em **Sobreposições**, o botão Vídeo… não oferece mais GIF (nunca foi aceito) e recusa fotos, apontando para Imagem….
+- Medido: 24 fotos de 24 megapixels, 24 s em 1080p30, exportadas em 22 s, com pico de 1,9 GB de memória.
+- Limites: GIF, HEIC e AVIF são recusados (converta para JPG ou PNG). O perfil de cor da foto (ex.: Display P3 do iPhone) é ignorado. As partes transparentes ficam pretas; para pôr uma imagem sobre o vídeo, use Sobreposições.
+
 ### Fase 9 — Etapa 9.13 (Efeitos nos clipes e vídeos por cima)
 - No painel do clipe, seção **Efeitos**: **Tremida**, **Glitch**, **VHS**, **Desfoque**, **Vinheta** e **Tabela de cores (.cube)**, cada um com força e keyframes, no clipe ou em todos da trilha. Nada entra sozinho, e cada mudança é um passo de desfazer.
 - Aba **Sobreposições**, botão **Vídeo…**: põe um vídeo por cima do projeto, transparente (WebM VP8/VP9, MOV ProRes 4444, QuickTime RLE ou PNG) ou de fundo preto, com **Somar a luz**. Dá para escolher o tempo, o ponto do arquivo, repetir, cobrir a tela, posição, tamanho e opacidade.

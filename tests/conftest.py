@@ -40,6 +40,7 @@ class FakeProber:
 
     def probe(self, path, check_cancelled=None):
         from app.domain.media import (
+            PHOTO_DURATION,
             AudioStreamInfo,
             MediaFingerprint,
             MediaInfo,
@@ -57,6 +58,11 @@ class FakeProber:
                     check_cancelled()
         if "ruim" in path.name:
             raise MediaProbeError("Arquivo corrompido.", path)
+        if path.suffix in (".jpg", ".png"):
+            photo = VideoStreamInfo(0, "mjpeg", 4000, 3000, still=True)
+            return MediaSource(
+                new_media_id(), path, MediaFingerprint(1, 1), MediaInfo(PHOTO_DURATION, photo)
+            )
         info = MediaInfo(
             75,
             None if path.suffix == ".mp3" else VideoStreamInfo(0, "h264", 1920, 1080),

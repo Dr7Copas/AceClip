@@ -47,8 +47,9 @@ def render_preview(
     plan: RenderPlan,
     folder: Path,
     check_cancelled: CancelCheck | None = None,
+    matrix: str | None = None,
 ) -> Path:
-    inputs, filters, _ = build_graph(plan)
+    inputs, filters, _ = build_graph(plan, matrix)
     filters += f";\n[video]tpad=stop={TAIL_FRAMES}:stop_mode=clone[out]"
     target = folder / f"{plan_key(plan, inputs, filters, ENCODING)}.mp4"
     with contextlib.suppress(OSError):

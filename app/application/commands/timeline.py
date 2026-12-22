@@ -10,7 +10,7 @@ from datetime import datetime
 from fractions import Fraction
 from typing import ClassVar, Protocol
 
-from app.domain.media import MediaSource
+from app.domain.media import PHOTO_START, MediaSource
 from app.domain.project import AceClipProject, FrameRate
 from app.domain.project.project import utc_now
 from app.domain.timeline import (
@@ -44,6 +44,8 @@ from app.domain.timeline import (
 from app.domain.timeline.track_transitions import TrackTransitions, set_track_transitions
 from app.domain.timing import Rounding, seconds_to_frames
 
+PHOTO_SECONDS = 5  # quanto dura uma foto nova
+
 
 class TimelineCommand(Protocol):
     label: ClassVar[str]  # nome da ação, mostrado em desfazer/refazer
@@ -73,12 +75,14 @@ class AddMediaToTimeline:
     media_id: str
     start: int | None = None
     source_in: Fraction = Fraction(0)
-    duration: int | None = None  # None = o máximo que cabe na mídia
+    duration: int | None = None  # None = o máximo que cabe na mídia; foto, 5 s
 
     def apply(self, project: AceClipProject) -> Timeline:
         source = project.media_by_id.get(self.media_id)
         if source is None:
             raise TimelineError("Mídia não encontrada no projeto")
+        if source.info.is_photo:
+            return self._photo(source, project)
         start = project.timeline.duration if self.start is None else self.start
         duration = self._duration(source, project)
         streams = [(TrackKind.AUDIO, stream.index) for stream in source.info.audio]
@@ -102,6 +106,22 @@ class AddMediaToTimeline:
             )  # fmt: skip
             entries.append((of_kind[position].track_id, clip))
         return add_clips(Timeline(tuple(tracks)), entries)
+
+    def _photo(self, source: MediaSource, project: AceClipProject) -> Timeline:
+        """Sem ``start``, depois da última imagem da trilha de vídeo, e não do último som: a
+        música costuma ser mais comprida que as fotos."""
+        tracks = project.timeline.tracks
+        track = next((t for t in tracks if t.kind is TrackKind.VIDEO and not t.locked), None)
+        if track is None:
+            track = Track(new_id(), TrackKind.VIDEO)
+            tracks = (*tracks, track)
+        start = self.start
+        if start is None:
+            start = max((clip.end for clip in track.clips), default=0)
+        whole = seconds_to_frames(Fraction(PHOTO_SECONDS), project.frame_rate, Rounding.NEAREST)
+        clip = Clip(new_id(), source.media_id, TrackKind.VIDEO, source.info.video.index, start,
+                    self.duration or whole, self.source_in or PHOTO_START)  # fmt: skip
+        return add_clips(Timeline(tuple(tracks)), [(track.track_id, clip)])
 
     def _duration(self, source: MediaSource, project: AceClipProject) -> int:
         available = max_duration_frames(source, self.source_in, project.frame_rate)
@@ -163,13 +183,15 @@ class AddAudioAtCursor:
 
 
 def add_media_command(
-    project: AceClipProject, media_id: str, cursor: int
+    project: "AceClipProject | _Draft", media_id: str, cursor: int, photo_frames: int | None = None
 ) -> "AddMediaToTimeline | AddAudioAtCursor":
     """ "Adicionar à timeline": arquivo só de áudio com a timeline já em uso vai para o
     cursor numa trilha livre (música embaixo do vídeo); o resto vai para o fim."""
     source = project.media_by_id.get(media_id)
     if source is not None and source.info.video is None and project.timeline.has_clips:
         return AddAudioAtCursor(media_id, cursor)
+    if source is not None and source.info.is_photo:
+        return AddMediaToTimeline(media_id, duration=photo_frames)
     return AddMediaToTimeline(media_id)
 
 
@@ -180,6 +202,24 @@ class _Draft:
     timeline: Timeline
     media_by_id: dict[str, MediaSource]
     frame_rate: FrameRate
+
+
+@dataclass(frozen=True)
+class AddManyToTimeline:
+    """Várias mídias em ordem, com a regra de ``add_media_command``: um só desfazer."""
+
+    label: ClassVar[str] = "adicionar à timeline"
+
+    media_ids: tuple[str, ...]
+    cursor: int
+    photo_frames: int | None = None  # quanto dura cada foto
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        draft = _Draft(project.timeline, project.media_by_id, project.frame_rate)
+        for media_id in self.media_ids:
+            command = add_media_command(draft, media_id, self.cursor, self.photo_frames)
+            draft = replace(draft, timeline=command.apply(draft))
+        return draft.timeline
 
 
 @dataclass(frozen=True)

@@ -488,7 +488,9 @@ class TimelineWidget(QWidget):
     def _paint_strip(self, painter, clip: Clip, source, rect: QRect, visible: QRect) -> None:
         """Quadros lado a lado; no máximo ``MAX_STRIP_FRAMES`` por clipe em qualquer zoom."""
         height = rect.height() - 2
-        width = max(8, round(height * 16 / 9))
+        photo = source.info.is_photo
+        wide, tall = source.info.video.display_size if photo else (16, 9)
+        width = max(8, round(height * min(3, max(1 / 3, wide / tall))))
         count = max(1, min(MAX_STRIP_FRAMES, rect.width() // width))
         spacing = rect.width() / count
         last_second = max(0, int(source.info.duration) - 1)
@@ -500,7 +502,7 @@ class TimelineWidget(QWidget):
                 continue
             # segundos inteiros: o mesmo quadro serve em vários zooms (cache)
             second = min(last_second, round(origin + (left + width / 2 - rect.left()) * per_pixel))
-            pixmap = self.visuals.frame(source, max(0, second))
+            pixmap = self.visuals.frame(source, 0 if photo else max(0, second))
             if pixmap is not None:
                 painter.drawPixmap(tile, pixmap)
 

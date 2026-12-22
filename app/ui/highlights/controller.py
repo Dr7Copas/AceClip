@@ -204,7 +204,8 @@ class HighlightsController(QObject):
         document = self._workspace.document
         if document is None or media_id is None:
             return None
-        return document.project.media_by_id.get(media_id)
+        source = document.project.media_by_id.get(media_id)
+        return None if source is None or source.info.is_photo else source
 
     def _end(self) -> None:
         self._task = None

@@ -2,7 +2,9 @@
 
 Critérios (verificados com gravações reais e arquivos gerados):
 - taxa variável: a taxa média difere da nominal em mais de 0,1%, ou não é informada;
-- capa de álbum (``attached_pic``) não conta como vídeo; imagens são recusadas;
+- capa de álbum (``attached_pic``) não conta como vídeo;
+- foto (JPG, PNG, WebP e BMP) é reconhecida pelo conteúdo; o giro da câmera (EXIF) só aparece
+  no quadro, então ele é lido também. GIF e outras imagens são recusados;
 - em MKV/WebM a duração só existe no nível do arquivo.
 """
 
@@ -10,12 +12,14 @@ import json
 import logging
 import os
 from collections.abc import Mapping
+from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
 from app.domain.errors import DomainValidationError
 from app.domain.media import (
+    PHOTO_DURATION,
     AudioStreamInfo,
     MediaFingerprint,
     MediaInfo,
@@ -25,6 +29,7 @@ from app.domain.media import (
     new_media_id,
 )
 from app.domain.project import FrameRate
+from app.infrastructure.ffmpeg.photos import photo_reader
 from app.infrastructure.ffmpeg.process import (
     CancelCheck,
     CommandError,
@@ -36,6 +41,9 @@ PROBE_TIMEOUT_SECONDS = 30.0
 VFR_TOLERANCE = Fraction(1, 1000)
 _IMAGE_FORMATS = frozenset({"image2", "gif"})  # além de "*_pipe" (png_pipe, webp_pipe...)
 
+_PHONE_IMAGES = frozenset({".heic", ".heif", ".avif"})
+
+_IMAGE = "Este tipo de imagem não é aceito: converta para JPG ou PNG."
 _INVALID = "Não é um vídeo ou áudio válido, ou o arquivo está corrompido."
 
 _logger = logging.getLogger(__name__)
@@ -55,15 +63,24 @@ class FFprobeMediaProber:
     def probe(self, path: Path, check_cancelled: CancelCheck | None = None) -> MediaSource:
         path = Path(os.path.abspath(path))
         fingerprint = _fingerprint(path)
-        document = self._run(path, check_cancelled)
         try:
-            info = parse_media_info(document, path)
+            reader = photo_reader(path)
+        except OSError as error:
+            raise MediaProbeError(
+                f"Não foi possível ler o arquivo: {error.strerror or error}", path
+            ) from error
+        document = self._run(path, check_cancelled, reader)
+        try:
+            info = (parse_photo_info if reader else parse_media_info)(document, path)
             return MediaSource(new_media_id(), path, fingerprint, info)
         except DomainValidationError as error:
             _logger.warning("Metadados inválidos em %s: %s", path, error)
             raise MediaProbeError(_INVALID, path) from error
 
-    def _run(self, path: Path, check_cancelled: CancelCheck | None) -> Mapping[str, Any]:
+    def _run(
+        self, path: Path, check_cancelled: CancelCheck | None, reader: str | None
+    ) -> Mapping[str, Any]:
+        photo = ["-f", reader, "-show_frames", "-read_intervals", "%+#1"] if reader else []
         args = [
             str(self._ffprobe),
             "-v", "error",
@@ -71,6 +88,7 @@ class FFprobeMediaProber:
             "-of", "json",
             "-show_format",
             "-show_streams",
+            *photo,
             str(path),
         ]  # fmt: skip
         try:
@@ -106,7 +124,9 @@ def parse_media_info(document: Mapping[str, Any], path: Path) -> MediaInfo:
     file_format = document.get("format") or {}
     names = str(file_format.get("format_name", "")).split(",")
     if any(name in _IMAGE_FORMATS or name.endswith("_pipe") for name in names):
-        raise MediaProbeError("Imagens ainda não são suportadas; escolha um vídeo ou áudio.", path)
+        raise MediaProbeError(_IMAGE, path)
+    if path.suffix.lower() in _PHONE_IMAGES:  # abre como vídeo de um ladrilho só da foto
+        raise MediaProbeError(_IMAGE, path)
 
     streams = document.get("streams") or []
     video = next(
@@ -136,6 +156,17 @@ def parse_media_info(document: Mapping[str, Any], path: Path) -> MediaInfo:
             "Não foi possível determinar a duração (a gravação pode estar incompleta).", path
         )
     return MediaInfo(duration, video, audio)
+
+
+def parse_photo_info(document: Mapping[str, Any], path: Path) -> MediaInfo:
+    video = next((v for v in map(_video, document.get("streams") or []) if v is not None), None)
+    frames = document.get("frames") or []
+    if video is None or not frames:
+        raise MediaProbeError("Não foi possível abrir a foto: o arquivo está corrompido.", path)
+    video = replace(
+        video, frame_rate=None, variable_frame_rate=False, rotation=_rotation(frames[0]), still=True
+    )
+    return MediaInfo(PHOTO_DURATION, video)
 
 
 def _video(stream: Mapping[str, Any]) -> VideoStreamInfo | None:

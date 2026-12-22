@@ -144,6 +144,10 @@ class Overlay:
         """O vídeo por cima precisa ter imagem a partir de ``source_in``."""
         if source.info.video is None:
             raise DomainValidationError(f"{source.display_name} não tem imagem")
+        if source.info.is_photo:
+            raise DomainValidationError(
+                f"{source.display_name} é uma foto: use Imagem… nas Sobreposições"
+            )
         if self.source_in >= source.info.duration:
             raise DomainValidationError(f"O vídeo por cima passa do fim de {source.display_name}")
 

@@ -1,5 +1,7 @@
 from app.domain.media.errors import MediaProbeError, ThumbnailError
 from app.domain.media.source import (
+    PHOTO_DURATION,
+    PHOTO_START,
     ROTATIONS,
     AudioStreamInfo,
     MediaFingerprint,
@@ -10,6 +12,8 @@ from app.domain.media.source import (
 )
 
 __all__ = [
+    "PHOTO_DURATION",
+    "PHOTO_START",
     "ROTATIONS",
     "AudioStreamInfo",
     "MediaFingerprint",

@@ -61,8 +61,11 @@ def format_duration(seconds: Fraction) -> str:
 
 def describe_media(info: MediaInfo) -> str:
     """Resumo de uma linha, ex.: ``1:19 · 1920×1080 · 30 fps · áudio estéreo``."""
-    parts = [format_duration(info.duration)]
     video = info.video
+    if info.is_photo:
+        width, height = video.display_size
+        return f"Foto · {width}×{height}"
+    parts = [format_duration(info.duration)]
     if video is not None:
         width, height = video.display_size
         parts.append(f"{width}×{height}")

@@ -33,6 +33,11 @@ class PreviewSource:
     fade_out: int = 0
     duration: int = 0
 
+    @property
+    def is_photo(self) -> bool:
+        """O player não abre fotos: a imagem vem do trecho preparado."""
+        return self.has_picture and self.media.info.is_photo
+
     def seconds_at(self, frame: int, frame_rate: FrameRate) -> Fraction:
         elapsed = frames_to_seconds(max(0, frame - self.clip_start), frame_rate)
         return self.source_in + elapsed * self.speed

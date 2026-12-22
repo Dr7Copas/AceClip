@@ -55,7 +55,9 @@ class MediaImportController(QObject):
         if not self.can_import or document is None:
             return
         project_dir = document.path.parent if document.path else None
-        paths = self._prompts.choose_media_files(self._last_dir or project_dir)
+        paths = self._prompts.choose_media_files(
+            self._last_dir or project_dir, "Importar mídia", "import"
+        )
         if not paths or self._workspace.document is not document:
             return
         self.import_paths(paths)

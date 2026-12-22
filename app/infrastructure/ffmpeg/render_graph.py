@@ -22,6 +22,13 @@ from app.infrastructure.ffmpeg.effect_graph import EffectScene, canvas_chain, lu
 from app.infrastructure.ffmpeg.encoders import PROCESSOR, VideoEncoder
 from app.infrastructure.ffmpeg.graph_time import seconds_text as _seconds
 from app.infrastructure.ffmpeg.overlay_graph import overlay_chains, picture_input
+from app.infrastructure.ffmpeg.photos import (
+    DEFAULT_MATRIX,
+    has_photos,
+    is_photo,
+    photo_chain,
+    photo_input,
+)
 from app.infrastructure.ffmpeg.render_parts import overlapping
 from app.infrastructure.ffmpeg.transition_graph import transition_chain
 
@@ -36,13 +43,23 @@ CAPTIONS_FILE = "legendas.ass"
 FONTS_FOLDER = "fontes"
 
 
-def build_graph(plan: RenderPlan) -> tuple[list[list[str]], str, bool]:
-    """Devolve (argumentos de cada entrada, texto do grafo, se há áudio)."""
+def build_graph(plan: RenderPlan, matrix: str | None = None) -> tuple[list[list[str]], str, bool]:
+    """Devolve (argumentos de cada entrada, texto do grafo, se há áudio).
+
+    ``matrix``: num projeto com fotos, a matriz de cor das fotos (``MatrixReader``),
+    a mesma em todas as partes; sem fotos, ``None``."""
+    if matrix is None and has_photos(plan):
+        matrix = DEFAULT_MATRIX
     inputs: list[list[str]] = []
     chains: list[str] = []
     rate = f"{plan.frame_rate.numerator}/{plan.frame_rate.denominator}"
 
-    def add_input(piece_path: Path, start: Fraction, duration: Fraction) -> int:
+    def add_input(
+        piece_path: Path, start: Fraction, duration: Fraction, photo: str | None = None
+    ) -> int:
+        if photo is not None:  # codec de uma foto: um quadro só, sem instante a buscar
+            inputs.append(photo_input(piece_path, photo))
+            return len(inputs) - 1
         seek, length = _seconds(start), _seconds(duration + _SEEK_MARGIN)
         inputs.append(
             ["-protocol_whitelist", "file", "-ss", seek, "-t", length, "-i", str(piece_path)]
@@ -54,7 +71,9 @@ def build_graph(plan: RenderPlan) -> tuple[list[list[str]], str, bool]:
         label = f"v{number}"
         if isinstance(segment, TransitionSegment):
             for side, piece in (("a", segment.left), ("b", segment.right)):
-                chains.append(_video_chain(plan, piece, rate, add_input) + f"[{label}{side}]")
+                chains.append(
+                    _video_chain(plan, piece, rate, add_input, matrix) + f"[{label}{side}]"
+                )
             chains.append(
                 transition_chain(
                     segment.kind,
@@ -66,7 +85,7 @@ def build_graph(plan: RenderPlan) -> tuple[list[list[str]], str, bool]:
                 )
             )
         else:
-            chains.append(_video_chain(plan, segment, rate, add_input) + f"[{label}]")
+            chains.append(_video_chain(plan, segment, rate, add_input, matrix) + f"[{label}]")
         video_labels.append(f"[{label}]")
     layered = plan.burns_text or plan.picture_overlays
     joined = "[base]" if layered else "[video]"
@@ -141,23 +160,32 @@ def build_audio_window(plan: RenderPlan, start: int, end: int) -> tuple[list[lis
     return inputs, ";\n".join(chains)
 
 
-def _video_chain(plan: RenderPlan, segment: VideoSegment, rate: str, add_input: Callable) -> str:
+def _video_chain(
+    plan: RenderPlan, segment: VideoSegment, rate: str, add_input: Callable, matrix: str | None
+) -> str:
     finish = f"setsar=1,format=yuv420p,trim=end_frame={segment.frames},setpts=PTS-STARTPTS"
     if segment.media is None:
         seconds = _seconds(segment.frames / plan.frame_rate.as_fraction() + _SEEK_MARGIN)
         return f"color=c=black:s={plan.width}x{plan.height}:r={rate}:d={seconds},{finish}"
     duration = segment.frames / plan.frame_rate.as_fraction() * segment.speed
-    index = add_input(segment.media.path, segment.source_start, duration)
-    stream = segment.media.info.video.index
-    scene = _scene(plan, segment, index)
-    if segment.framed:
-        return _framed_chain(plan, segment, rate, index, stream, finish, scene)
-    return (
-        f"[{index}:{stream}]"
+    video = segment.media.info.video
+    photo = video.codec_name if is_photo(segment) else None
+    index = add_input(segment.media.path, segment.source_start, duration, photo)
+    source = f"[{index}:{video.index}]"
+    if photo is not None:
+        source += photo_chain(plan, segment, matrix)
+    else:
         # fps converte taxa variável; tpad repete o último quadro se o vídeo acabar antes.
         # velocidade antes do fps: os tempos encolhem/esticam e o fps repõe os quadros.
-        f"setpts=(PTS-STARTPTS){_slower(segment.speed)},fps={rate},"
-        f"tpad=stop={segment.frames}:stop_mode=clone,"
+        source += (
+            f"setpts=(PTS-STARTPTS){_slower(segment.speed)},fps={rate},"
+            f"tpad=stop={segment.frames}:stop_mode=clone,"
+        )
+    scene = _scene(plan, segment, index)
+    if segment.framed:
+        return _framed_chain(plan, segment, rate, index, source, finish, scene)
+    return (
+        f"{source}"
         f"scale={plan.width}:{plan.height}:force_original_aspect_ratio=decrease:"
         "force_divisible_by=2:out_range=tv,"
         # cor antes das bordas (as barras pretas continuam pretas) e antes do fade (que
@@ -174,17 +202,17 @@ def _framed_chain(
     segment: VideoSegment,
     rate: str,
     index: int,
-    stream: int,
+    source: str,
     finish: str,
     scene: EffectScene,
 ) -> str:
     """Zoom e posição: a imagem é escalada (encaixe × zoom) e sobreposta numa tela preta,
     com o ponto de foco no centro. Cor antes da escala (as bordas continuam pretas; o ``eq``
     não precisa lidar com tamanho variável); fade depois (a tela inteira vai ao preto)."""
-    source = _source_time(segment.source_start, segment.speed)
+    time = _source_time(segment.source_start, segment.speed)
     start, end = segment.source_start, _source_end(plan, segment)
     zoom, focus_x, focus_y = (
-        _expression(AnimatedValue(base, keys).within(start, end), source)
+        _expression(AnimatedValue(base, keys).within(start, end), time)
         for base, keys in (
             (segment.zoom, segment.zoom_keys),
             (segment.focus_x, segment.focus_x_keys),
@@ -199,9 +227,7 @@ def _framed_chain(
     seconds = _seconds(segment.frames / plan.frame_rate.as_fraction() + _SEEK_MARGIN)
     each_frame = ":eval=frame" if animated else ""
     return (
-        f"[{index}:{stream}]"
-        f"setpts=(PTS-STARTPTS){_slower(segment.speed)},fps={rate},"
-        f"tpad=stop={segment.frames}:stop_mode=clone,"
+        f"{source}"
         f"{_color(plan, segment)}{lut_chain(segment.effects, scene)}"
         f"scale=w='{width}':h='{height}'{each_frame}:out_range=tv,setsar=1[fg{index}];\n"
         f"color=c=black:s={plan.width}x{plan.height}:r={rate}:d={seconds}[bg{index}];\n"

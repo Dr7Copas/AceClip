@@ -135,6 +135,9 @@ class OverlaysController(QObject):
         if source.info.video is None:
             self.panel.set_status(f"{source.display_name}: este arquivo não tem imagem.")
             return False
+        if source.info.is_photo:
+            self.panel.set_status(f"{source.display_name} é uma foto: use o botão Imagem….")
+            return False
         project = self._workspace.document.project
         start, _end = self._window()
         overlay = Overlay(

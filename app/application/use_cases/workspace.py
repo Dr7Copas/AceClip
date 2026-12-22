@@ -200,18 +200,29 @@ class Workspace:
         return added, skipped
 
     def remove_media(self, media_id: str) -> bool:
+        return self.remove_many_media([media_id])
+
+    def remove_many_media(self, media_ids: list[str]) -> bool:
+        """Tira as que não estão em uso, num só desfazer; um aviso só para as que ficaram."""
         document = self._document
         if document is None:
             return False
         before = document.project.state()
-        try:
-            document.project.remove_media(media_id)
-        except DomainValidationError as error:
-            self._prompts.show_error("Remover mídia", str(error))
-            return False
-        self.history.record("remover mídia", before)
-        self._notify()
-        return True
+        refused: list[str] = []
+        for media_id in media_ids:
+            try:
+                document.project.remove_media(media_id)
+            except DomainValidationError as error:
+                refused.append(str(error))
+        if len(refused) < len(media_ids):
+            self.history.record("remover mídia", before)
+            self._notify()
+        if refused:
+            message = refused[0]
+            if len(media_ids) > 1:
+                message = f"{len(refused)} de {len(media_ids)} mídias ficaram. {message}"
+            self._prompts.show_error("Remover mídia", message)
+        return not refused
 
     # --- timeline ---
     def run_timeline(self, command: TimelineCommand) -> bool:

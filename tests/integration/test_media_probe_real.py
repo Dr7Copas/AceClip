@@ -111,10 +111,17 @@ def test_audio_only_with_cover_art(make, prober):
 
 
 @pytest.mark.parametrize("name", ["imagem.png", "imagem.jpg"])
-def test_images_rejected(make, prober, name):
+def test_photos_are_recognized(make, prober, name):
+    info = prober.probe(make(name, *lavfi(VIDEO), "-frames:v", "1")).info
+
+    assert info.is_photo and info.video.frame_rate is None and not info.has_audio
+
+
+@pytest.mark.parametrize("name", ["imagem.gif", "imagem.tiff"])
+def test_other_images_are_rejected(make, prober, name):
     path = make(name, *lavfi(VIDEO), "-frames:v", "1")
 
-    with pytest.raises(MediaProbeError, match="Imagens"):
+    with pytest.raises(MediaProbeError, match="JPG ou PNG"):
         prober.probe(path)
 
 

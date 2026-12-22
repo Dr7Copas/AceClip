@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.application.commands.timeline import (
+    AddManyToTimeline,
     SetAnimation,
     SetColor,
     SetFades,
@@ -79,6 +80,7 @@ from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.captions import LiveCaptions
 from app.ui.preview.effects_wiring import build_effect_preview
 from app.ui.preview.exact import ExactFrames
+from app.ui.preview.photos import PhotoPictures
 from app.ui.preview.video_lane import VideoLane
 from app.ui.project_io import ProjectIo
 from app.ui.quick_cuts import QuickCuts
@@ -400,6 +402,9 @@ class MainWindow(QMainWindow):
 
     def _connect_exact_frames(self, folder: Path | None) -> None:
         """Sem pasta de cache (testes simples), o preview fica só com o player."""
+        self.photos = PhotoPictures(self._thumbnail_runner, self)
+        self.preview.state_changed.connect(self.photos.update)
+        self.photos.changed.connect(self.editor_screen.preview_panel.show_photo)
         if folder is None:
             return
         self.exact_frames = ExactFrames(self._export, self._thumbnail_runner, folder, self)
@@ -591,16 +596,31 @@ class MainWindow(QMainWindow):
         panel = self.editor_screen.media_panel
         panel.import_requested.connect(self.import_media)
         panel.cancel_requested.connect(self.cancel_import)
-        panel.remove_requested.connect(self.workspace.remove_media)
+        panel.remove_requested.connect(self.workspace.remove_many_media)
         self._connect_properties()
         panel.add_to_timeline_requested.connect(self.add_to_timeline)
+        panel.add_many_requested.connect(self.add_many_to_timeline)
         self.editor_screen.timeline_panel.command_requested.connect(self.workspace.run_timeline)
 
     def add_to_timeline(self, media_id: str) -> None:
         document = self.workspace.document
         if document is not None:
             playhead = self.editor_screen.timeline_panel.view.playhead
-            self.workspace.run_timeline(add_media_command(document.project, media_id, playhead))
+            self.workspace.run_timeline(
+                add_media_command(document.project, media_id, playhead, self._photo_frames())
+            )
+
+    def add_many_to_timeline(self, media_ids: list[str]) -> None:
+        if self.workspace.document is not None:
+            playhead = self.editor_screen.timeline_panel.view.playhead
+            self.workspace.run_timeline(
+                AddManyToTimeline(tuple(media_ids), playhead, self._photo_frames())
+            )
+
+    def _photo_frames(self) -> int:
+        seconds = self.editor_screen.media_panel.photo_spin.value()
+        rate = self.workspace.document.project.frame_rate
+        return max(1, round(seconds * rate.as_float()))
 
     # --- importação ---
     def import_media(self) -> None:

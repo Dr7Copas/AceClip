@@ -23,8 +23,8 @@ from app.ui.automation.voice_dialog import spin_box
 
 HINT = (
     "Os trechos em dourado na timeline são onde a imagem se mexe. O efeito aparece com o vídeo "
-    "pausado e na exportação, ainda não durante o play. Corte os vídeos antes: cortes novos só "
-    "ganham efeito se você refizer com “Substituir” marcado."
+    "pausado e na exportação, ainda não durante o play. Corte os vídeos e mude o formato do "
+    "projeto antes; se mudar depois, refaça com “Substituir” marcado."
 )
 
 
@@ -95,7 +95,8 @@ class MotionDialog(QDialog):
 
         self.replace_animated = QCheckBox("Substituir enquadramentos que já têm keyframes")
         self.replace_animated.setToolTip(
-            "Desmarcado, esses clipes ficam como estão. Marque para refazer um ajuste anterior."
+            "Desmarcado, esses clipes ficam como estão. Marque para refazer um ajuste "
+            "anterior: tira também o zoom e o foco animados à mão nessa trilha."
         )
         layout.addWidget(self.replace_animated)
         self.progress = QProgressBar()

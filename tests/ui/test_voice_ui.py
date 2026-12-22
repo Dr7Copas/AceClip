@@ -71,6 +71,7 @@ def test_lower_the_music_undo_and_return_to_fixed(qtbot, with_music, waves):
     assert not dialog.apply_button.isEnabled() and "já animado" in dialog.result.text()
     dialog.remove_button.click()
     assert timeline(window) == before and window.voice_mix.dialog is None
+    assert window.undo_action.text() == "&Desfazer: voltar ao volume fixo"
     window.undo_action.trigger()
     assert timeline(window) == after
 

@@ -20,6 +20,7 @@ NO_VIDEO = "Coloque um vídeo na timeline antes."
 class MotionController(TimelineAutomation):
     READ_TITLE = "Ler áudio para zoom e tremida"
     LABEL = "zoom e tremida"
+    REMOVE_LABEL = "voltar ao enquadramento fixo"
 
     def _create(self, project: AceClipProject) -> MotionDialog | None:
         videos = video_track_options(project.timeline)
@@ -61,6 +62,9 @@ def _summary(result: AutoMotion) -> str:
         ]
     else:
         parts = ["Nenhum momento encontrado."] if not result.skipped else []
+    if result.crowded:
+        crowded = "1 corte ficou" if result.crowded == 1 else f"{result.crowded} cortes ficaram"
+        parts.append(f"{crowded} sem efeito pelo tempo mínimo entre efeitos.")
     if result.limited:
         parts.append(f"Em {result.limited}, o zoom parou no máximo de 400%.")
     if result.skipped:

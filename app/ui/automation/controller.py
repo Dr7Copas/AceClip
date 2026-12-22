@@ -27,7 +27,8 @@ class TimelineAutomation(QObject):
 
     applied = Signal(str)  # mensagem do que foi feito
     READ_TITLE = ""
-    LABEL = ""  # nome no Desfazer
+    LABEL = ""  # nomes no Desfazer
+    REMOVE_LABEL = ""
 
     def __init__(
         self,
@@ -122,7 +123,7 @@ class TimelineAutomation(QObject):
             dialog.show_result("Nenhum clipe dessas trilhas tem keyframes para tirar.", False)
             return
         dialog.reject()
-        self._apply(timeline, f"tirar {self.LABEL}", message)
+        self._apply(timeline, self.REMOVE_LABEL, message)
 
     def _closed(self, accepted: int) -> None:
         dialog, result, message = self.dialog, self._result, self._message

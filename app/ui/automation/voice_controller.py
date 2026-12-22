@@ -20,6 +20,7 @@ NO_AUDIO = "Coloque na timeline um clipe com som antes."
 class VoiceMixController(TimelineAutomation):
     READ_TITLE = "Ler áudio para música e voz"
     LABEL = "música e voz"
+    REMOVE_LABEL = "voltar ao volume fixo"
 
     def _create(self, project: AceClipProject) -> VoiceDialog | None:
         tracks = mix_tracks(project)

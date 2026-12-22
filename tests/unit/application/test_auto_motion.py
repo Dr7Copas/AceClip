@@ -72,7 +72,9 @@ def test_interval_and_shake(cut):
     assert result.cuts == 2
     clip = videos(result)[2]
     assert clip.focus_x.animated and clip.focus_y.animated and clip.zoom.animated
-    assert plan_auto_motion(target, {}, plan(target, motion=motion)).cuts == 1  # 2 s
+    assert result.crowded == 0
+    apart = plan_auto_motion(target, {}, plan(target, motion=motion))  # 2 s
+    assert (apart.cuts, apart.crowded) == (1, 1)
 
 
 def test_loud_sound_lands_on_its_frame_with_speed(cut):

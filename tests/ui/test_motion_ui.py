@@ -70,6 +70,7 @@ def test_zoom_on_cuts_undo_and_return_to_fixed(qtbot, cut, waves):
     assert "já animado" in dialog.result.text() and not dialog.apply_button.isEnabled()
     dialog.remove_button.click()
     assert timeline(window) == before
+    assert window.undo_action.text() == "&Desfazer: voltar ao enquadramento fixo"
     window.undo_action.trigger()
     assert timeline(window) == after
 
@@ -87,6 +88,13 @@ def test_loud_sounds_read_the_audio_and_missing_choices_are_explained(qtbot, cut
     dialog.zoom.setChecked(False)
     dialog.shake.setChecked(False)
     wait_text(qtbot, dialog, "Marque o efeito")
+    dialog.reject()
+
+
+def test_cuts_too_close_are_counted_in_the_window(qtbot, cut):
+    cut.workspace.run_timeline(SplitClip(videos(cut)[1].clip_id, 120))
+    dialog = open_dialog(qtbot, cut)
+    assert "1 corte ficou sem efeito pelo tempo mínimo" in dialog.result.text()
     dialog.reject()
 
 

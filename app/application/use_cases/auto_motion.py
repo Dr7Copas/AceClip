@@ -55,6 +55,7 @@ class AutoMotion:
     loud: int = 0
     limited: int = 0  # efeitos em que o zoom parou no máximo
     skipped: int = 0  # clipes já animados, deixados como estavam
+    crowded: int = 0  # cortes sem efeito por estarem perto demais de outro efeito
 
 
 def video_track_options(timeline: Timeline) -> list[tuple[str, str]]:
@@ -90,7 +91,9 @@ def plan_auto_motion(
         clip = _clip_at(clips, frame)
         if clip is not None and clip.end - frame >= shortest and _size(project, clip):
             usable.append((frame, is_cut))
-    for frame, is_cut in spaced(usable, gap):
+    kept = spaced(usable, gap)
+    crowded = sum(is_cut for _frame, is_cut in set(usable) - set(kept))
+    for frame, is_cut in kept:
         clip = _clip_at(clips, frame)
         if _animated(clip) and not plan.replace_animated:
             skipped.add(clip.clip_id)
@@ -109,7 +112,7 @@ def plan_auto_motion(
             changes[clip.clip_id] = _fixed(clip)
     return AutoMotion(
         with_clips(project.timeline, changes), tuple(ranges), len(placed), counts[True],
-        counts[False], limited, len(skipped),
+        counts[False], limited, len(skipped), crowded,
     )  # fmt: skip
 
 

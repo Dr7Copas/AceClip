@@ -144,8 +144,8 @@ def video_segments(
             first,
             TransitionSegment(
                 transition.duration,
-                _segment(media[clip.media_id], clip, first, transition.duration, rate),
-                _segment(media[after.media_id], after, first, transition.duration, rate),
+                clip_segment(media[clip.media_id], clip, first, transition.duration, rate),
+                clip_segment(media[after.media_id], after, first, transition.duration, rate),
                 transition.kind.value,
                 transition.direction.value,
             ),
@@ -157,14 +157,14 @@ def video_segments(
             segments.append(
                 (start, VideoSegment(end - start))
                 if clip is None
-                else (start, _segment(media[clip.media_id], clip, start, end - start, rate))
+                else (start, clip_segment(media[clip.media_id], clip, start, end - start, rate))
             )
         if index in windows:
             segments.append(windows[index])
     return segments
 
 
-def _segment(
+def clip_segment(
     source: MediaSource, clip: Clip, start: int, frames: int, rate: FrameRate
 ) -> VideoSegment:
     """``frames`` quadros do clipe a partir do quadro ``start`` da timeline. ``start`` pode
@@ -234,7 +234,7 @@ def build_still_plan(project: AceClipProject, frame: int) -> RenderPlan | None:
     clip = clip_at(project.timeline, TrackKind.VIDEO, frame, topmost=True)
     if clip is None:  # legenda de um clipe só de áudio aparece sobre a tela preta
         return plan(VideoSegment(1), 1, 0) if showing or pictures else None
-    segment = _segment(project.media_by_id[clip.media_id], clip, frame, 1, project.frame_rate)
+    segment = clip_segment(project.media_by_id[clip.media_id], clip, frame, 1, project.frame_rate)
     different = looks_different(segment, project.resolution) or fades_at(segment, 0, 1)
     return plan(segment, 1, 0) if different or showing or pictures else None
 

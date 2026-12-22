@@ -42,9 +42,9 @@ class TransitionKind(StrEnum):
     PIXELATE = "pixelate"
     CIRCLE = "circle"  # o segundo abre num círculo do centro
     BLUR = "blur"  # desfoque horizontal
-    # formato v10 (a exportação entra na 9.11: ver ``not_rendered``)
+    # Etapa 9.11 (formato v10)
     WHIP = "whip"  # chicote
-    SPIN = "spin"
+    SPIN = "spin"  # esquerda (ou cima) = anti-horário; direita (ou baixo) = horário
     GLITCH = "glitch"
     RGB_SPLIT = "rgb_split"
     LIGHT = "light"  # faixa de luz que atravessa a tela

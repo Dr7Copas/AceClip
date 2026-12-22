@@ -57,6 +57,20 @@ class ExportService:
             return None
         return self._engine.render_preview(plan, folder, check_cancelled)
 
+    def strip(
+        self,
+        plan: RenderPlan,
+        pictures: int,
+        folder: Path,
+        check_cancelled: Callable[[], None] | None = None,
+    ) -> Path | None:
+        """Quadros espalhados do plano, lado a lado numa imagem (roda em background)."""
+        if self._engine is None:
+            return None
+        if any(not source.path.is_file() for source in plan.media_sources()):
+            return None
+        return self._engine.render_strip(plan, pictures, folder, check_cancelled)
+
     def prepare(self, project: AceClipProject, output: Path) -> tuple[RenderPlan, Path]:
         """Valida o pedido (rápido, sem tocar nos arquivos de mídia)."""
         if self._engine is None:

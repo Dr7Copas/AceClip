@@ -11,15 +11,16 @@ from pathlib import Path
 
 from app.domain.export.plan import (
     AudioPiece,
-    RenderError,
     RenderPlan,
     TransitionSegment,
     VideoSegment,
 )
 from app.domain.timeline.adjustments import AnimatedValue, Interpolation
 from app.infrastructure.ffmpeg.encoders import PROCESSOR, VideoEncoder
+from app.infrastructure.ffmpeg.graph_time import seconds_text as _seconds
 from app.infrastructure.ffmpeg.overlay_graph import image_input, overlay_chains
 from app.infrastructure.ffmpeg.render_parts import overlapping
+from app.infrastructure.ffmpeg.transition_graph import transition_chain
 
 AUDIO_RATE = 48_000
 VOLUME_BLOCK = 240  # amostras
@@ -51,11 +52,15 @@ def build_graph(plan: RenderPlan) -> tuple[list[list[str]], str, bool]:
         if isinstance(segment, TransitionSegment):
             for side, piece in (("a", segment.left), ("b", segment.right)):
                 chains.append(_video_chain(plan, piece, rate, add_input) + f"[{label}{side}]")
-            seconds = _seconds(segment.frames / plan.frame_rate.as_fraction())
             chains.append(
-                f"[{label}a][{label}b]xfade=transition={_xfade_name(segment)}:"
-                f"duration={seconds}:offset=0,trim=end_frame={segment.frames},"
-                f"setpts=PTS-STARTPTS[{label}]"
+                transition_chain(
+                    segment.kind,
+                    segment.direction,
+                    segment.frames,
+                    plan.frame_rate.as_fraction(),
+                    (plan.width, plan.height),
+                    label,
+                )
             )
         else:
             chains.append(_video_chain(plan, segment, rate, add_input) + f"[{label}]")
@@ -276,29 +281,6 @@ def _video_fades(plan: RenderPlan, segment: VideoSegment) -> str:
     return ",".join(chain) + ","
 
 
-# nomes do ``xfade`` conferidos no FFmpeg 9.1 (``ffmpeg -h filter=xfade``)
-_XFADE = {
-    "fade": "fade",
-    "fade_black": "fadeblack",
-    "flash": "fadewhite",
-    "zoom": "zoomin",
-    "pixelate": "pixelize",
-    "circle": "circleopen",
-    "blur": "hblur",
-}
-_XFADE_DIRECTIONAL = {"wipe": "wipe", "slide": "slide"}
-
-
-def _xfade_name(segment: TransitionSegment) -> str:
-    # "wipeleft" move para a esquerda (o novo entra pela direita)
-    if segment.kind in _XFADE_DIRECTIONAL:
-        return f"{_XFADE_DIRECTIONAL[segment.kind]}{segment.direction}"
-    try:
-        return _XFADE[segment.kind]
-    except KeyError:
-        raise RenderError(f"Transição desconhecida: {segment.kind}") from None
-
-
 def _slower(speed: Fraction) -> str:
     """Fator de tempo para ``setpts`` (2x de velocidade = metade do tempo)."""
     return "" if speed == 1 else f"*{speed.denominator}/{speed.numerator}"
@@ -380,12 +362,6 @@ def build_args(
         "-f", "mp4", str(output),
     ]  # fmt: skip
     return args
-
-
-def _seconds(value: Fraction) -> str:
-    """Microssegundos truncados: arredondar para cima faria o FFmpeg pular o quadro pedido."""
-    micros = value.numerator * 1_000_000 // value.denominator
-    return f"{micros // 1_000_000}.{micros % 1_000_000:06d}"
 
 
 def _samples(seconds: Fraction) -> int:

@@ -87,6 +87,7 @@ from app.ui.style import WINDOW_STYLESHEET
 from app.ui.tasks import TaskRunner
 from app.ui.timeline.visuals import ClipVisuals
 from app.ui.track_transitions import connect_track_transitions
+from app.ui.transitions.controller import TransitionSamples
 
 APP_TITLE = "AceClip"
 
@@ -398,6 +399,13 @@ class MainWindow(QMainWindow):
         self.preview.state_changed.connect(self.exact_frames.update)
         self.exact_frames.image_ready.connect(panel.show_still)
         self.exact_frames.cleared.connect(panel.clear_still)
+        self.editor_screen.inspector.transition.samples_requested.connect(
+            lambda _clip_id: self.preview.pause()
+        )
+        self.transition_samples = TransitionSamples(
+            self.editor_screen.inspector.transition, self.workspace, self._export,
+            self._thumbnail_runner, folder.with_name("preview_transitions"), self,
+        )  # fmt: skip
 
     # --- propriedades e marcadores ---
     def _connect_properties(self) -> None:

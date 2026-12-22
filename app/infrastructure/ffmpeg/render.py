@@ -190,12 +190,34 @@ class FFmpegRenderer:
         self, plan: RenderPlan, folder: Path, check_cancelled: CancelCheck | None = None
     ) -> Path:
         """Um quadro, pelo mesmo grafo da exportação (o que se vê é o que sai)."""
+        return self._picture(
+            plan,
+            f"select=eq(n\\,{plan.still_index}),"
+            "scale=w=960:h=540:force_original_aspect_ratio=decrease",
+            folder,
+            check_cancelled,
+        )
+
+    def render_strip(
+        self,
+        plan: RenderPlan,
+        pictures: int,
+        folder: Path,
+        check_cancelled: CancelCheck | None = None,
+    ) -> Path:
+        last = plan.total_frames - 1
+        wanted = [round(i * last / max(1, pictures - 1)) for i in range(pictures)]
+        if len(set(wanted)) != pictures:
+            raise RenderError("Trecho curto demais para a amostra.")
+        chosen = "+".join(f"eq(n\\,{n})" for n in wanted)
+        return self._picture(plan, f"select={chosen},tile={pictures}x1", folder, check_cancelled)
+
+    def _picture(
+        self, plan: RenderPlan, finish: str, folder: Path, check_cancelled: CancelCheck | None
+    ) -> Path:
         check_user_files(plan)
         inputs, filters, _ = build_graph(plan)
-        filters += (
-            f";\n[video]select=eq(n\\,{plan.still_index}),"
-            "scale=w=960:h=540:force_original_aspect_ratio=decrease[still]"
-        )
+        filters += f";\n[video]{finish}[still]"
         key = plan_key(plan, inputs, filters)
         target = folder / f"{key}.png"
         if target.is_file():

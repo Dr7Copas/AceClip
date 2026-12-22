@@ -2,8 +2,15 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.11 (Transições novas)
+- Seis transições novas no painel do clipe: **Chicote**, **Giro** (anti-horário ou horário), **Glitch**, **Cores separadas (RGB)**, **Luz** e **Distorção**. Com o Clarão, que já existia, são 15 tipos. Valem na exportação, no quadro pausado e com o vídeo tocando (nos trechos preparados).
+- Botão **Ver amostras…**: abre uma janela com todas as transições se mexendo, feitas com as imagens do próprio corte. Marcar uma não muda nada; **Usar neste corte** ou **Usar em todos os cortes** aplica, num passo de desfazer.
+- **Em todos os cortes** funciona com os tipos novos.
+- Medido (sintético, 1080p, 4 s com uma transição de 0,5 s): de 0,9 a 1,2 s com os tipos novos, contra 0,9 s com Esmaecer. As 15 amostras ficaram prontas em 6,5 s.
+- Limites: as amostras aparecem mesmo num corte onde a transição não cabe (o aviso vem ao aplicar) e têm duração fixa, não a do painel. O som continua cortando seco.
+
 ### Fase 9 — Etapa 9.10 (Formato novo do projeto)
-- O projeto passa a ser gravado no **formato 10**, pronto para guardar efeitos por clipe, transições novas, legendas animadas, vídeos por cima e fotos. **Nada disso aparece no app ainda**: cada recurso chega na sua etapa (9.11 a 9.14).
+- O projeto passa a ser gravado no **formato 10**, pronto para guardar efeitos por clipe, transições novas, legendas animadas, vídeos por cima e fotos. Cada recurso aparece no app na sua etapa (9.11 a 9.14).
 - Projetos antigos abrem iguais. Ao salvar por cima, o arquivo antigo fica guardado como `<nome>.v9-backup.aceclip`. O AceClip 1.0.0 não abre projetos salvos no formato novo e avisa que é preciso atualizar.
 - Corrigido: um projeto recuperado de uma queda da versão anterior era salvo no formato novo sem guardar a cópia do arquivo antigo.
 

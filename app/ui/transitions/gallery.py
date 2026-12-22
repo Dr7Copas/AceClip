@@ -1,0 +1,165 @@
+"""Janela "Amostras das transições": cada tipo se mexendo no corte escolhido. Só mostra o que
+recebe e emite pedidos; marcar uma amostra não muda o projeto."""
+
+from pathlib import Path
+
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QComboBox,
+    QDialog,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from app.domain.timeline import Direction, TransitionKind
+from app.ui.screens.transition_section import DIRECTION_CHOICES, TRANSITION_CHOICES
+from app.ui.style import MUTED_STYLE
+
+COLUMNS = 5
+PICTURE = QSize(168, 128)
+TICK_MS = 70
+REST_TICKS = 6  # parada no clipe que entra, antes de repetir
+NOTE = (
+    "Amostras feitas com as imagens deste corte. Na linha do tempo, a transição usa a duração "
+    "escolhida no painel."
+)
+NO_SAMPLE = "sem amostra"
+
+
+class TransitionGallery(QDialog):
+    direction_changed = Signal(object)  # Direction
+    use_requested = Signal(object, object)  # TransitionKind, Direction
+    use_everywhere_requested = Signal(object, object)
+
+    def __init__(
+        self,
+        kind: TransitionKind | None,
+        direction: Direction,
+        pictures: int,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Amostras das transições")
+        self._pictures = pictures
+        self._frames: dict[TransitionKind, list[QIcon]] = {}
+        self._tick = 0
+        layout = QVBoxLayout(self)
+        top = QHBoxLayout()
+        self.direction_combo = QComboBox()
+        for text, value in DIRECTION_CHOICES:
+            self.direction_combo.addItem(text, value)
+        self.direction_combo.setCurrentIndex([d for _t, d in DIRECTION_CHOICES].index(direction))
+        self.direction_combo.setToolTip(
+            "Só para as transições que têm direção. No giro: esquerda e cima são anti-horário; "
+            "direita e baixo, horário."
+        )
+        top.addWidget(QLabel("Direção"))
+        top.addWidget(self.direction_combo)
+        top.addStretch()
+        self.status_label = QLabel()
+        self.status_label.setStyleSheet(MUTED_STYLE)
+        top.addWidget(self.status_label)
+        layout.addLayout(top)
+        grid = QGridLayout()
+        layout.addLayout(grid)
+        self._group = QButtonGroup(self)
+        self.buttons: dict[TransitionKind, QToolButton] = {}
+        offered = [(text, value) for text, value in TRANSITION_CHOICES if value is not None]
+        for index, (text, value) in enumerate(offered):
+            button = QToolButton()
+            button.setText(text.split(" (")[0])
+            button.setToolTip(text)
+            button.setCheckable(True)
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            button.setIconSize(PICTURE)
+            button.setFixedSize(PICTURE.width() + 16, PICTURE.height() + 34)
+            button.setChecked(value == kind)
+            self._group.addButton(button)
+            self.buttons[value] = button
+            grid.addWidget(button, index // COLUMNS, index % COLUMNS)
+        note = QLabel(NOTE)
+        note.setStyleSheet(MUTED_STYLE)
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        bottom = QHBoxLayout()
+        bottom.addStretch()
+        self.everywhere_button = QPushButton("Usar em todos os cortes")
+        self.use_button = QPushButton("Usar neste corte")
+        self.use_button.setObjectName("primary")
+        close = QPushButton("Fechar")
+        for button in (close, self.everywhere_button, self.use_button):
+            button.setAutoDefault(False)
+            bottom.addWidget(button)
+        layout.addLayout(bottom)
+
+        self.use_button.clicked.connect(lambda: self._ask(self.use_requested))
+        self.everywhere_button.clicked.connect(lambda: self._ask(self.use_everywhere_requested))
+        close.clicked.connect(self.reject)
+        self._group.buttonToggled.connect(lambda _b, _on: self._sync())
+        self.direction_combo.currentIndexChanged.connect(
+            lambda _i: self.direction_changed.emit(self.direction())
+        )
+        self._timer = QTimer(self)
+        self._timer.setInterval(TICK_MS)
+        self._timer.timeout.connect(self.advance)
+        self._timer.start()
+        self._sync()
+
+    def direction(self) -> Direction:
+        return Direction(self.direction_combo.currentData())
+
+    def chosen(self) -> TransitionKind | None:
+        return next((kind for kind, button in self.buttons.items() if button.isChecked()), None)
+
+    def clear_sample(self, kind: TransitionKind) -> None:
+        self._frames.pop(kind, None)
+        self.buttons[kind].setIcon(QIcon())
+
+    def show_sample(self, kind: TransitionKind, strip: Path | None) -> None:
+        """``strip``: os quadros lado a lado; None = não deu para gerar."""
+        picture = QPixmap(str(strip)) if strip is not None else QPixmap()
+        if picture.isNull():
+            self.clear_sample(kind)
+            self.buttons[kind].setToolTip(f"{self.buttons[kind].text()} ({NO_SAMPLE})")
+            return
+        width = picture.width() // self._pictures
+        self._frames[kind] = [
+            QIcon(
+                picture.copy(index * width, 0, width, picture.height()).scaled(
+                    PICTURE,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
+            for index in range(self._pictures)
+        ]
+        self.buttons[kind].setIcon(self._frames[kind][0])
+
+    def set_progress(self, done: int, total: int) -> None:
+        text = "" if done >= total else f"Preparando amostras… {done} de {total}"
+        self.status_label.setText(text)
+
+    def advance(self) -> None:
+        self._tick = (self._tick + 1) % (self._pictures + REST_TICKS)
+        index = min(self._tick, self._pictures - 1)
+        for kind, frames in self._frames.items():
+            self.buttons[kind].setIcon(frames[index])
+
+    def _sync(self) -> None:
+        chosen = self.chosen()
+        self.use_button.setEnabled(chosen is not None)
+        self.everywhere_button.setEnabled(chosen is not None)
+
+    def _ask(self, signal) -> None:
+        kind = self.chosen()
+        if kind is not None:
+            direction = self.direction()
+            self.accept()
+            signal.emit(kind, direction)

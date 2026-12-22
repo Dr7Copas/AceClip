@@ -16,9 +16,6 @@ from app.domain.timeline import (
     ClipEffect,
     EffectKind,
     Timeline,
-    Transition,
-    TransitionKind,
-    split_clip,
 )
 
 
@@ -43,12 +40,6 @@ def effects(target):
     change_first(target, effects=(ClipEffect(EffectKind.BLUR),))
 
 
-def transition(target):
-    clip = target.timeline.tracks[0].clips[0]
-    target.set_timeline(split_clip(target.timeline, clip.clip_id, 60, target.frame_rate))
-    change_first(target, transition_out=Transition(TransitionKind.WHIP, 6))
-
-
 def captions(target):
     target.set_caption_style(CaptionStyle(animation=CaptionAnimation.BOUNCE))
     build_render_plan(target)  # sem legendas, o estilo não muda nada
@@ -67,8 +58,8 @@ def overlay(target):
 @pytest.mark.parametrize(
     ("change", "name"),
     [
-        (effects, "efeitos nos clipes"), (transition, "transições novas"),
-        (captions, "legendas animadas"), (overlay, "vídeos por cima"),
+        (effects, "efeitos nos clipes"), (captions, "legendas animadas"),
+        (overlay, "vídeos por cima"),
     ],
 )  # fmt: skip
 def test_what_is_not_rendered_yet_is_refused_by_name(change, name):

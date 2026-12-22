@@ -76,6 +76,7 @@ class FakeEngine:
         self.plans = []
         self.check_error = None
         self.stills = []
+        self.strips = []
 
     def render_still(self, plan, folder, check_cancelled=None):
         self.stills.append(plan)
@@ -83,6 +84,17 @@ class FakeEngine:
         image = QImage(64, 36, QImage.Format.Format_RGB32)
         image.fill(Qt.GlobalColor.green)
         path = folder / f"{len(self.stills)}.png"
+        image.save(str(path))
+        return path
+
+    def render_strip(self, plan, pictures, folder, check_cancelled=None):
+        if self.gate is not None:
+            self.gate.wait(5)
+        self.strips.append(plan)
+        folder.mkdir(parents=True, exist_ok=True)
+        image = QImage(pictures * plan.width, plan.height, QImage.Format.Format_RGB32)
+        image.fill(Qt.GlobalColor.red)
+        path = folder / f"{len(self.strips)}.png"
         image.save(str(path))
         return path
 

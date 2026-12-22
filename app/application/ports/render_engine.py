@@ -18,6 +18,17 @@ class RenderEngine(Protocol):
         """Imagem do (único) quadro do plano, em cache em ``folder``. Levanta ``RenderError``."""
         ...
 
+    def render_strip(
+        self,
+        plan: RenderPlan,
+        pictures: int,
+        folder: Path,
+        check_cancelled: Callable[[], None] | None = None,
+    ) -> Path:
+        """``pictures`` quadros, do primeiro ao último do plano, lado a lado numa imagem, em
+        cache em ``folder``. Levanta ``RenderError``."""
+        ...
+
     def render_preview(
         self, plan: RenderPlan, folder: Path, check_cancelled: Callable[[], None] | None = None
     ) -> Path:

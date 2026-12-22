@@ -13,7 +13,7 @@ from app.domain.timeline import Timeline, Transition, TransitionKind, split_clip
 from app.ui.captions.style_dialog import CaptionStyleDialog
 from app.ui.overlays.controller import describe
 from app.ui.overlays.dialog import OverlayDialog
-from app.ui.screens.transition_section import TransitionSection
+from app.ui.screens.transition_section import TRANSITION_CHOICES, TransitionSection
 
 
 def test_style_dialog_keeps_the_fields_it_does_not_show(qtbot):
@@ -33,7 +33,9 @@ def test_video_overlay_is_not_treated_as_text(qtbot):
     assert dialog.windowTitle() == "Vídeo por cima" and dialog.overlay() == overlay
 
 
-def test_a_transition_missing_from_the_list_is_left_alone(qtbot):
+def test_a_transition_missing_from_the_list_is_left_alone(qtbot, monkeypatch):
+    known = tuple(c for c in TRANSITION_CHOICES if c[1] is not TransitionKind.DISTORT)
+    monkeypatch.setattr("app.ui.screens.transition_section.TRANSITION_CHOICES", known)
     source = media(20)
     project = AceClipProject.create("P")
     project.add_media(source)

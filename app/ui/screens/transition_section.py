@@ -33,6 +33,12 @@ TRANSITION_CHOICES = (
     ("Círculo", TransitionKind.CIRCLE),
     ("Limpar", TransitionKind.WIPE),
     ("Deslizar", TransitionKind.SLIDE),
+    ("Chicote", TransitionKind.WHIP),
+    ("Giro", TransitionKind.SPIN),
+    ("Glitch (falha digital)", TransitionKind.GLITCH),
+    ("Cores separadas (RGB)", TransitionKind.RGB_SPLIT),
+    ("Luz", TransitionKind.LIGHT),
+    ("Distorção (ondas)", TransitionKind.DISTORT),
 )
 DIRECTION_CHOICES = (
     ("Para a esquerda", Direction.LEFT),
@@ -40,6 +46,7 @@ DIRECTION_CHOICES = (
     ("Para cima", Direction.UP),
     ("Para baixo", Direction.DOWN),
 )
+SPIN_CHOICES = (("Anti-horário", Direction.LEFT), ("Horário", Direction.RIGHT))
 DEFAULT_TRANSITION_SECONDS = 0.5
 NO_NEXT = "Encoste outro clipe depois deste para usar uma transição."
 APPLY_ALL_TIP = "Usa esta transição em todos os cortes desta trilha (um passo de desfazer)"
@@ -49,6 +56,7 @@ class TransitionSection(QWidget):
     changed = Signal(str, object)  # clip_id, Transition | None
     apply_all_requested = Signal(str, object)  # clip_id, Transition
     clear_all_requested = Signal(str)  # clip_id
+    samples_requested = Signal(str)  # clip_id
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -76,6 +84,9 @@ class TransitionSection(QWidget):
             name = QLabel(title)
             name.setStyleSheet(MUTED_STYLE)
             form.addRow(name, control)
+        self.samples_button = QPushButton("Ver amostras…")
+        self.samples_button.setToolTip("Mostra cada transição se mexendo neste corte")
+        form.addRow(self.samples_button)
         row = QHBoxLayout()
         self.apply_all_button = QPushButton("Em todos os cortes")
         self.apply_all_button.setToolTip(APPLY_ALL_TIP)
@@ -94,10 +105,13 @@ class TransitionSection(QWidget):
         self._clip_id: str | None = None
         self._rate: FrameRate | None = None
         self._current: Transition | None = None
-        self.kind.currentIndexChanged.connect(lambda _i: self._commit())
+        self.kind.currentIndexChanged.connect(self._on_kind)
         self.direction.currentIndexChanged.connect(lambda _i: self._commit())
         self.length.valueChanged.connect(lambda _v: self._commit())
         self.apply_all_button.clicked.connect(self._apply_all)
+        self.samples_button.clicked.connect(
+            lambda: self._clip_id is not None and self.samples_requested.emit(self._clip_id)
+        )
         self.clear_all_button.clicked.connect(
             lambda: self._clip_id is not None and self.clear_all_requested.emit(self._clip_id)
         )
@@ -119,16 +133,15 @@ class TransitionSection(QWidget):
         known = current is None or current.kind in kinds
         # um tipo fora da lista fica como está: o combo vazio não vira comando
         self.kind.setCurrentIndex(kinds.index(current.kind if current else None) if known else -1)
-        directions = [value for _text, value in DIRECTION_CHOICES]
+        self._offer_directions(current.direction if current else Direction.LEFT)
         if current is not None:
-            self.direction.setCurrentIndex(directions.index(current.direction))
             self.length.setValue(float(frames_to_seconds(current.duration, project.frame_rate)))
         else:  # não herdar direção e duração do clipe mostrado antes
-            self.direction.setCurrentIndex(0)
             self.length.setValue(DEFAULT_TRANSITION_SECONDS)
         enabled = has_next and not track.locked and known
         self.kind.setEnabled(enabled)
         self.length.setEnabled(enabled)
+        self.samples_button.setEnabled(enabled)
         self.direction.setEnabled(enabled and current is not None and current.kind.directional)
         self.apply_all_button.setEnabled(enabled and current is not None)
         self.clear_all_button.setEnabled(has_cuts and not track.locked)
@@ -140,13 +153,36 @@ class TransitionSection(QWidget):
         data = self.kind.currentData()
         if data is None or self._rate is None:
             return None
-        kind = TransitionKind(data)  # o combo do Qt devolve o valor como texto simples
+        return self.built(TransitionKind(data), self.chosen_direction())
+
+    def chosen_direction(self) -> Direction:
+        return Direction(self.direction.currentData())
+
+    def built(self, kind: TransitionKind, direction: Direction) -> Transition:
+        """Com a duração do painel."""
         frames = seconds_to_frames(
             Fraction(round(self.length.value() * 100), 100), self._rate, Rounding.NEAREST
         )
         # sem direção (esmaecer, zoom...): a direção não conta como mudança
-        direction = Direction(self.direction.currentData()) if kind.directional else Direction.LEFT
-        return Transition(kind, max(1, frames), direction)
+        return Transition(kind, max(1, frames), direction if kind.directional else Direction.LEFT)
+
+    def _on_kind(self, _index: int) -> None:
+        if self._clip_id is not None:
+            self._offer_directions(self.chosen_direction())
+            self._commit()
+
+    def _offer_directions(self, wanted: Direction) -> None:
+        """O giro só tem dois sentidos; os outros, quatro lados."""
+        spin = self.kind.currentData() == TransitionKind.SPIN
+        blocked = self.direction.blockSignals(True)
+        self.direction.clear()
+        for text, value in SPIN_CHOICES if spin else DIRECTION_CHOICES:
+            self.direction.addItem(text, value)
+        if spin and wanted in (Direction.UP, Direction.DOWN):
+            wanted = Direction.LEFT if wanted is Direction.UP else Direction.RIGHT
+        offered = [value for _text, value in (SPIN_CHOICES if spin else DIRECTION_CHOICES)]
+        self.direction.setCurrentIndex(offered.index(wanted))
+        self.direction.blockSignals(blocked)
 
     def _commit(self) -> None:
         if self._clip_id is None:

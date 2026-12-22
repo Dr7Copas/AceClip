@@ -1,6 +1,9 @@
 """Seção Transição: tipos novos, direção só onde existe, e a mesma transição em todos os
 cortes da trilha por botão (um passo de desfazer, com a contagem dos pulados)."""
 
+import threading
+from dataclasses import replace
+
 import pytest
 from tests.ui.test_main_window import (
     clip_on_timeline,
@@ -12,7 +15,7 @@ from tests.ui.test_main_window import (
 )
 
 from app.application.commands.timeline import SplitClip
-from app.domain.timeline import TrackKind
+from app.domain.timeline import Direction, TrackKind, TransitionKind
 
 __all__ = ["new_requests", "services", "settings_choices", "window"]  # fixtures reaproveitadas
 pytestmark = pytest.mark.ui
@@ -69,5 +72,83 @@ def test_every_kind_is_offered(qtbot, window, new_requests, prompts, tmp_path):
     inspector, _view = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
     kind = inspector.transition_kind
     texts = [kind.itemText(i) for i in range(kind.count())]
-    assert len(texts) == 10 and texts[0] == "Nenhuma"
-    assert {"Zoom", "Desfoque", "Pixelizar", "Círculo"} <= set(texts)
+    assert len(texts) == 16 and texts[0] == "Nenhuma"
+    assert {"Zoom", "Desfoque", "Pixelizar", "Círculo", "Chicote", "Giro", "Luz"} <= set(texts)
+
+
+def select(section, text):
+    section.kind.setCurrentIndex(section.kind.findText(text))
+
+
+def test_spin_offers_two_ways_and_the_others_four_sides(
+    qtbot, window, new_requests, prompts, tmp_path
+):
+    inspector, view = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    section = inspector.transition
+    cut_into_four(window)
+    view.select(timeline_clips(window)[0].clip_id)
+    select(section, "Chicote")
+    section.direction.setCurrentIndex(section.direction.findText("Para baixo"))
+    assert video_outs(window)[0].direction is Direction.DOWN
+    select(section, "Giro")
+    assert [section.direction.itemText(i) for i in range(section.direction.count())] == [
+        "Anti-horário", "Horário",
+    ]  # fmt: skip
+    # baixo e horário são o mesmo giro
+    assert video_outs(window)[0] == replace(
+        video_outs(window)[0], kind=TransitionKind.SPIN, direction=Direction.RIGHT
+    )
+    select(section, "Limpar")
+    assert section.direction.count() == 4
+    assert video_outs(window)[0].direction is Direction.RIGHT
+
+
+def test_samples_show_every_kind_and_only_apply_when_asked(
+    qtbot, window, services, new_requests, prompts, tmp_path
+):
+    inspector, view = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    section, samples = inspector.transition, window.transition_samples
+    assert not section.samples_button.isEnabled()  # nada encostado depois do clipe
+    cut_into_four(window)
+    view.select(timeline_clips(window)[0].clip_id)
+    before = window.workspace.document.project.state()
+    section.samples_button.click()
+    gallery = samples.gallery
+    qtbot.waitUntil(lambda: len(gallery._frames) == 15, timeout=10_000)
+    assert gallery.status_label.text() == "" and not gallery.use_button.isEnabled()
+    assert {plan.video[0].kind for plan in services.engine.strips} == set(TransitionKind)
+    gallery.advance()
+    gallery.buttons[TransitionKind.WHIP].click()
+    gallery.direction_combo.setCurrentIndex(gallery.direction_combo.findText("Para cima"))
+    qtbot.waitUntil(lambda: len(gallery._frames) == 15, timeout=10_000)
+    redone = [p.video[0] for p in services.engine.strips[15:]]
+    assert {s.kind for s in redone} == {k for k in TransitionKind if k.directional}
+    assert {s.direction for s in redone} == {"up"}
+    assert window.workspace.document.project.state() == before  # marcar não muda nada
+
+    gallery.everywhere_button.click()
+
+    assert samples.gallery is None
+    kinds = [(o.kind, o.direction) if o else None for o in video_outs(window)]
+    assert kinds == [(TransitionKind.WHIP, Direction.UP)] * 2 + [None] * 3
+    assert "2 sem espaço" in window.statusBar().currentMessage()
+    window.undo_action.trigger()
+    assert window.workspace.document.project.state() == before
+
+
+def test_using_a_sample_changes_only_this_cut_and_closing_stops_the_work(
+    qtbot, window, services, new_requests, prompts, tmp_path
+):
+    inspector, view = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    cut_into_four(window)
+    view.select(timeline_clips(window)[0].clip_id)
+    services.engine.gate = gate = threading.Event()
+    inspector.transition.samples_button.click()
+    gallery = window.transition_samples.gallery
+    gallery.buttons[TransitionKind.GLITCH].click()
+    gallery.use_button.click()
+    gate.set()
+    assert window.transition_samples.gallery is None
+    assert [o.kind if o else None for o in video_outs(window)] == ["glitch"] + [None] * 4
+    qtbot.wait(100)
+    assert len(services.engine.strips) <= 1  # a fila parou

@@ -266,17 +266,19 @@ class MainWindow(QMainWindow):
         self._connect_start_screen()
         self._connect_media_panel()
         self.workspace.subscribe(self._on_document_changed)
+        library = library or LibraryUseCases(None)
         self.library = LibraryController(
-            library or LibraryUseCases(None), self.editor_screen.library_panel, self._prompts,
+            library, self.editor_screen.library_panel, self._prompts,
             self.workspace, import_paths=self.import_paths, place=self.add_to_timeline,
             parent=self,
         )  # fmt: skip
         self.overlays = build_overlays(
             self.editor_screen, self.workspace, self._prompts, self.library, self.captions, self
         )
-        self.silences, self.voice_mix, self.motion = build_automations(
+        self.silences, self.voice_mix, self.motion, self.cut_sounds = build_automations(
             waveforms, TaskRunner(visual_tasks or tasks, self), self.workspace,
             self.editor_screen.timeline_panel, self._prompts, self,
+            library=library, importer=media_import,
             pause=lambda: self.preview.pause(),
             report=lambda text: self.statusBar().showMessage(text, 15_000),
         )  # fmt: skip

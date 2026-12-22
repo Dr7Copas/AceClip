@@ -76,7 +76,7 @@ class LibraryUseCases:
             return [item for item in self.items() if item.kind is kind]
         builtin = [
             LibraryItem(s.item_id, LibraryKind.SOUND, s.name, self._store.builtin_path(s),
-                        Origin.ACECLIP, category=OWN_CATEGORY)
+                        Origin.ACECLIP, category=OWN_CATEGORY, sync_seconds=s.sync_seconds)
             for s in BUILTIN_SOUNDS
         ]  # fmt: skip
         packs = self._packs.items() if self._packs is not None else []
@@ -151,6 +151,12 @@ class LibraryUseCases:
         if not item.path.is_file():
             raise LibraryError(GONE.format(path=item.path))
         return item.path
+
+    def known_path(self, item: LibraryItem) -> Path | None:
+        """Onde o projeto encontra esse item, sem criar nada no disco."""
+        if self._store is None:
+            return None
+        return self._store.pack_path(item) if item.origin is Origin.PACK else item.path
 
     def _name(self, path: Path, kind: LibraryKind) -> str:
         """Fonte: a família lida do arquivo (é o nome que o libass procura)."""

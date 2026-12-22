@@ -301,7 +301,7 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Busca (sem diferenciar acentos), categoria e favoritos: `domain/library/items.py::filter_items`. Favoritos ficam em `index.json`, campo `favorites` (a versão do índice continua 1; a 1.0.0 ignora o campo e o perde se gravar).
 - As fontes do pacote aparecem no estilo das legendas e nos textos, junto com as do usuário.
 - Créditos: `bundle_licenses.py` gera `licenses\CREDITOS_DA_BIBLIOTECA.txt` a partir do manifesto.
-- `sync_seconds` (ponto forte do som, só no SFX Kit) está no manifesto, mas ainda não é usado; serve para a etapa de sons nos cortes.
+- `sync_seconds` (ponto forte do som, só no SFX Kit) está no manifesto e vai para `LibraryItem.sync_seconds`; os sons do AceClip têm o seu. Usado pelos sons nos cortes (9.7).
 
 ## Sobreposições, imagens e fontes do usuário (Fase 6.6)
 - Domínio: `domain/overlays/` (`Overlay`: imagem ou texto, quadros [início, fim) da timeline, um dos 9 pontos da tela, tamanho em % do lado menor, opacidade; texto com fonte pelo nome ou arquivo do usuário e cor). `AceClipProject.overlays` é uma lista na ordem de empilhamento (a última por cima), parte do `ProjectState` (desfazer). As sobreposições não acompanham os clipes quando eles mudam de lugar; como os marcadores, travam a taxa de quadros do projeto. `edits.py` tem as mudanças de lista e a janela padrão (do cursor até o fim do vídeo; no fim, 5 s).
@@ -383,6 +383,13 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - `ui/automation/`: `SilenceController` lê o áudio que falta em background (`WaveformProvider`, cancelado ao fechar a janela) e refaz a conta a cada mudança; `SilenceDialog` só coleta e mostra. `TimelineWidget.set_cut_preview` pinta os trechos.
 - Medido: 2 h de gravação real lidas em 17 s na primeira vez; em 3 h simuladas, 2.078 cortes montados em 0,25 s. Exportação real com 30 cortes: clarão e bip a menos de 50 ms um do outro, sem acumular.
 - Limites: a prévia mostra os trechos, mas não toca o resultado antes de aplicar; tocando, o preview pode engasgar em cortes muito próximos; com o corte guiado pelo microfone, o som do jogo pula em cada emenda; uma legenda que atravessa um corte aparece como dois itens na lista. Sem barra de porcentagem na leitura do áudio.
+
+## Sons nos cortes (Fase 9.7)
+- `use_cases/cut_sounds.py`: `plan_cut_sounds` acha os cortes (`timeline/bulk.py::cut_frames`) e marcadores, alterna os sons e monta uma trilha de áudio nova; `without_sounds` tira. `CutSounds.applied_to` troca timeline e mídias juntas, para haver um só passo de desfazer.
+- `ui/automation/`: `CutSoundsController` lê os sons marcados em background (`LibraryUseCases.file_for` e `MediaImporter.read`), sem passar pela importação comum, que criaria outro passo de desfazer. Só o que for usado entra no projeto. `BackgroundCache` é a leitura comum às janelas.
+- `LibraryUseCases.known_path` diz onde o projeto encontra um item sem criar nada no disco.
+- Medido na exportação: em 6 sons, a 30 e 29,97 quadros/s, o ponto forte ficou a menos de 45 ms do corte; o número de quadros não muda; 300 sons em 200 s de vídeo exportaram, todos audíveis no seu corte.
+- Limites: o preview toca no máximo dois sons, então estes podem só ser ouvidos na exportação. Os sons acompanham cortes posteriores que fecham o espaço, mas cortes novos ficam sem som até reaplicar; mover só o vídeo deixa o som para trás.
 
 ## Zoom e tremida (Fase 9.6)
 - `domain/motion.py`: `pulse` dá os keyframes de um efeito (zoom, foco x e y nos mesmos quadros) e garante que a imagem continue cobrindo a tela; `loud_moments` acha onde a janela de 0,2 s passa da mediana da trilha; `spaced` mantém a distância entre efeitos.

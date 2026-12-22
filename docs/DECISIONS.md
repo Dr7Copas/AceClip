@@ -144,3 +144,6 @@
 - **Zoom e tremida em keyframes de enquadramento** (2026-12-22, Etapa 9.6): cabe no formato v9 e pode ser editado. No corte, o efeito começa no pico e só no clipe que entra. O movimento da tremida é fixo, sem sorteio: recalcular dá o mesmo resultado.
 - **A tremida ganha o zoom que falta, em vez de mostrar bordas** (2026-12-22, Etapa 9.6): um eixo que já tem bordas pretas não treme.
 - **"Som forte" é relativo à mediana da própria trilha** (2026-12-22, Etapa 9.6): é só um gatilho de efeito, escolhido pelo usuário. Não indica destaques; essa ideia já foi reprovada nos testes dele.
+- **Sons nos cortes numa trilha própria, sem sobreposição** (2026-12-22, Etapa 9.7): fácil de silenciar, ajustar e apagar. A entrada de um som ocupa no máximo metade do espaço desde o anterior; o resto do anterior é encurtado com fade. Uma subida longa em cortes próximos fica, por isso, incompleta.
+- **O ponto forte vem do manifesto, não de uma medição** (2026-12-22, Etapa 9.7): conferido em 14 sons, é o pico do volume. Sons de outros pacotes e do usuário começam no corte, com o ajuste Adiantar para acertar.
+- **Tirar e Trocar valem para todos os clipes do som marcado** (2026-12-22, Etapa 9.7): o projeto não guarda quem pôs cada clipe, e guardar mudaria o formato. A janela avisa que inclui os postos à mão.

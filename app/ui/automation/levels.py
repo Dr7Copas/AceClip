@@ -1,4 +1,4 @@
-"""Leitura do áudio em background para as janelas de automação (uma leitura por vez)."""
+"""Leituras em background para as janelas de automação (uma por vez)."""
 
 from collections.abc import Callable, Iterable
 
@@ -12,12 +12,11 @@ from app.ui.tasks import TaskRunner
 READING = "Lendo o áudio… (a primeira vez de uma gravação longa demora mais)"
 
 
-class LevelLoader:
-    """Guarda os níveis lidos enquanto a janela está aberta; ``reset`` ao fechá-la."""
+class BackgroundCache:
+    """Guarda o que foi lido enquanto a janela está aberta; ``reset`` ao fechá-la."""
 
-    def __init__(self, waveforms: WaveformProvider | None, runner: TaskRunner, title: str) -> None:
-        self.waveforms = waveforms
-        self.levels: dict[LevelKey, bytes] = {}
+    def __init__(self, runner: TaskRunner, title: str) -> None:
+        self.found: dict = {}
         self._runner = runner
         self._title = title
         self._task: TaskHandle | None = None
@@ -27,30 +26,15 @@ class LevelLoader:
     def busy(self) -> bool:
         return self._task is not None
 
-    def load(
-        self,
-        project: AceClipProject,
-        keys: Iterable[LevelKey],
-        finished: Callable[[str | None], None],
-    ) -> None:
+    def run(self, work: Callable[[TaskContext], dict], finished: Callable[[str | None], None]):
         """``finished`` recebe a mensagem de erro, ou ``None`` para refazer a conta (também se
         a janela foi fechada e reaberta durante a leitura)."""
-        provider, session = self.waveforms, self._session
-        wanted = [(project.media_by_id[media], index) for media, index in sorted(keys)]
+        session = self._session
 
-        def work(context: TaskContext) -> dict[LevelKey, bytes]:
-            result = {}
-            for source, index in wanted:
-                levels = provider.peaks(source, index, context.raise_if_cancelled)
-                if levels is None:
-                    raise ThumbnailError(f"Arquivo não encontrado: {source.display_name}")
-                result[(source.media_id, index)] = levels
-            return result
-
-        def done(levels: dict[LevelKey, bytes]) -> None:
+        def done(found: dict) -> None:
             self._task = None
             if session == self._session:
-                self.levels |= levels
+                self.found |= found
             finished(None)
 
         def failed(message: str) -> None:
@@ -68,6 +52,38 @@ class LevelLoader:
 
     def reset(self) -> None:
         self._session += 1
-        self.levels = {}
+        self.found = {}
         if self._task is not None:
             self._task.cancel()
+
+
+class LevelLoader(BackgroundCache):
+    """Níveis de volume das faixas de áudio."""
+
+    def __init__(self, waveforms: WaveformProvider | None, runner: TaskRunner, title: str) -> None:
+        super().__init__(runner, title)
+        self.waveforms = waveforms
+
+    @property
+    def levels(self) -> dict[LevelKey, bytes]:
+        return self.found
+
+    def load(
+        self,
+        project: AceClipProject,
+        keys: Iterable[LevelKey],
+        finished: Callable[[str | None], None],
+    ) -> None:
+        provider = self.waveforms
+        wanted = [(project.media_by_id[media], index) for media, index in sorted(keys)]
+
+        def work(context: TaskContext) -> dict[LevelKey, bytes]:
+            result = {}
+            for source, index in wanted:
+                levels = provider.peaks(source, index, context.raise_if_cancelled)
+                if levels is None:
+                    raise ThumbnailError(f"Arquivo não encontrado: {source.display_name}")
+                result[(source.media_id, index)] = levels
+            return result
+
+        self.run(work, finished)

@@ -28,6 +28,7 @@ class TimelinePanel(QWidget):
     silence_requested = Signal()
     voice_requested = Signal()
     motion_requested = Signal()
+    sounds_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -55,6 +56,8 @@ class TimelinePanel(QWidget):
         self.voice_button.setToolTip("Abaixa a música na fala e nivela o volume da voz")
         self.motion_button = QPushButton("Zoom e tremida…")
         self.motion_button.setToolTip("Zoom rápido ou tremida nos cortes e nos sons fortes")
+        self.sounds_button = QPushButton("Sons nos cortes…")
+        self.sounds_button.setToolTip("Põe sons da Biblioteca nos cortes ou nos marcadores")
         self.zoom_out_button = QPushButton("−")
         self.zoom_in_button = QPushButton("+")
         self.position_label = QLabel()
@@ -79,6 +82,7 @@ class TimelinePanel(QWidget):
         bar.addWidget(self.silence_button)
         bar.addWidget(self.voice_button)
         bar.addWidget(self.motion_button)
+        bar.addWidget(self.sounds_button)
         bar.addSpacing(12)
         bar.addWidget(self.position_label)
         bar.addSpacing(12)
@@ -98,6 +102,7 @@ class TimelinePanel(QWidget):
             self.silence_button,
             self.voice_button,
             self.motion_button,
+            self.sounds_button,
             self.zoom_out_button,
             self.zoom_in_button,
         ):
@@ -124,6 +129,7 @@ class TimelinePanel(QWidget):
         self.silence_button.clicked.connect(self.silence_requested)
         self.voice_button.clicked.connect(self.voice_requested)
         self.motion_button.clicked.connect(self.motion_requested)
+        self.sounds_button.clicked.connect(self.sounds_requested)
         self.marker_button.clicked.connect(
             lambda: self.view.marker_requested.emit(self.view.playhead)
         )
@@ -212,6 +218,7 @@ class TimelinePanel(QWidget):
         self.silence_button.setEnabled(has_clips)
         self.voice_button.setEnabled(has_clips)
         self.motion_button.setEnabled(has_clips)
+        self.sounds_button.setEnabled(has_clips)
         self.hint_label.setText(self._message or ("" if has_clips else EMPTY_HINT))
         self.hint_label.setToolTip(self._message)
         self.position_label.setText(

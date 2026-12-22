@@ -63,6 +63,28 @@ def riser() -> list[float]:
     return _normalized(out)
 
 
+def quick_whoosh() -> list[float]:
+    """Passagem bem rápida (~0,32 s), para cortes próximos."""
+    return _normalized(_sweep_noise(0.32, 500, 8000, lambda t: math.sin(math.pi * t) ** 2, 53))
+
+
+def short_riser() -> list[float]:
+    """Subida curta (~0,8 s): só ruído, crescendo até o fim."""
+    noise = _sweep_noise(0.8, 200, 8000, lambda t: t**2, 67)
+    fade = 0.02 * SAMPLE_RATE  # fim sem estalo
+    return _normalized([v * min(1.0, (len(noise) - i) / fade) for i, v in enumerate(noise)])
+
+
+def drop() -> list[float]:
+    """Queda grave (~1,4 s): tom que desce devagar de 110 para 35 Hz."""
+    out, phase = [], 0.0
+    for i in range(int(1.4 * SAMPLE_RATE)):
+        t = i / SAMPLE_RATE
+        phase += 2 * math.pi * (35 + 75 * math.exp(-t * 4)) / SAMPLE_RATE
+        out.append(math.sin(phase) * math.exp(-t * 3) * min(1.0, t / 0.01, (1.4 - t) / 0.05))
+    return _normalized(out)
+
+
 def snap() -> list[float]:
     """Estalo (~0,15 s): ruído agudo muito curto e um "ping" de 2 kHz."""
     rnd = random.Random(41)
@@ -83,11 +105,15 @@ class BuiltinSound:
     item_id: str  # também é o nome do arquivo gerado
     name: str
     synth: Callable[[], list[float]]
+    sync_seconds: float = 0.0  # ponto mais forte, para cair em cima de um corte
 
 
 BUILTIN_SOUNDS: tuple[BuiltinSound, ...] = (
-    BuiltinSound("aceclip-whoosh", "Whoosh (passagem)", whoosh),
+    BuiltinSound("aceclip-whoosh", "Whoosh (passagem)", whoosh, 0.45),
     BuiltinSound("aceclip-impacto", "Impacto", impact),
-    BuiltinSound("aceclip-subida", "Subida (riser)", riser),
+    BuiltinSound("aceclip-subida", "Subida (riser)", riser, 1.95),
     BuiltinSound("aceclip-estalo", "Estalo", snap),
+    BuiltinSound("aceclip-whoosh-curto", "Whoosh curto", quick_whoosh, 0.16),
+    BuiltinSound("aceclip-subida-curta", "Subida curta", short_riser, 0.78),
+    BuiltinSound("aceclip-queda-grave", "Queda grave", drop, 0.02),
 )

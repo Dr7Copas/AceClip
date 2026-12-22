@@ -33,6 +33,7 @@ from app.domain.voice import (
 
 _MICROPHONE = re.compile(r"mic|voz|voice|fala", re.IGNORECASE)
 _RAMP_SECONDS = 0.2
+_MUSIC_SECONDS = 5  # trilha solta só com sons mais curtos é de efeitos: não sugere abaixar
 
 
 class TrackRole(StrEnum):
@@ -83,6 +84,9 @@ def mix_tracks(project: AceClipProject) -> list[MixTrack]:
     sem nome, a última faixa da gravação; o áudio solto é o que abaixa."""
     options = audio_track_options(project.timeline)
     first = {t.track_id: t.clips[0] for t in project.timeline.tracks if t.clips}
+    lengths = {
+        t.track_id: max(c.duration for c in t.clips) for t in project.timeline.tracks if t.clips
+    }
     titles = {}
     for option in options:
         clip = first[option.track_id]
@@ -96,7 +100,8 @@ def mix_tracks(project: AceClipProject) -> list[MixTrack]:
     def role(option) -> TrackRole:
         if option.track_id in voices:
             return TrackRole.VOICE
-        loose = not option.from_recording and not option.muted
+        long = lengths[option.track_id] >= _MUSIC_SECONDS * project.frame_rate.as_float()
+        loose = not option.from_recording and not option.muted and long
         return TrackRole.LOWER if loose else TrackRole.NONE
 
     return [

@@ -31,7 +31,7 @@ class SoundProber(FakeProber):
         from dataclasses import replace
 
         source = super().probe(path, check_cancelled)
-        if path.suffix == ".wav":
+        if path.suffix in (".wav", ".ogg"):
             return replace(source, info=replace(source.info, video=None, duration=1))
         return source
 

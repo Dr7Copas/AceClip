@@ -12,9 +12,9 @@ from app.application.ports import UserPrompts, WaveformProvider
 from app.application.use_cases import Workspace
 from app.application.use_cases.silence_cut import level_keys
 from app.domain.errors import DomainValidationError
-from app.domain.project import AceClipProject
+from app.domain.project import AceClipProject, ProjectState
 from app.domain.timeline import Timeline
-from app.ui.automation.levels import READING, LevelLoader
+from app.ui.automation.levels import READING, BackgroundCache, LevelLoader
 from app.ui.tasks import TaskRunner
 from app.ui.timeline.widget import TimelineWidget
 
@@ -29,6 +29,7 @@ class TimelineAutomation(QObject):
     READ_TITLE = ""
     LABEL = ""  # nomes no Desfazer
     REMOVE_LABEL = ""
+    NOTHING_TO_REMOVE = "Nenhum clipe dessas trilhas tem keyframes para tirar."
 
     def __init__(
         self,
@@ -40,7 +41,7 @@ class TimelineAutomation(QObject):
         window: QWidget,
     ) -> None:
         super().__init__(window)
-        self.loader = LevelLoader(waveforms, runner, self.READ_TITLE)
+        self.loader = self._make_loader(waveforms, runner)
         self._workspace = workspace
         self._view = view
         self._prompts = prompts
@@ -75,6 +76,9 @@ class TimelineAutomation(QObject):
             dialog.show_result(str(error), False)
 
     # --- cada janela ---
+    def _make_loader(self, waveforms, runner: TaskRunner) -> BackgroundCache:
+        return LevelLoader(waveforms, runner, self.READ_TITLE)
+
     def _create(self, project: AceClipProject):
         """A janela, ou ``None`` se não há o que fazer (já avisado)."""
         raise NotImplementedError
@@ -85,6 +89,9 @@ class TimelineAutomation(QObject):
     def _fixed(self, project: AceClipProject, settings) -> tuple[Timeline, str]:
         """A timeline sem os keyframes e a mensagem do que foi feito."""
         raise NotImplementedError
+
+    def _change(self, result) -> Callable[[ProjectState], ProjectState]:
+        return lambda state: replace(state, timeline=result.timeline)
 
     # --- comum ---
     def _levels_ready(self, project: AceClipProject, track_ids: set[str]) -> bool:
@@ -120,10 +127,10 @@ class TimelineAutomation(QObject):
             dialog.show_result(str(error), False)
             return
         if timeline == document.project.timeline:
-            dialog.show_result("Nenhum clipe dessas trilhas tem keyframes para tirar.", False)
+            dialog.show_result(self.NOTHING_TO_REMOVE, False)
             return
         dialog.reject()
-        self._apply(timeline, self.REMOVE_LABEL, message)
+        self._apply(lambda state: replace(state, timeline=timeline), self.REMOVE_LABEL, message)
 
     def _closed(self, accepted: int) -> None:
         dialog, result, message = self.dialog, self._result, self._message
@@ -133,10 +140,11 @@ class TimelineAutomation(QObject):
         if dialog is not None:
             dialog.deleteLater()
         if accepted and result is not None:
-            self._apply(result.timeline, self.LABEL, message)
+            self._apply(self._change(result), self.LABEL, message)
 
-    def _apply(self, timeline: Timeline, label: str, message: str) -> None:
-        change: Callable = lambda state: replace(state, timeline=timeline)  # noqa: E731
+    def _apply(
+        self, change: Callable[[ProjectState], ProjectState], label: str, message: str
+    ) -> None:
         if self._workspace.apply_edit(label, change):
             self.applied.emit(f"{message} Desfazer (Ctrl+Z) volta tudo de uma vez.")
 

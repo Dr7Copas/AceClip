@@ -15,3 +15,14 @@ def test_only_user_items_can_leave_the_library():
     user = LibraryItem("a", LibraryKind.SOUND, "a", Path("a.wav"), Origin.USER)
     ours = LibraryItem("b", LibraryKind.SOUND, "b", Path("b.wav"), Origin.ACECLIP)
     assert user.removable and not ours.removable
+
+
+def test_the_strong_point_of_builtin_sounds_is_where_they_are_loudest():
+    for sound in BUILTIN_SOUNDS:
+        samples, window = sound.synth(), 960  # 20 ms
+        levels = [
+            sum(v * v for v in samples[i : i + window])
+            for i in range(0, len(samples) - window, window // 4)
+        ]
+        strong = levels[min(len(levels) - 1, max(0, round(sound.sync_seconds * 200) - 2))]
+        assert strong > max(levels) / 4, sound.name

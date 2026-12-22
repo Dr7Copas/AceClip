@@ -85,9 +85,12 @@ class JsonLibraryStore:
         except OSError as error:
             raise LibraryError(f"Não foi possível gravar a biblioteca: {error}") from error
 
-    def pack_copy(self, item: LibraryItem) -> Path:
+    def pack_path(self, item: LibraryItem) -> Path:
         # o nome do arquivo leva o identificador: dois pacotes podem ter "click.ogg"
-        target = self._folder / "pacotes" / f"{item.item_id}{item.path.suffix}"
+        return self._folder / "pacotes" / f"{item.item_id}{item.path.suffix}"
+
+    def pack_copy(self, item: LibraryItem) -> Path:
+        target = self.pack_path(item)
         try:
             size = item.path.stat().st_size
             if target.is_file() and target.stat().st_size == size:

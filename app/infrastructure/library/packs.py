@@ -55,4 +55,5 @@ class ManifestPacks:
             source_url=str(asset["source_url"]),
             attribution_required=bool(asset["attribution_required"]),
             keywords=(str(asset.get("original_name", "")), *map(str, asset.get("keywords", ()))),
+            sync_seconds=max(0.0, float(asset.get("sync_seconds") or 0)),
         )

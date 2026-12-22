@@ -25,7 +25,7 @@ from app.domain.motion import (
 from app.domain.project import AceClipProject
 from app.domain.timeline import AnimatedValue, Clip, Timeline, TrackKind
 from app.domain.timeline.adjustments import Keyframe
-from app.domain.timeline.bulk import with_clips
+from app.domain.timeline.bulk import cut_frames, with_clips
 from app.domain.timeline.ripple import FrameRange, track_name
 
 NAMES = ("zoom", "focus_x", "focus_y")
@@ -78,7 +78,7 @@ def plan_auto_motion(
     attack = max(1, round(ATTACK_SECONDS * fps))
     shortest = max(2, round(MIN_EVENT_SECONDS * fps))
     clips = _clips(project, plan.track_id)
-    moments = _cuts(clips) if plan.on_cuts else []
+    moments = [(frame, True) for frame in cut_frames(clips)] if plan.on_cuts else []
     if plan.loud_track_id is not None:
         moments += _loud(project, levels, plan)
     placed: dict[str, list[tuple[int, int, bool]]] = {}
@@ -130,11 +130,6 @@ def _clip_at(clips: tuple[Clip, ...], frame: int) -> Clip | None:
     """Os clipes de uma trilha estão em ordem."""
     index = bisect_right(clips, frame, key=lambda clip: clip.start) - 1
     return clips[index] if index >= 0 and frame < clips[index].end else None
-
-
-def _cuts(clips: tuple[Clip, ...]) -> list[tuple[int, bool]]:
-    ends = {clip.end for clip in clips}
-    return [(clip.start, True) for clip in clips if clip.start in ends]
 
 
 def _loud(project, levels, plan: MotionPlan) -> list[tuple[int, bool]]:

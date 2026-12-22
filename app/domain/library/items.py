@@ -41,6 +41,7 @@ class LibraryItem:
     source_url: str = ""
     attribution_required: bool = False
     keywords: tuple[str, ...] = ()
+    sync_seconds: float = 0.0  # ponto forte do som (0 = começo, ou não informado)
 
     @property
     def removable(self) -> bool:

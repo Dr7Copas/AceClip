@@ -2,6 +2,13 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.7 (Sons nos cortes)
+- Botão **Sons nos cortes…** na timeline: escolha um som da Biblioteca, ou vários para se alternarem, e onde (todos os cortes, só com ou só sem transição, marcadores). Há busca, categorias, favoritos, Ouvir, volume, tempo mínimo entre sons e ajuste fino.
+- O **ponto forte** do som cai em cima do corte: um whoosh começa antes, um impacto começa nele. Sons sem esse ponto informado começam no corte.
+- Os sons vão para uma trilha própria e não esticam o vídeo. Um só Desfazer tira os clipes e as mídias. Repetir não duplica, e **Tirar os sons marcados** limpa a timeline.
+- Três sons novos gerados pelo AceClip: Whoosh curto, Subida curta e Queda grave.
+- **Música e voz** não sugere mais abaixar trilhas que só têm sons curtos.
+
 ### Fase 9 — Etapa 9.6 (Zoom e tremida)
 - Botão **Zoom e tremida…** na timeline: a imagem cresce e volta, treme, ou os dois, **nos cortes** e/ou **quando o som fica forte** na trilha escolhida. Você define intensidade, duração e tempo mínimo entre efeitos. A timeline mostra em dourado onde acontece, e um Desfazer volta tudo.
 - A tremida não cria bordas pretas: a imagem cresce um pouco enquanto treme.

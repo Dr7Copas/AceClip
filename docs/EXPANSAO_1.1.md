@@ -77,7 +77,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | 9.4 ✅ | **Cortes rápidos** (apagar à esquerda ou à direita do cursor, apagar fechando) e **atalhos definidos pelo usuário** | Teclas reais; conflitos de atalho recusados |
 | 9.5 ✅ | **Abaixar a música na fala** e nivelar a voz | Níveis medidos no arquivo exportado |
 | 9.6 ✅ | **Zoom automático e tremida** nos cortes ou falas fortes, com intensidade | Quadros exportados comparados; até a 9.9, só aparece pausado ou na exportação |
-| 9.7 | **Sons nos cortes** (regras e volume escolhidos) e mais sons gerados | Posição do som no arquivo exportado |
+| 9.7 ✅ | **Sons nos cortes** (regras e volume escolhidos) e mais sons gerados | Posição do som no arquivo exportado |
 | 9.8 | Instalador **1.1.0** com o Bloco A | Testes do executável e do instalador |
 
 ### Bloco B — Preview e formato novo (uma só versão nova do projeto)

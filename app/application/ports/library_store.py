@@ -31,6 +31,10 @@ class LibraryStore(Protocol):
         """Gera o arquivo do efeito, se ainda não existir. Levanta ``LibraryError``."""
         ...
 
+    def pack_path(self, item: LibraryItem) -> Path:
+        """Onde a cópia de um recurso do pacote fica (pode ainda não existir)."""
+        ...
+
     def pack_copy(self, item: LibraryItem) -> Path:
         """Cópia de um recurso que vem com o AceClip, num lugar que não muda quando o
         programa é atualizado. Levanta ``LibraryError``."""

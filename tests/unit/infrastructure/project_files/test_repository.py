@@ -329,3 +329,7 @@ def test_errors_carry_the_path(repo, tmp_path):
     with pytest.raises(ProjectFormatError) as error:
         repo.load(path)
     assert error.value.path == path
+
+
+def test_reference_v9_loads_with_the_same_content(repo, reference_v9_project, reference_v9_path):
+    assert repo.load(reference_v9_path).state() == reference_v9_project.state()

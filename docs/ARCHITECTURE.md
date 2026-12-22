@@ -374,7 +374,7 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 
 ## Retirada do Music Edits e das batidas (Fase 9.2)
 - Saíram o fluxo Music Edits, a análise de andamento e batidas, as batidas na timeline, a montagem automática e a leitura de telas escuras que só ela usava. `ui/gameplay/wiring.py::build_gameplay_tools` continua montando destaques, legendas e o fluxo Gameplay Clips.
-- O formato do projeto segue na versão 9: `beat_corrections` é aceito na leitura, ignorado, e gravado sempre vazio. Projetos antigos abrem com os cortes que a montagem fez (são clipes comuns), e a 1.0.0 abre os novos.
+- A 9.2 não mudou o formato (era a versão 9; hoje é a 10): `beat_corrections` é aceito na leitura, ignorado, e gravado sempre vazio. Projetos antigos abrem com os cortes que a montagem fez (são clipes comuns).
 
 ## Cortar silêncios e corte que fecha o espaço (Fase 9.3)
 - `domain/timeline/ripple.py`: `RemovedRanges` (intervalos juntados e a posição nova de cada quadro) e `remove_ranges`, que monta todos os pedaços numa passada só. Vídeo e áudio vinculado são cortados; áudio solto acompanha o seu início e é encurtado no próximo clipe ou no novo fim. Fades e transições ficam só nas bordas originais. Serve também aos cortes rápidos da 9.4.

@@ -49,6 +49,7 @@ from app.infrastructure.logging.qt_messages import install_qt_message_handler
 from app.infrastructure.models import FileModelStore
 from app.infrastructure.preferences import JsonPreferencesStore
 from app.infrastructure.project_files import JsonProjectRepository
+from app.infrastructure.project_files.recovery import RECOVERY_FOLDER, FileRecoveryStore
 
 _logger = logging.getLogger(__name__)
 
@@ -78,6 +79,7 @@ class AppContext:
     library: LibraryUseCases
     render_journal: RenderJournal  # o mesmo da exportação e da limpeza ao abrir
     cache: FileCacheStore
+    recovery: FileRecoveryStore  # cópias de projetos não salvos, na pasta de dados
 
 
 @dataclass(frozen=True)
@@ -241,4 +243,5 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         ),
         render_journal=journal,
         cache=FileCacheStore(paths.cache_dir),
+        recovery=FileRecoveryStore(paths.data_dir / RECOVERY_FOLDER),
     )

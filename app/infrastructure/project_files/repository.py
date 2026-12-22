@@ -99,7 +99,11 @@ class JsonProjectRepository:
         O arquivo em disco não é alterado; quem salvar decide se faz backup antes.
         """
         _require_extension(path)
-        raw = _read_bytes(path)
+        return self.decode(_read_bytes(path), path)
+
+    def decode(self, raw: bytes, path: Path) -> LoadedProject:
+        """Bytes de um projeto; ``path`` é onde ele mora (mensagens e caminhos relativos).
+        A cópia de recuperação usa o arquivo original do usuário aqui."""
         try:
             # utf-8-sig: aceita arquivos editados à mão e salvos com BOM.
             data = json.loads(raw.decode("utf-8-sig"))

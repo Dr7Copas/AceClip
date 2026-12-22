@@ -28,7 +28,13 @@ from app.application.commands.timeline import (
     SetVolume,
     add_media_command,
 )
-from app.application.ports import CacheStore, ThumbnailProvider, UserPrompts, WaveformProvider
+from app.application.ports import (
+    CacheStore,
+    RecoveryStore,
+    ThumbnailProvider,
+    UserPrompts,
+    WaveformProvider,
+)
 from app.application.task_manager import TaskHandle, TaskManager
 from app.application.use_cases import (
     ExportService,
@@ -72,6 +78,7 @@ from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.captions import LiveCaptions
 from app.ui.preview.exact import ExactFrames
 from app.ui.preview.video_lane import VideoLane
+from app.ui.recovery_controller import AskRecovery, RecoveryController, ask_recovery_with_dialog
 from app.ui.screens import EditorScreen, StartScreen
 from app.ui.style import WINDOW_STYLESHEET
 from app.ui.tasks import TaskRunner
@@ -138,6 +145,8 @@ class MainWindow(QMainWindow):
         stills_folder: Path | None = None,
         cache: CacheStore | None = None,
         ask_clear_cache: AskClear = ask_clear_with_dialog,
+        recovery: RecoveryStore | None = None,
+        ask_recovery: AskRecovery = ask_recovery_with_dialog,
     ) -> None:
         super().__init__()
         self.setWindowTitle(APP_TITLE)
@@ -164,6 +173,9 @@ class MainWindow(QMainWindow):
             thumbnails, waveforms, TaskRunner(visual_tasks or tasks, self), self
         )
         self.workspace = Workspace(projects, self._prompts)
+        self.recovery = RecoveryController(
+            self.workspace, recovery, self._runner, self._prompts, self, ask_recovery
+        )
         self.cache = CacheController(
             cache, self._runner, self._prompts, self.statusBar(), self, ask_clear_cache
         )
@@ -724,6 +736,7 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         if self.workspace.release_current():
+            self.recovery.finish()  # o usuário já decidiu sobre o que não estava salvo
             self.cancel_export()
             self.preview.clear()
             event.accept()

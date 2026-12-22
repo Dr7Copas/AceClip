@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 7 — Etapa 7.4 (recuperação)
+- Com alterações não salvas, o AceClip guarda uma cópia do projeto a cada minuto na pasta dele (nunca ao lado do seu arquivo). Se o app fechar à força ou faltar energia, na próxima abertura ele pergunta: Recuperar, Descartar a cópia ou Agora não.
+- O projeto recuperado abre como não salvo: o seu arquivo só muda quando você salvar, e o backup de projetos de versões antigas continua sendo feito. Se o arquivo foi salvo depois da cópia, a pergunta avisa que recuperar traz uma versão mais antiga.
+- Salvar, desfazer até o salvo ou fechar normalmente apaga a cópia.
+
 ### Fase 7 — Etapa 7.3 (limite e limpeza do cache)
 - Arquivo › Limpar cache…: mostra quanto ocupam as miniaturas, ondas do som e quadros do preview (refeitos em segundos) e as transcrições e leituras (refeitas em minutos), e apaga só o que o usuário escolher.
 - Limite de 1 GB para o que refaz rápido, conferido ao abrir o app em segundo plano (os mais antigos saem primeiro); transcrições e leituras nunca saem sozinhas.

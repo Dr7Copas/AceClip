@@ -58,6 +58,7 @@ def create_main_window(context: AppContext) -> MainWindow:
         library=context.library,
         stills_folder=context.paths.cache_dir / "preview_frames",
         cache=context.cache,
+        recovery=context.recovery,
     )
 
 
@@ -103,6 +104,7 @@ def run(argv: Sequence[str] | None = None, environ: Mapping[str, str] = os.envir
     window.show()
     _logger.info("Janela principal aberta")
     start_leftover_cleanup(context)
+    window.recovery.offer()  # o AceClip caiu antes? oferece as cópias
 
     try:
         exit_code = qt_app.exec()

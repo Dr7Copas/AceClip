@@ -102,6 +102,18 @@ class Workspace:
             return False
         return self._write(lambda: self._projects.save_as(document, target))
 
+    def restore(
+        self, project: AceClipProject, original: Path | None, pending_backup_version: int | None
+    ) -> bool:
+        """Projeto recuperado de uma queda: aberto como não salvo; o arquivo do usuário só
+        muda quando ele salvar (com o backup de formato antigo, se pendente)."""
+        if not self.release_current():
+            return False
+        self._set_document(
+            ProjectDocument(project, original, None, pending_backup_version=pending_backup_version)
+        )
+        return True
+
     def close_project(self) -> bool:
         if not self.release_current():
             return False

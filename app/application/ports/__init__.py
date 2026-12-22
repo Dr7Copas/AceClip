@@ -8,6 +8,7 @@ from app.application.ports.model_store import ModelStore
 from app.application.ports.music_analysis import MusicAnalyzer
 from app.application.ports.preferences_store import RecentProjectsStore, SettingsStore
 from app.application.ports.project_store import LoadedProjectFile, ProjectStore
+from app.application.ports.recovery_store import RecoveryStore
 from app.application.ports.render_engine import RenderEngine
 from app.application.ports.thumbnails import ThumbnailProvider
 from app.application.ports.transcription import Transcriber
@@ -26,6 +27,7 @@ __all__ = [
     "MusicAnalyzer",
     "ProjectStore",
     "RecentProjectsStore",
+    "RecoveryStore",
     "RenderEngine",
     "SettingsStore",
     "ThumbnailProvider",

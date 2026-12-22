@@ -6,14 +6,14 @@ import contextlib
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QObject
-from PySide6.QtGui import QFontDatabase
+from PySide6.QtCore import QObject, QSize, Qt
+from PySide6.QtGui import QFontDatabase, QImageReader, QPixmap
 
 from app.application.ports import UserPrompts
 from app.application.use_cases import ImportBatch, LibraryUseCases, ProjectDocument, Workspace
 from app.application.use_cases.library import media_at
 from app.domain.library import LibraryError, LibraryItem, LibraryKind, Origin, filter_items
-from app.ui.library.panel import LibraryPanel
+from app.ui.library.panel import IMAGE_SAMPLE_HEIGHT, LibraryPanel
 
 PLACED = (
     "“{name}” no cursor. No preview, ele toca só onde não houver música junto (o preview "
@@ -40,6 +40,21 @@ def credit(item: LibraryItem) -> str:
         duty = "crédito obrigatório" if item.attribution_required else "crédito opcional"
         return f"{item.author}  ·  {item.license}  ·  {duty}\n{item.source_url}"
     return "Gerado pelo AceClip" if item.origin is Origin.ACECLIP else str(item.path)
+
+
+def image_sample(path: Path) -> QPixmap | None:
+    """Só a imagem escolhida, já reduzida ao ler (``None`` se sumiu ou não abre)."""
+    reader = QImageReader(str(path))
+    reader.setAutoTransform(True)
+    size = reader.size()
+    if not size.isValid():
+        return None
+    box = QSize(2 * IMAGE_SAMPLE_HEIGHT, IMAGE_SAMPLE_HEIGHT)
+    if size.width() > box.width() or size.height() > box.height():
+        size.scale(box, Qt.AspectRatioMode.KeepAspectRatio)
+        reader.setScaledSize(size.expandedTo(QSize(1, 1)))
+    image = reader.read()
+    return None if image.isNull() else QPixmap.fromImage(image)
 
 
 class Audition:
@@ -75,7 +90,8 @@ class LibraryController(QObject):
         *,
         import_paths: Callable[[list[Path], Callable[[ImportBatch], None]], bool],
         place: Callable[[str], None],  # media_id: põe no cursor (um passo de desfazer)
-        place_image: Callable[[Path], bool] = lambda _path: False,
+        # (arquivo, é um efeito do AceClip): abre a janela da sobreposição
+        place_image: Callable[[Path, bool], bool] = lambda _path, _effect: False,
         audition: Callable[[Callable[[], None], QObject], object] = Audition,
         parent: QObject | None = None,
     ) -> None:
@@ -158,6 +174,10 @@ class LibraryController(QObject):
         self._panel.show_details(credit(item) if item else "", item_id in self._favorites)
         is_font = item is not None and item.kind is LibraryKind.FONT
         self._panel.show_font_sample(self._font_for_display(item.path) if is_font else None)
+        if item is not None and item.kind is LibraryKind.IMAGE:
+            image = image_sample(item.path)
+            if image is not None:
+                self._panel.show_image_sample(image)
 
     def _font_for_display(self, path: Path) -> str | None:
         """Carrega a fonte no Qt uma vez, só para mostrar a amostra."""
@@ -193,7 +213,7 @@ class LibraryController(QObject):
             return False
         name = self._items[item_id].name
         if self._items[item_id].kind is LibraryKind.IMAGE:
-            return self._place_image(path)
+            return self._place_image(path, self._items[item_id].origin is Origin.PACK)
         if self._items[item_id].kind is not LibraryKind.SOUND:
             return False
         source = media_at(document.project, path)

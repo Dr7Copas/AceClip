@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.17, imagens de efeito
+- A Biblioteca vem com **66 imagens transparentes** (brilhos, fumaça, raios, impactos, chamas, símbolos) do Brackeys VFX Bundle, CC0, sem crédito obrigatório. São paradas, não animadas.
+- **Pôr por cima do vídeo** com uma delas já sugere o centro, 45% do tamanho e 1 segundo; tudo pode ser mudado na janela antes de aplicar. As suas imagens continuam como antes (no canto, até o fim).
+- A imagem escolhida na Biblioteca mostra uma amostra, também nas suas.
+
 ### Fase 9 — Etapa 9.17, antecipada (sons e fontes com licença permissiva)
 - A Biblioteca vem com **522 sons** (whooshes, impactos, subidas, explosões, interface, teclado, glitch, 2 músicas e outros) e **7 fontes** (Bebas Neue, Bangers, Poppins, Creepster, Press Start 2P, Luckiest Guy e Permanent Marker). Podem ser usados em vídeos comerciais, sem crédito obrigatório no vídeo.
 - Busca sem diferenciar acentos, categorias, favoritos, e autor, licença e origem do item escolhido. As fontes mostram uma amostra.

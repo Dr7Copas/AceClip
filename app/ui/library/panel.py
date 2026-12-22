@@ -1,7 +1,8 @@
-"""Aba Biblioteca: sons e fontes que vêm com o AceClip, e os seus arquivos, com busca,
+"""Aba Biblioteca: sons, imagens e fontes que vêm com o AceClip, e os seus arquivos, com busca,
 categorias e favoritos. Só mostra e emite pedidos."""
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -18,9 +19,9 @@ from PySide6.QtWidgets import (
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
 NOTE = (
-    "Os sons e fontes que vêm com o AceClip podem ser usados em qualquer vídeo, inclusive "
-    "comercial. Os seus arquivos ficam onde estão, e tirar da lista não os apaga: confira se "
-    "você pode usá-los."
+    "Os sons, imagens e fontes que vêm com o AceClip podem ser usados em qualquer vídeo, "
+    "inclusive comercial. Os seus arquivos ficam onde estão, e tirar da lista não os apaga: "
+    "confira se você pode usá-los."
 )
 KINDS = (("Sons", "som"), ("Imagens", "imagem"), ("Fontes", "fonte"))
 PLACE = {
@@ -36,6 +37,7 @@ ADD_TIP = {
 
 
 SAMPLE = "Ação, já! 123"
+IMAGE_SAMPLE_HEIGHT = 120
 
 
 class LibraryPanel(QWidget):
@@ -189,8 +191,19 @@ class LibraryPanel(QWidget):
         """Uma frase escrita com a fonte escolhida (``None`` esconde)."""
         self.sample_label.setVisible(family is not None)
         if family is not None:
+            self.sample_label.setMinimumHeight(0)
+            self.sample_label.setWordWrap(True)
+            self.sample_label.setText(SAMPLE)  # no lugar da imagem de antes
             # o tema define a fonte por folha de estilo, que vence o ``setFont``
             self.sample_label.setStyleSheet(f"font-family: '{family}'; font-size: 22px;")
+
+    def show_image_sample(self, image: QPixmap) -> None:
+        """A imagem escolhida, num fundo escuro (as que vêm com o AceClip são brancas)."""
+        self.sample_label.setStyleSheet("background: #15181d;")
+        self.sample_label.setWordWrap(False)  # com quebra de linha, a imagem fica com altura zero
+        self.sample_label.setMinimumHeight(IMAGE_SAMPLE_HEIGHT)
+        self.sample_label.setPixmap(image)
+        self.sample_label.show()
 
     def set_status(self, message: str) -> None:
         self.status_label.setText(message)

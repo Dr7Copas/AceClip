@@ -15,6 +15,7 @@ from tests.ui.test_main_window import (
 from app.application.use_cases import LibraryUseCases
 from app.core.bootstrap import library_folder
 from app.domain.library import BUILTIN_SOUNDS
+from app.domain.overlays import OverlayPosition
 from app.domain.timeline import TrackKind
 from app.infrastructure.library import JsonLibraryStore, ManifestPacks
 from app.ui.library.controller import NO_PROJECT
@@ -200,6 +201,41 @@ def test_bundled_fonts_show_a_sample_and_reach_captions_and_texts(window, packed
     fonts = dict(packed.fonts())
     assert {"Bebas Neue", "Bangers", "Poppins", "Creepster", "Press Start 2P"} <= set(fonts)
     assert all(path.is_file() for path in fonts.values())
+
+
+def test_bundled_images_show_a_sample_and_start_centered_for_one_second(
+    window, new_requests, packed, prompts, tmp_path
+):
+    create_project(window, new_requests)
+    panel = panel_of(window)
+    panel.kind_combo.setCurrentIndex(panel.kind_combo.findData("imagem"))
+    assert panel.list.count() == 66
+    panel.search.setText("relampago")  # palavra de busca, sem acento
+    assert rows(window)[0] == "Raio elétrico 1  ·  Raios e magia"
+    assert not panel.sample_label.isHidden()
+    assert panel.sample_label.pixmap().height() == 120
+    panel.resize(380, 720)
+    panel.layout().activate()
+    assert panel.sample_label.height() >= 120  # já ficou com altura zero, sem aparecer
+    window.overlays._ask = lambda overlay, rate, fonts, parent: overlay
+    panel.place_button.click()
+    (overlay,) = window.workspace.document.project.overlays
+    assert overlay.position is OverlayPosition.CENTER and overlay.size == 45
+    rate = window.workspace.document.project.frame_rate.as_fraction()
+    assert overlay.end - overlay.start == round(rate)
+    assert tmp_path / "biblioteca" in overlay.image.parents  # cópia fora do programa
+    window.workspace.undo()
+    assert not window.workspace.document.project.overlays
+
+    broken = tmp_path / "quebrada.png"
+    broken.write_bytes(b"nada")
+    prompts.media_paths.append([broken])
+    panel.add_button.click()
+    panel.search.setText("quebrada")
+    assert len(rows(window)) == 1 and panel.sample_label.isHidden()
+    panel.search.clear()
+    panel.kind_combo.setCurrentIndex(panel.kind_combo.findData("fonte"))
+    assert panel.sample_label.text() == "Ação, já! 123"  # volta a ser texto
 
 
 def test_bundled_fonts_have_every_portuguese_letter(qapp):

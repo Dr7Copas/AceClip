@@ -295,7 +295,7 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Preview: toca no máximo dois sons (5.3). Sem vídeo, o som principal é o clipe de áudio mais longo; com vídeo, o segundo player prefere outro arquivo e, entre outros arquivos, o mais longo (`preview.py::main_audio_at`, `extra_audio_at`). Assim um efeito curto nunca tira a música do preview; ele só soa no preview onde não houver música junto. Na exportação, todos os sons são mixados.
 
 ### Recursos de terceiros que vêm com o AceClip (Etapa 9.17)
-- `resources/library/`: `sounds/`, `fonts/`, `licenses/` e `asset_manifest.json` (autor, origem, licença, permissões, crédito, mudanças e hash de cada arquivo). Gerada por `scripts/import_asset_packs.py`; um teste confere hash, licença e que não há arquivo sem registro.
+- `resources/library/`: `sounds/`, `images/`, `fonts/`, `licenses/` e `asset_manifest.json` (autor, origem, licença, permissões, crédito, mudanças e hash de cada arquivo). Gerada por `scripts/import_asset_packs.py` e depois `scripts/import_visual_pack.py` (imagens); um teste confere hash, licença e que não há arquivo sem registro.
 - Porta `AssetPacks`, implementação `infrastructure/library/packs.py::ManifestPacks`: só entram registros aprovados cujo arquivo existe. Manifesto ilegível vira lista vazia com aviso no log. Origem `Origin.PACK`.
 - Ao usar um item, ele é copiado para `<dados>/library/pacotes/`: o projeto aponta para a cópia, e atualizar ou desinstalar o programa não deixa a mídia ausente.
 - Busca (sem diferenciar acentos), categoria e favoritos: `domain/library/items.py::filter_items`. Favoritos ficam em `index.json`, campo `favorites` (a versão do índice continua 1; a 1.0.0 ignora o campo e o perde se gravar).

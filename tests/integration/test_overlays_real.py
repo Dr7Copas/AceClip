@@ -6,6 +6,7 @@ Vídeos e imagens gerados no teste; tudo fica na pasta temporária do pytest."""
 
 import shutil
 import subprocess
+from dataclasses import replace
 
 import pytest
 from PySide6.QtGui import QImage
@@ -13,14 +14,16 @@ from tests.integration.test_captions_render_real import renderer
 from tests.integration.test_render_real import binaries, make
 
 from app.application.commands.timeline import AddMediaToTimeline, execute
-from app.application.use_cases import ExportService, build_still_plan
-from app.core.bootstrap import fonts_folder
+from app.application.use_cases import ExportService, LibraryUseCases, build_still_plan
+from app.core.bootstrap import fonts_folder, library_folder
 from app.domain.captions import Caption, CaptionStyle, new_caption_id
 from app.domain.export.plan import RenderError
+from app.domain.library import LibraryKind
 from app.domain.overlays import Overlay, OverlayKind, OverlayPosition, new_overlay_id
 from app.domain.project import AceClipProject, FrameRate, Resolution
 from app.infrastructure.ffmpeg import FFmpegRenderer, FFprobeMediaProber
 from app.infrastructure.fonts import font_family
+from app.infrastructure.library import JsonLibraryStore, ManifestPacks
 
 __all__ = ["binaries", "make"]
 
@@ -75,6 +78,36 @@ def export(binaries, project, tmp_path, name, **kwargs):
     plan, output = service.prepare(project, tmp_path / name)
     service.run(plan, output)
     return rgb_frames(binaries, output)
+
+
+def test_every_bundled_image_opens_with_transparency():
+    images = [i for i in ManifestPacks(library_folder()).items() if i.kind is LibraryKind.IMAGE]
+    assert len(images) == 66
+    for item in images:
+        image = QImage(str(item.path)).convertToFormat(QImage.Format.Format_ARGB32)
+        assert (image.width(), image.height()) == (512, 512), item.name
+        alphas = [
+            image.pixelColor(x, y).alpha() for x in range(0, 512, 8) for y in range(0, 512, 8)
+        ]
+        assert max(alphas) > 60 and min(alphas) < 10, item.name  # aparece, e não é um quadrado
+
+
+def test_bundled_glow_lightens_only_its_frames(binaries, make, tmp_path):
+    project, _ = gray_project(binaries, make)
+    library = LibraryUseCases(
+        JsonLibraryStore(tmp_path / "biblioteca"), packs=ManifestPacks(library_folder())
+    )
+    glow = next(i for i in library.items() if i.item_id == "brackeys-ponto-de-luz-1")
+    overlay = image_overlay(library.file_for(glow), 15, 45, OverlayPosition.CENTER)
+    project.set_overlays((replace(overlay, size=45),))
+    frames = export(binaries, project, tmp_path, "brilho.mp4")
+    center, corner = (W // 2, H // 2), (10, 10)
+    assert min(pixel(frames[30], *center)) > 200
+    for number in (14, 45):
+        assert max(pixel(frames[number], *center)) < 150
+    assert max(pixel(frames[30], *corner)) < 150
+    # nenhuma borda escura: o brilho só clareia o cinza
+    assert min(pixel(frames[30], x, H // 2)[1] for x in range(W)) >= pixel(frames[0], 5, 5)[1] - 4
 
 
 def reddish(rgb):

@@ -16,9 +16,9 @@ def about_text(version: str = __version__) -> str:
     return (
         f"<b>AceClip {version}</b><br>Editor de vídeo para Windows.<br><br>"
         "Software proprietário. Usa componentes de terceiros sob as próprias licenças: "
-        "FFmpeg (GPL), Qt / PySide6 (LGPL), Python (PSF), pydantic (MIT) a fonte "
-        "Anton (OFL) e os sons e fontes da Biblioteca (CC0, OFL e Apache 2.0). Os avisos, os "
-        "créditos e os textos das licenças estão na pasta de licenças."
+        "FFmpeg (GPL), Qt / PySide6 (LGPL), Python (PSF), pydantic (MIT), a fonte "
+        "Anton (OFL) e os sons, imagens e fontes da Biblioteca (CC0, OFL e Apache 2.0). "
+        "Os avisos, os créditos e os textos das licenças estão na pasta de licenças."
     )
 
 

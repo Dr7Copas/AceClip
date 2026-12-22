@@ -40,7 +40,7 @@ def test_every_bundled_file_is_registered_approved_and_unchanged(assets):
         assert len(set(values)) == len(values), unique
     on_disk = {
         p.relative_to(folder).as_posix()
-        for name in ("sounds", "fonts")
+        for name in ("sounds", "images", "fonts")
         for p in (folder / name).rglob("*")
         if p.is_file()
     }
@@ -137,4 +137,4 @@ def test_search_ignores_accents_and_combines_with_category_and_favorites():
     assert filter_items(items, "explosao", "Interface") == []
     assert filter_items(items, "", None, frozenset({found[0].item_id})) == [found[0]]
     assert {i.author for i in filter_items(items, "wyzowl whoosh")} == {"Wyzowl"}
-    assert {i.kind for i in items} == {LibraryKind.SOUND, LibraryKind.FONT}
+    assert {i.kind for i in items} == set(LibraryKind)

@@ -30,7 +30,7 @@ Dentro de cada pacote aprovado, a licença que acompanha os arquivos é lida de 
 ## Efeitos visuais
 | Pacote | Autor | Conteúdo | Licença lida | Estado |
 |---|---|---|---|---|
-| [Brackeys VFX Bundle](https://brackeysgames.itch.io/brackeys-vfx-bundle) | Brackeys e outros | 26 MB; conteúdo e resolução não informados na página | CC0 | **APPROVED**; conferir se serve em 1080p |
+| [Brackeys VFX Bundle](https://brackeysgames.itch.io/brackeys-vfx-bundle) | Brackeys e outros | 27 MB: 93 texturas paradas de 512 px, 14 animações realistas e 14 em pixel art | CC0 (página e arquivo de licença) | Texturas: **APPROVED**, 66 integradas. Animações: não integradas (ver o fim) |
 | [VFX Free Pack](https://codemanu.itch.io/vfx-free-pack) | CodeManu | 22 efeitos em **pixel art**, PNG a 30 e 60 fps, 90 MB | O texto diz domínio público; o campo da página diz CC BY 4.0 | **APPROVED_WITH_ATTRIBUTION** (vale a mais exigente) |
 | [baziez/free-effects](https://github.com/baziez/free-effects) | baziez | O README promete efeitos, mas só há 5 MP3 de pássaros e um MP4 | CC0 | **REJECTED**: licença boa, sem efeitos visuais úteis à vista |
 | [Wikimedia Commons, Visual effects](https://commons.wikimedia.org/wiki/Category:Visual_effects) | vários | Quase tudo fotos; licença muda por arquivo | A amostra lida só é domínio público na Rússia | Nada escolhido; avaliar arquivo a arquivo |
@@ -58,7 +58,7 @@ Origem: [google/fonts](https://github.com/google/fonts). A OFL permite vender de
 - Os sites da pesquisa anterior estão em `EXPANSAO_1.1.md`. Nenhum pacote pago é recomendado agora.
 
 ## Integrado (Etapa 9.17, 2026-12-22)
-529 recursos em `resources/library/` (12,1 MB): 522 sons em OGG e 7 fontes. Registro de cada um, com hash, em `asset_manifest.json`.
+595 recursos em `resources/library/` (15 MB): 522 sons em OGG, 66 imagens PNG transparentes e 7 fontes. Registro de cada um, com hash, em `asset_manifest.json`.
 
 | Pacote | Entrou | Ficou de fora |
 |---|---|---|
@@ -66,10 +66,16 @@ Origem: [google/fonts](https://github.com/google/fonts). A OFL permite vender de
 | Game Jam Audio Kit | 54 (2 são músicas) | nada |
 | Kenney Interface Sounds e UI Audio | 70 | variações além de 3 por tipo (6 nas chaves da UI Audio) |
 | Motion Graphics, pasta de sons | 78 | os que são cópias dos dois pacotes da Kenney acima |
+| Brackeys VFX Bundle, texturas | 66 imagens paradas | 27 quase iguais a outra da mesma família, e as 92 versões de fundo preto |
 | Fontes | 7 | **Montserrat**: o arquivo é variável e se apresenta como "Montserrat Thin"; a legenda sairia na espessura mais fina. Precisa de uma versão Bold estática |
 
 - A licença de dentro de cada pacote foi lida e confere com a página. Nos sons do Freesound, a prova é a lista do Motion Graphics (autor, link e CC0 de cada um); na página de origem foram conferidos só os 2 de autores com conta apagada, os dois CC0. Os textos estão em `resources/library/licenses/` e vão para a pasta `licenses` do programa.
 - Repetidos: nenhum arquivo idêntico (hash). **Não foi feita escuta um a um**: sons parecidos entre pacotes continuam.
-- **Falta baixar:** Brackeys VFX Bundle (26 MB). Nenhum efeito visual de terceiros foi integrado.
 
-Para refazer: `scripts/import_asset_packs.py PASTA` (nomes e categorias em `scripts/asset_names.py`). Um pacote novo precisa de uma função nesse script, da licença lida e de um registro `APPROVED` ou `APPROVED_WITH_ATTRIBUTION`; os outros estados não aparecem na biblioteca.
+### Brackeys VFX Bundle
+- **Licença:** a página e o `LICENSE & CREDITS.txt` dizem CC0 para tudo. Nas origens, lidas em 2026-12-22: Kenney Particle Pack, CC0; Picster (repositório do GitHub), CC0; Thomas Iché (blog da Unity), CC0; CodeManu, conflito: o texto diz domínio público e o campo da página diz CC BY 4.0. O pacote não diz qual textura é da Kenney e qual é do Picster, então o crédito leva os dois.
+- **Texturas (integradas):** brilhos, fumaça, raios, impactos, chamas e símbolos, brancos ou cinza. Num quadro exportado em 1080p, sem borda escura; **em cena clara quase somem**. Têm 512 px: até 47% do lado menor não são ampliadas em 1080p. Não há como trocar a cor ainda.
+- **Animações realistas (`flipbooks`, 14, Thomas Iché): APPROVED, não integradas.** O AceClip ainda não toca vídeo por cima (9.13), e cada quadro tem só 128 px (as chamas, 128 × 256), pouco para 1080p. A página da Unity oferece as sequências originais, também CC0: conferir o tamanho e pedir autorização antes de baixar.
+- **Animações em pixel art (`predrawn`, 14, CodeManu): APPROVED_WITH_ATTRIBUTION, não integradas.** Também dependem da 9.13; quadros de 69 a 557 px. Pela dúvida acima, entrariam com o crédito da CC BY 4.0.
+
+Para refazer: `scripts/import_asset_packs.py PASTA` (nomes e categorias em `scripts/asset_names.py`). Ele apaga e refaz a pasta toda: rode depois `scripts/import_visual_pack.py PASTA`, que põe as imagens da Brackeys sem mexer no resto. Um pacote novo precisa de uma função nesse script, da licença lida e de um registro `APPROVED` ou `APPROVED_WITH_ATTRIBUTION`; os outros estados não aparecem na biblioteca.

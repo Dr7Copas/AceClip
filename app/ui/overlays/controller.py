@@ -2,6 +2,7 @@
 de desfazer, sempre por um clique do usuário e com "Aplicar" na janela."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from app.ui.overlays.dialog import FontChoice, ask_overlay_with_dialog
 from app.ui.overlays.panel import OverlaysPanel
 
 AskOverlay = Callable[[Overlay, Fraction, list[FontChoice], QWidget], Overlay | None]
+EFFECT_SIZE = 45  # %: 486 px em 1080p, sem ampliar as imagens de 512 px
 NO_PROJECT = "Abra ou crie um projeto para pôr imagens e textos por cima do vídeo."
 
 
@@ -67,8 +69,9 @@ class OverlaysController(QObject):
         paths = self._prompts.choose_media_files(None, "Imagem por cima do vídeo", "image")
         return bool(paths) and self.add_image_path(paths[0])
 
-    def add_image_path(self, path: Path) -> bool:
-        """Também usada pela Biblioteca ("Pôr por cima do vídeo")."""
+    def add_image_path(self, path: Path, effect: bool = False) -> bool:
+        """Também usada pela Biblioteca ("Pôr por cima do vídeo"). ``effect``: um brilho ou
+        fumaça do AceClip começa no centro, maior e por 1 s; um logo, no canto até o fim."""
         if self._workspace.document is None:
             self.panel.set_status(NO_PROJECT)
             return False
@@ -77,6 +80,13 @@ class OverlaysController(QObject):
             return False
         start, end = self._window()
         overlay = Overlay(new_overlay_id(), OverlayKind.IMAGE, start, end, image=path)
+        if effect:
+            overlay = replace(
+                overlay,
+                end=min(end, start + max(1, round(self._rate()))),
+                position=OverlayPosition.CENTER,
+                size=EFFECT_SIZE,
+            )
         return self._add(overlay, "pôr imagem por cima")
 
     def add_text(self) -> bool:

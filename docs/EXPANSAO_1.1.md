@@ -64,6 +64,8 @@ Uma execução de 1 s em 1080p com imagem gerada, neste PC, só para saber se os
 
 Decisão: transições nativas do `xfade` combinadas com filtros; expressões só em casos escolhidos. O FFmpeg do app já tem 58 transições nativas, e usamos 15 (contando as direções).
 
+**Segunda pesquisa (2026-12-22), a pedido do usuário:** pacotes CC0, CC BY, OFL e semelhantes, que podem ir dentro do AceClip, em `ASSETS_FONTES.md`.
+
 ## 3. Plano
 
 Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca automático ao importar; um passo de desfazer; resultado editável; mídia original intacta; teste com exportação real; Gameplay sem mudança.

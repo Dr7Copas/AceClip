@@ -163,3 +163,15 @@ def test_the_sample_follows_the_last_style_and_reports_a_failure(qtbot, tmp_path
     dialog.motion.scale.set_value(160)
     qtbot.wait(400)
     assert len(runner.jobs) == 3  # janela fechada: nada mais é gerado
+
+
+def test_a_wide_sample_is_never_cut(qtbot, tmp_path):
+    picture = QImage(2 * 480, 270, QImage.Format.Format_RGB32)
+    picture.fill(Qt.GlobalColor.red)
+    picture.save(str(tmp_path / "tira.png"))
+    dialog = CaptionStyleDialog(DEFAULT_CAPTION_STYLE, with_sample=True)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    assert dialog.sample.show_strip(tmp_path / "tira.png", 2, 100)
+    qtbot.waitUntil(lambda: dialog.sample.width() >= 480)
+    assert dialog.rect().contains(dialog.sample.geometry())

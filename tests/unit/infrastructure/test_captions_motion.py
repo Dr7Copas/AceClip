@@ -103,3 +103,25 @@ def test_height_moves_down_when_positive_and_stays_on_screen(position):
 
     assert place(-50) < place(-10) < place(0) < place(10) < place(50)
     assert place(-50) > 0 and place(50) < 1920
+
+
+def seconds(text):
+    hours, minutes, rest = text.split(":")
+    return int(hours) * 3600 + int(minutes) * 60 + float(rest)
+
+
+@pytest.mark.parametrize("rate", [FrameRate.FPS_30, FrameRate.NTSC_29_97, FrameRate.FPS_60])
+def test_a_frame_that_arrives_a_little_early_still_finds_its_event(rate):
+    cue = CaptionCue(0, 60, "Que jogada", ())
+    style = CaptionStyle(animation=CaptionAnimation.SHAKE, animation_speed=400)
+    text = ass_document(RenderPlan(
+        rate, 1080, 1920, 60, (VideoSegment(60),), (), captions=(cue,), caption_style=style
+    ))  # fmt: skip
+    events = [line.split(",")[1:3] for line in text.splitlines() if line.startswith("Dialogue")]
+    starts = [seconds(start) for start, _end in events]
+    frame_seconds = 1 / rate.as_float()
+    assert starts[0] == 0 and len(events) > 25
+    for start in starts[1:]:
+        number = round((start + 0.009) / frame_seconds)  # o quadro em que o evento começa
+        assert (number - 1) * frame_seconds + 0.002 < start < number * frame_seconds - 0.003
+    assert [end for _start, end in events[:-1]] == [start for start, _end in events[1:]]

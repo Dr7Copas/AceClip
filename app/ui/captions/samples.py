@@ -54,9 +54,7 @@ class SampleView(QWidget):
         self._strip, self._count, self._interval = strip, count, interval_ms
         self.index = count - 1
         width = strip.width() // count
-        if self.picture.minimumWidth() != width or self.picture.minimumHeight() != strip.height():
-            self.picture.setMinimumSize(width, strip.height())
-            self.window().adjustSize()  # deitado ou em pé, a imagem aparece inteira
+        self.picture.setMinimumSize(width, strip.height())  # a janela cresce até caber
         self.advance()
         return True
 

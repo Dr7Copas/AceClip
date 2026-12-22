@@ -104,7 +104,8 @@ class CaptionStyleDialog(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Estilo das legendas")
-        self.setMinimumWidth(420)
+        if not with_sample:  # com a amostra, quem manda é o tamanho dela
+            self.setMinimumWidth(420)
         self._current = current
         self.preset_combo = QComboBox()
         for text, _style in PRESETS:

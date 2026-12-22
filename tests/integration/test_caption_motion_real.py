@@ -100,10 +100,16 @@ def test_export_preview_and_paused_frame_agree(
             same_moment(paused, frames, n, kind)
 
 
+def drawing_difference(a, b):
+    """Sem contar o fundo liso, que a compressão pode deixar um nível acima ou abaixo."""
+    return sum(abs((x - a[0]) - (y - b[0])) for x, y in zip(a, b, strict=True)) / len(a)
+
+
 def same_moment(picture, frames, number, kind):
-    """O quadro é aquele, e não um vizinho (a compressão muda tudo em cerca de 1 nível)."""
-    errors = [difference(picture, frames[number + step]) for step in (0, -1, 1)]
-    assert errors[0] < 1.2 and errors[0] <= min(errors) + 0.05, (kind, number, errors)
+    """O quadro é aquele, e não um vizinho (a compressão muda tudo em cerca de 1 nível
+    e quase apaga uma palavra que ainda está surgindo)."""
+    errors = [drawing_difference(picture, frames[number + step]) for step in (0, -1, 1)]
+    assert errors[0] < 1 and errors[0] <= min(errors) + 0.1, (kind, number, errors)
 
 
 def rows(frame, width=96):

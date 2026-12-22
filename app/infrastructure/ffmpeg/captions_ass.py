@@ -9,6 +9,7 @@ deitado e em pé.
 import itertools
 import re
 from fractions import Fraction
+from math import floor
 
 from app.domain.captions import (
     CaptionAnimation,
@@ -31,6 +32,10 @@ SIZE_RATIOS = {
 }
 TOP_MARGIN = Fraction(8, 100)  # da altura, legenda em cima, vídeo deitado
 TOP_MARGIN_TALL = Fraction(15, 100)  # em pé: abaixo da barra do topo das redes
+# Centésimos: a junção dos clipes arredonda os tempos, e um quadro pode chegar alguns
+# milésimos de milissegundo antes do instante exato; sem a folga, ele mostraria o evento
+# anterior (medido no FFmpeg 9.1). Bem menor que um quadro, mesmo a 60 por segundo.
+EARLY = Fraction(4, 10)
 BOX_COLOR = "&H40000000"  # caixa preta com 25% de transparência
 SHADOW_COLOR = "&H80000000"
 ALIGNMENT = {CaptionPosition.BOTTOM: 2, CaptionPosition.MIDDLE: 5, CaptionPosition.TOP: 8}
@@ -162,7 +167,8 @@ def ass_document(plan: RenderPlan) -> str:
             cue, style, box, float(rate), escape
         ):
             lines.append(
-                f"Dialogue: {layer},{ass_time(start, rate)},{ass_time(end, rate)},{name},,"
+                f"Dialogue: {layer},{ass_time(start, rate, EARLY)},{ass_time(end, rate, EARLY)},"
+                f"{name},,"
                 f"{margins},,{text}"
             )
     for cue in () if _moves(style) else plan.captions:
@@ -201,10 +207,10 @@ def _anchor(plan: RenderPlan, cue: OverlayCue) -> str:
     return f"{{\\pos({x},{y})}}"
 
 
-def ass_time(frame: int, rate: Fraction) -> str:
+def ass_time(frame: int, rate: Fraction, early: Fraction = Fraction(0)) -> str:
     """Centésimos para baixo: com até 99 quadros/s, a legenda cobre exatamente os quadros
     [início, fim) (o quadro n é mostrado no instante n/taxa, e a perda é menor que 10 ms)."""
-    total = frame * 100 * rate.denominator // rate.numerator
+    total = max(0, floor(frame * 100 / rate - early))
     hours, rest = divmod(total, 360_000)
     minutes, rest = divmod(rest, 6000)
     seconds, hundredths = divmod(rest, 100)

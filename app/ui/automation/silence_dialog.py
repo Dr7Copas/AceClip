@@ -54,7 +54,7 @@ class SilenceDialog(QDialog):
         self.setWindowTitle("Cortar silêncios")
         self.setMinimumWidth(460)
         layout = QVBoxLayout(self)
-        layout.addWidget(_muted(HINT))
+        layout.addWidget(muted_label(HINT))
         form = QFormLayout()
         layout.addLayout(form)
 
@@ -80,10 +80,10 @@ class SilenceDialog(QDialog):
             "perto de zero corta mais."
         )
         form.addRow("Limite de volume", self.threshold)
-        self.min_silence = _seconds(MIN_SILENCE_MS, MAX_SILENCE_MS, defaults.min_silence_ms)
+        self.min_silence = seconds_spin(MIN_SILENCE_MS, MAX_SILENCE_MS, defaults.min_silence_ms)
         self.min_silence.setToolTip("Pausas mais curtas que isso ficam.")
         form.addRow("Cortar pausas a partir de", self.min_silence)
-        self.margin = _seconds(0, MAX_MARGIN_MS, defaults.margin_ms)
+        self.margin = seconds_spin(0, MAX_MARGIN_MS, defaults.margin_ms)
         self.margin.setToolTip("Quanto de silêncio deixar antes e depois de cada fala.")
         form.addRow("Folga em cada lado", self.margin)
         self.only_selected = QCheckBox("Só no clipe selecionado")
@@ -160,7 +160,7 @@ class SilenceDialog(QDialog):
         self._timer.start()
 
 
-def _muted(text: str) -> QLabel:
+def muted_label(text: str) -> QLabel:
     label = QLabel(text)
     label.setStyleSheet(MUTED_STYLE)
     label.setWordWrap(True)
@@ -168,7 +168,7 @@ def _muted(text: str) -> QLabel:
     return label
 
 
-def _seconds(low_ms: int, high_ms: int, value_ms: int) -> QDoubleSpinBox:
+def seconds_spin(low_ms: int, high_ms: int, value_ms: int) -> QDoubleSpinBox:
     spin = QDoubleSpinBox()
     spin.setDecimals(2)
     spin.setSingleStep(0.05)

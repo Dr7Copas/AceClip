@@ -26,6 +26,7 @@ class TimelinePanel(QWidget):
     undo_requested = Signal()
     redo_requested = Signal()
     silence_requested = Signal()
+    voice_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -49,6 +50,8 @@ class TimelinePanel(QWidget):
         self.marker_button = QPushButton("Marcador")
         self.silence_button = QPushButton("Cortar silêncios…")
         self.silence_button.setToolTip("Tira as pausas da fala e junta o resto, com prévia")
+        self.voice_button = QPushButton("Música e voz…")
+        self.voice_button.setToolTip("Abaixa a música na fala e nivela o volume da voz")
         self.zoom_out_button = QPushButton("−")
         self.zoom_in_button = QPushButton("+")
         self.position_label = QLabel()
@@ -71,6 +74,7 @@ class TimelinePanel(QWidget):
         bar.addWidget(self.snap_button)
         bar.addWidget(self.marker_button)
         bar.addWidget(self.silence_button)
+        bar.addWidget(self.voice_button)
         bar.addSpacing(12)
         bar.addWidget(self.position_label)
         bar.addSpacing(12)
@@ -88,6 +92,7 @@ class TimelinePanel(QWidget):
             self.snap_button,
             self.marker_button,
             self.silence_button,
+            self.voice_button,
             self.zoom_out_button,
             self.zoom_in_button,
         ):
@@ -112,6 +117,7 @@ class TimelinePanel(QWidget):
         self.split_button.clicked.connect(self.view.split_at_playhead)
         self.delete_button.clicked.connect(self.view.delete_selected)
         self.silence_button.clicked.connect(self.silence_requested)
+        self.voice_button.clicked.connect(self.voice_requested)
         self.marker_button.clicked.connect(
             lambda: self.view.marker_requested.emit(self.view.playhead)
         )
@@ -198,6 +204,7 @@ class TimelinePanel(QWidget):
             button.setEnabled(self.view.selected_id is not None)
         self.marker_button.setEnabled(project is not None)
         self.silence_button.setEnabled(has_clips)
+        self.voice_button.setEnabled(has_clips)
         self.hint_label.setText(self._message or ("" if has_clips else EMPTY_HINT))
         self.hint_label.setToolTip(self._message)
         self.position_label.setText(

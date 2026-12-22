@@ -1,0 +1,34 @@
+"""Liga os botões das automações da timeline (fora da janela principal, para ela não crescer)."""
+
+from collections.abc import Callable
+
+from PySide6.QtWidgets import QWidget
+
+from app.application.ports import UserPrompts, WaveformProvider
+from app.application.use_cases import Workspace
+from app.ui.automation.silence_controller import SilenceController
+from app.ui.automation.voice_controller import VoiceMixController
+from app.ui.tasks import TaskRunner
+from app.ui.timeline.panel import TimelinePanel
+
+
+def build_automations(
+    waveforms: WaveformProvider | None,
+    runner: TaskRunner,
+    workspace: Workspace,
+    panel: TimelinePanel,
+    prompts: UserPrompts,
+    window: QWidget,
+    *,
+    pause: Callable[[], object],
+    report: Callable[[str], object],
+) -> tuple[SilenceController, VoiceMixController]:
+    shared = (waveforms, runner, workspace, panel.view, prompts, window)
+    silences, voice = SilenceController(*shared), VoiceMixController(*shared)
+    for requested, controller in (
+        (panel.silence_requested, silences),
+        (panel.voice_requested, voice),
+    ):
+        requested.connect(lambda c=controller: (pause(), c.open()))
+        controller.applied.connect(report)
+    return silences, voice

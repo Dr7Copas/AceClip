@@ -1,5 +1,5 @@
-"""Automações da timeline: sempre por botão, com prévia, e num passo de desfazer."""
+"""Automações: calculam uma edição, mostram a prévia e só mudam o projeto com um clique."""
 
-from app.ui.automation.silence_controller import SilenceController
+from app.ui.automation.wiring import build_automations
 
-__all__ = ["SilenceController"]
+__all__ = ["build_automations"]

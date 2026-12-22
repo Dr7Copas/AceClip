@@ -20,7 +20,7 @@ Primeira versão implementada na Fase 2.9 (MP4, H.264 pelo processador e AAC).
 - Cor (`eq`, filtro GPL): brilho = valor/300, contraste = 1 + valor/200, saturação = 1 + valor/100 (−100 = cinza, +100 = dobro). Aplicada depois da escala e antes das bordas pretas e do fade. Uma build LGPL do FFmpeg não tem `eq`: o teste na abertura desabilita a exportação.
 - Transições: `xfade` (`fade`, `wipe<direção>`, `slide<direção>`; conferido que `wipeleft` move para a esquerda) sobre duas entradas da sobra de cada clipe; áudio sem mistura no corte.
 - Enquadramento (zoom e foco): só para clipes fora do padrão; sem ele, o grafo é o de sempre (escala que encaixa + bordas). Com ele: cor (`eq`) antes, depois `scale` para encaixe × zoom (dimensões pares) e `overlay` numa tela preta, com o ponto de foco no centro; o fade vem depois (a tela inteira vai ao preto). Com keyframes, escala e posição são calculadas a cada quadro, no tempo da origem. Medido (10 s de 1080p60 num projeto 1080×1920): 4,8 s sem enquadramento, 9,4 s com zoom 400% fixo, 11,9 s com zoom animado.
-- Keyframes: expressões por quadro (`eval=frame`) com a mesma regra do domínio; conferido com até 50 keyframes aninhados.
+- Keyframes: expressões por quadro (`eval=frame`) com a mesma regra do domínio; em árvore, porque o FFmpeg recusa cerca de 100 `if` aninhados (conferido com 8.000 keyframes), e só com os keyframes do trecho, no caso do volume. O volume animado usa blocos de 240 amostras (5 ms) para a rampa não ter degraus.
 - Fades de vídeo do/para o preto, medidos no tempo do clipe inteiro (mesmo se uma trilha de cima cobrir parte dele).
 - Legendas (Fase 4.9): por último, sobre a imagem pronta, com o filtro `ass` (libass) e a fonte Anton empacotada; detalhes em `ARCHITECTURE.md` (Legendas na tela).
 

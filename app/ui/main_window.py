@@ -54,7 +54,7 @@ from app.application.use_cases import (
 from app.domain.models import CATALOG
 from app.domain.preferences import AppSettings
 from app.domain.project import Resolution
-from app.ui.automation import SilenceController
+from app.ui.automation import build_automations
 from app.ui.cache_controller import AskClear, CacheController, ask_clear_with_dialog
 from app.ui.dialogs import (
     NewProjectDialog,
@@ -274,12 +274,12 @@ class MainWindow(QMainWindow):
         self.overlays = build_overlays(
             self.editor_screen, self.workspace, self._prompts, self.library, self.captions, self
         )
-        self.silences = SilenceController(
+        self.silences, self.voice_mix = build_automations(
             waveforms, TaskRunner(visual_tasks or tasks, self), self.workspace,
-            self.editor_screen.timeline_panel.view, self._prompts, self,
+            self.editor_screen.timeline_panel, self._prompts, self,
+            pause=lambda: self.preview.pause(),
+            report=lambda text: self.statusBar().showMessage(text, 15_000),
         )  # fmt: skip
-        self.editor_screen.timeline_panel.silence_requested.connect(self._open_silences)
-        self.silences.applied.connect(lambda text: self.statusBar().showMessage(text, 15_000))
         self._on_document_changed(None)
         self.exporter.check()
 
@@ -297,10 +297,6 @@ class MainWindow(QMainWindow):
         self.preview.state_changed.connect(self.live_captions.update)
         self.live_captions.text_changed.connect(panel.show_caption)
         self.live_captions.available_changed.connect(panel.set_captions_available)
-
-    def _open_silences(self) -> None:
-        self.preview.pause()
-        self.silences.open()
 
     # --- exportação ---
     def _create_status_bar(self) -> None:

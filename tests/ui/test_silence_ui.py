@@ -43,8 +43,8 @@ class Waves:
 
 @pytest.fixture
 def waves(window):
-    window.silences._waveforms = Waves()
-    return window.silences._waveforms
+    window.silences.loader.waveforms = Waves()
+    return window.silences.loader.waveforms
 
 
 def open_dialog(qtbot, window):

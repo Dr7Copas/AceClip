@@ -93,7 +93,7 @@ def find_silent_ranges(
             if key not in sounds:
                 sounds[key] = sound_intervals(levels[key], settings.threshold_db, PEAKS_PER_SECOND)
             covered.append((float(clip.start), float(clip.end)))
-            loud += _on_timeline(clip, sounds[key], fps)
+            loud += on_timeline(clip, sounds[key], fps)
     gaps = silent_gaps(
         covered, loud, settings.min_silence_ms / 1000 * fps, settings.margin_ms / 1000 * fps
     )
@@ -102,7 +102,7 @@ def find_silent_ranges(
     return tuple((a, b) for a, b in ranges if b > a)
 
 
-def _on_timeline(
+def on_timeline(
     clip: Clip, sounds: list[tuple[float, float]], fps: float
 ) -> list[tuple[float, float]]:
     source, per_second = float(clip.source_in), fps / float(clip.speed)

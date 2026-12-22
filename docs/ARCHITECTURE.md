@@ -384,6 +384,13 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - Medido: 2 h de gravação real lidas em 17 s na primeira vez; em 3 h simuladas, 2.078 cortes montados em 0,25 s. Exportação real com 30 cortes: clarão e bip a menos de 50 ms um do outro, sem acumular.
 - Limites: a prévia mostra os trechos, mas não toca o resultado antes de aplicar; tocando, o preview pode engasgar em cortes muito próximos; com o corte guiado pelo microfone, o som do jogo pula em cada emenda; uma legenda que atravessa um corte aparece como dois itens na lista. Sem barra de porcentagem na leitura do áudio.
 
+## Música e voz (Fase 9.5)
+- `domain/voice.py`: curvas de volume em quadros. `ducking` junta falas próximas e termina a descida quando a fala começa; `clipped` recorta a curva para cada clipe; `phrases_in`, `gain_for` e `leveling` dão um volume por frase, mudando nas pausas.
+- `use_cases/voice_mix.py`: `mix_tracks` sugere o papel de cada trilha; `plan_voice_mix` monta a timeline nova com keyframes em quadros inteiros, respeitando velocidade e recortes; `without_animation` volta ao volume fixo. Trilha travada que teria de mudar é recusada; a da voz pode estar travada, porque só é lida.
+- `ui/automation/`: `VoiceMixController` e `VoiceDialog` seguem o modelo da 9.3; `LevelLoader` é a leitura em background comum às duas janelas, e `wiring.py` liga os botões. `ui/timeline/curves.py` é a versão em ponto flutuante dos keyframes, só para desenhar.
+- Medido na exportação: 40 falas com 12 dB pedidos desceram 12 dB (tolerância de 0,7), já embaixo no começo da fala e de volta na pausa. Duas horas simuladas, 1.906 descidas: conta em cerca de 0,4 s; desenho em até 27 ms (eram 270).
+- Limites: com jogo e voz na mesma faixa, o jogo conta como fala; ruído acima do limite também. Frases que pedem mais de 200% continuam baixas. O preview não passa de 100% de volume. Trechos cortados depois levam os keyframes junto; mover só a música deixa a curva fora do lugar (refazer com Substituir). A 1.0.0 abre o projeto, mas não exporta clipes com cerca de 100 keyframes ou mais.
+
 ## Cortes rápidos e atalhos do usuário (Fase 9.4)
 - `use_cases/quick_cut.py`: `plan_quick_cut` apaga à esquerda, à direita ou o clipe todo. Se o grupo do clipe é o vídeo de baixo naquele trecho, usa `plan_range_cut` da 9.3 (tira tempo, e todas as trilhas, marcadores e sobreposições acompanham). Um vídeo por cima de outro ou um áudio solto muda sozinho, sem fechar o espaço. Áudio solto sob o corte do vídeo segue inteiro, como na 9.3: um microfone gravado num arquivo à parte perde a sincronia.
 - `ui/quick_cuts.py` escolhe o clipe (o selecionado sob o cursor, senão o vídeo principal), aplica num passo de desfazer e leva o cursor ao ponto do corte.

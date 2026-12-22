@@ -6,10 +6,8 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QWidget
 
 from app.application.ports import UserPrompts, WaveformProvider
-from app.application.task_manager import TaskContext, TaskHandle
 from app.application.use_cases import Workspace
 from app.application.use_cases.silence_cut import (
-    LevelKey,
     RangeCut,
     audio_track_options,
     find_silent_ranges,
@@ -17,8 +15,8 @@ from app.application.use_cases.silence_cut import (
     plan_range_cut,
 )
 from app.domain.errors import DomainValidationError
-from app.domain.media import MediaSource, ThumbnailError
 from app.domain.timing import frames_to_seconds
+from app.ui.automation.levels import READING, LevelLoader
 from app.ui.automation.silence_dialog import SilenceDialog
 from app.ui.formatting import format_duration
 from app.ui.tasks import TaskRunner
@@ -46,14 +44,11 @@ class SilenceController(QObject):
         window: QWidget,
     ) -> None:
         super().__init__(window)
-        self._waveforms = waveforms
-        self._runner = runner
+        self.loader = LevelLoader(waveforms, runner, "Ler áudio para cortar silêncios")
         self._workspace = workspace
         self._view = view
         self._prompts = prompts
         self._window = window
-        self._levels: dict[LevelKey, bytes] = {}
-        self._task: TaskHandle | None = None
         self._cut: RangeCut | None = None
         self.dialog: SilenceDialog | None = None
 
@@ -62,10 +57,9 @@ class SilenceController(QObject):
         if document is None or self.dialog is not None:
             return False
         tracks = audio_track_options(document.project.timeline)
-        if self._waveforms is None or not tracks:
+        if self.loader.waveforms is None or not tracks:
             self._prompts.show_error(TITLE, UNAVAILABLE if tracks else NO_AUDIO)
             return False
-        self._levels = {}
         self.dialog = SilenceDialog(tracks, self._view.selected_id is not None, self._window)
         self.dialog.changed.connect(self.refresh)
         self.dialog.finished.connect(self._closed)
@@ -76,16 +70,17 @@ class SilenceController(QObject):
     def refresh(self) -> None:
         """Refaz a conta com as escolhas atuais; lê antes o áudio que ainda faltar."""
         document, dialog = self._workspace.document, self.dialog
-        if document is None or dialog is None or self._task is not None:
+        if document is None or dialog is None or self.loader.busy:
             return  # quando a leitura em curso terminar, chama de novo
         project, choice = document.project, dialog.choice()
         self._show(None)
         if not choice.track_ids:
             dialog.show_result("Marque pelo menos uma trilha para ouvir.", False)
             return
-        missing = level_keys(project.timeline, choice.track_ids) - self._levels.keys()
+        missing = level_keys(project.timeline, choice.track_ids) - self.loader.levels.keys()
         if missing:
-            self._read([(project.media_by_id[media], index) for media, index in sorted(missing)])
+            dialog.show_busy(READING)
+            self.loader.load(project, missing, self._loaded)
             return
         within = None
         if choice.only_selected and self._view.selected_id is not None:
@@ -94,7 +89,7 @@ class SilenceController(QObject):
         ranges = find_silent_ranges(
             project.timeline,
             project.frame_rate,
-            self._levels,
+            self.loader.levels,
             choice.track_ids,
             choice.settings,
             within,
@@ -123,40 +118,11 @@ class SilenceController(QObject):
             True,
         )
 
-    def _read(self, wanted: list[tuple[MediaSource, int]]) -> None:
-        provider, dialog = self._waveforms, self.dialog
-        dialog.show_busy("Lendo o áudio… (a primeira vez de uma gravação longa demora mais)")
-
-        def work(context: TaskContext) -> dict[LevelKey, bytes]:
-            result = {}
-            for source, index in wanted:
-                levels = provider.peaks(source, index, context.raise_if_cancelled)
-                if levels is None:
-                    raise ThumbnailError(f"Arquivo não encontrado: {source.display_name}")
-                result[(source.media_id, index)] = levels
-            return result
-
-        def done(levels: dict[LevelKey, bytes]) -> None:
-            self._task = None
-            if self.dialog is dialog:
-                self._levels |= levels
-            self.refresh()  # também se a janela foi fechada e reaberta durante a leitura
-
-        def failed(message: str) -> None:
-            self._task = None
-            if self.dialog is dialog:
-                dialog.show_result(message, False)
-            else:
-                self.refresh()
-
-        def cancelled() -> None:
-            self._task = None
-            if self.dialog is not dialog:  # fechada e reaberta enquanto a leitura parava
-                self.refresh()
-
-        self._task = self._runner.run_with_context(
-            "Ler áudio para cortar silêncios", work, done, failed, on_cancel=cancelled
-        )
+    def _loaded(self, error: str | None) -> None:
+        if error is not None and self.dialog is not None:
+            self.dialog.show_result(error, False)
+        else:
+            self.refresh()
 
     def _show(self, cut: RangeCut | None) -> None:
         self._cut = cut
@@ -166,9 +132,7 @@ class SilenceController(QObject):
         dialog, cut = self.dialog, self._cut
         self.dialog = None
         self._show(None)
-        self._levels = {}
-        if self._task is not None:
-            self._task.cancel()
+        self.loader.reset()
         if dialog is not None:
             dialog.deleteLater()
         if (

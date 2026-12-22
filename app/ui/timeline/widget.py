@@ -7,7 +7,6 @@ o domínio faria. Seleção e cursor são estado só da interface.
 
 import math
 from dataclasses import dataclass
-from fractions import Fraction
 
 from PySide6.QtCore import QEvent, QLine, QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import (
@@ -47,6 +46,7 @@ from app.ui.style import (
     TEXT,
     VIDEO_CLIP,
 )
+from app.ui.timeline.curves import DrawnCurves
 from app.ui.timeline.geometry import (
     EDGE_GRIP,
     HEADER_WIDTH,
@@ -117,19 +117,26 @@ class TimelineWidget(QWidget):
         self.visuals: ClipVisuals | None = None
         self.snapping_enabled = True
         self._snap_point: int | None = None  # linha-guia durante o arraste
-        self.cut_preview: tuple[tuple[int, int], ...] = ()  # trechos que um corte tiraria
+        self.cut_preview: tuple[tuple[int, int], ...] = ()  # trechos de uma prévia
+        self._cut_preview_color = _CUT_PREVIEW
+        self._curves = DrawnCurves()
 
     # --- estado ---
     def set_visuals(self, visuals: ClipVisuals) -> None:
         self.visuals = visuals
         visuals.changed.connect(self.update)
 
-    def set_cut_preview(self, ranges: tuple[tuple[int, int], ...]) -> None:
+    def set_cut_preview(
+        self, ranges: tuple[tuple[int, int], ...], color: QColor = _CUT_PREVIEW
+    ) -> None:
+        """Trechos pintados sobre a timeline: em vermelho, os que uma prévia vai tirar."""
         self.cut_preview = ranges
+        self._cut_preview_color = color
         self.update()
 
     def set_project(self, project: AceClipProject | None) -> None:
         self._project = project
+        self._curves.keep({c.clip_id for c in project.timeline.clips()} if project else set())
         self._cancel_drag()
         if self.selected_id is not None and self.clip(self.selected_id) is None:
             self.select(None)
@@ -407,7 +414,11 @@ class TimelineWidget(QWidget):
             left, right = self.geometry_model.x_of(start), self.geometry_model.x_of(end)
             if right >= area.left() and left <= area.right():
                 painter.fillRect(
-                    left, RULER_HEIGHT, max(1, right - left), self.height(), _CUT_PREVIEW
+                    left,
+                    RULER_HEIGHT,
+                    max(1, right - left),
+                    self.height(),
+                    self._cut_preview_color,
                 )
         if self._invalid_rect is not None:
             painter.fillRect(self._invalid_rect, _INVALID)
@@ -455,8 +466,10 @@ class TimelineWidget(QWidget):
         origin, per_pixel = self._source_map(clip)
         left = rect.left()
         step = 2
-        animated = clip.volume.animated
         shift = _db_shift(float(clip.volume.base))
+        curve = (
+            self._curves.get(clip.clip_id, "volume", clip.volume) if clip.volume.animated else None
+        )
         lines = []
         for x in range(visible.left(), visible.right() + 1, step):
             start = origin + (x - left) * per_pixel
@@ -465,8 +478,8 @@ class TimelineWidget(QWidget):
             if first >= len(peaks):
                 break
             # a onda acompanha o volume (e os keyframes) que vai para a exportação
-            if animated:
-                shift = _db_shift(float(clip.volume.value_at(Fraction(start))))
+            if curve is not None:
+                shift = _db_shift(curve.value_at(start))
             level = min(255.0, max(0.0, max(peaks[first:last]) + shift))
             height = level / 255 * half
             lines.append(QLine(x, int(middle - height), x, int(middle + height)))
@@ -491,32 +504,34 @@ class TimelineWidget(QWidget):
             if pixmap is not None:
                 painter.drawPixmap(tile, pixmap)
 
-    def _paint_keyframes(self, painter: QPainter, clip: Clip, rect: QRect) -> None:
+    def _paint_keyframes(self, painter: QPainter, clip: Clip, rect: QRect, area: QRect) -> None:
         """Losangos pequenos onde o clipe tem keyframes (só os dentro do trecho visível)."""
-        values = (
-            (clip.volume,)
+        names = (
+            ("volume",)
             if clip.kind is TrackKind.AUDIO
-            else (
-                clip.brightness,
-                clip.contrast,
-                clip.saturation,
-                clip.zoom,
-                clip.focus_x,
-                clip.focus_y,
-            )
+            else ("brightness", "contrast", "saturation", "zoom", "focus_x", "focus_y")
         )
-        times = {k.time for value in values for k in value.keyframes}
+        origin, per_pixel = self._source_map(clip)
+        # o trecho do clipe que está na tela, com a folga de meio losango
+        first = max(rect.left(), area.left() - 5) - rect.left()
+        last = min(rect.right() + 1, area.right() + 5) - rect.left()
+        start, end = origin + first * per_pixel, origin + last * per_pixel
+        times: set[float] = set()
+        for name in names:
+            value = getattr(clip, name)
+            if value.animated:
+                times.update(self._curves.get(clip.clip_id, name, value).between(start, end))
         if not times:
             return
-        rate = self._project.frame_rate.as_fraction()
         painter.setPen(QPen(QColor(BACKGROUND), 1))
         painter.setBrush(QColor(TEXT))
         y = rect.bottom() - 8
-        for time in times:
-            frame = clip.start + (time - clip.source_in) / clip.speed * rate
-            if not clip.start <= frame <= clip.end:
-                continue
-            x = self.geometry_model.x_of(int(frame))
+        previous = None
+        for time in sorted(times):
+            x = rect.left() + int((time - origin) / per_pixel)
+            if previous is not None and x - previous < 4:
+                continue  # amontoado com o anterior
+            previous = x
             painter.drawPolygon(
                 QPolygon([QPoint(x, y - 5), QPoint(x + 5, y), QPoint(x, y + 5), QPoint(x - 5, y)])
             )
@@ -721,7 +736,7 @@ class TimelineWidget(QWidget):
                 painter.setPen(QColor(TEXT))
                 painter.drawText(label.adjusted(3, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, text)
             for clip in track.clips:
-                self._paint_keyframes(painter, clip, self._rect(row, clip))
+                self._paint_keyframes(painter, clip, self._rect(row, clip), area)
                 if clip.transition_out is not None:
                     self._paint_transition(painter, clip, self._rect(row, clip))
             if track.muted or track.hidden or track.locked:

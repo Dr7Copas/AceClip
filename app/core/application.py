@@ -11,6 +11,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from app.core.bootstrap import AppContext, bootstrap_runtime, bundle_root, licenses_folder
+from app.core.running import running_mark
 from app.infrastructure.filesystem.leftovers import clean_leftovers
 from app.ui.main_window import MainWindow
 
@@ -115,6 +116,7 @@ def project_from_command_line(argv: Sequence[str]) -> Path | None:
     return None
 
 
+@running_mark()  # o instalador vê que o app está aberto
 def run(argv: Sequence[str] | None = None, environ: Mapping[str, str] = os.environ) -> int:
     """Executa o AceClip e devolve o código de saída do processo."""
     context = bootstrap_runtime(environ)

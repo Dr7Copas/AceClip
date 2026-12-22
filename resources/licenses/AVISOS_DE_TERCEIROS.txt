@@ -47,6 +47,10 @@ Copyright (c) Python Software Foundation. https://www.python.org/
 - PyInstaller (o carregador do AceClip.exe) — GPL-2.0 com exceção para o carregador, que
   permite distribuir programas de qualquer licença. https://pyinstaller.org/
 
+O instalador (AceClip_Setup.exe) e o desinstalador são feitos com o Inno Setup.
+Copyright (C) 1997-2026 Jordan Russell; partes (C) 2000-2026 Martijn Laan.
+https://jrsoftware.org/
+
 
 5. Fonte Anton
 --------------

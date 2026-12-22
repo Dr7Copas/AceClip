@@ -396,3 +396,6 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - A versão tem uma fonte só: `app/__init__.py::__version__` (o `pyproject.toml` a lê com `dynamic`; o build e o recurso de versão também).
 - Testes: todo pacote que vai junto aparece nos avisos; todo arquivo citado nos avisos existe depois do `collect`; o executável gerado tem a pasta `licenses\`.
 
+## Instalador (Fase 8.3)
+- `installer/aceclip.iss` (só ASCII; os textos vêm do `BrazilianPortuguese.isl`), compilado por `scripts/build_installer.py`. Comportamento e comandos em `INSTALLATION.md`.
+- `core/running.py::running_mark` mantém o mutex `AceClipEmExecucao` durante `run()`; o `AppMutex` do instalador usa o mesmo nome (há teste). Não é trava de instância única: uma segunda janela continua abrindo.

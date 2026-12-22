@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 8 — Etapa 8.3 (instalador)
+- `AceClip_Setup.exe` (Inno Setup, 105 MB, em português): instala sem administrador, cria o atalho no menu Iniciar e, se marcado, na área de trabalho, e abre arquivos `.aceclip` com dois cliques.
+- Atualizar ou desinstalar com o AceClip aberto pede para fechá-lo antes. Desinstalar preserva configurações, cópias de recuperação, biblioteca, modelos e projetos.
+- `scripts\build_installer.py` gera o instalador e mostra o SHA-256.
+
 ### Fase 8 — Etapa 8.2 (licenças e avisos de terceiros)
 - O executável leva a pasta `licenses\`: avisos de terceiros em português (FFmpeg, Qt/PySide6, Python, bibliotecas, fonte Anton), as versões exatas do build com o link do código-fonte do FFmpeg e os textos das licenças (GPL-3.0, LGPL-3.0, PSF, MIT).
 - Novo menu Ajuda › Sobre o AceClip…, com a versão, a licença e o botão Abrir licenças.

@@ -1,10 +1,25 @@
 # Distribuição
 
-Instalador oficial: `AceClip_Setup.exe`. `installer/aceclip.iss` é apenas uma base. Antes de distribuir, validar PyInstaller em Windows limpo, plugins Qt, dependências nativas, licença/configuração do FFmpeg, instalação, atalhos, atualização e desinstalação. Testar sem Python instalado. Modelos grandes não devem ser incluídos por padrão.
+## Gerar o instalador
+1. `.\scripts\build.ps1` gera `dist\AceClip` (~50 s; precisa do FFmpeg no PATH ou em `ACECLIP_FFMPEG_DIR`).
+2. `.\.venv\Scripts\python.exe scripts\build_installer.py` gera `dist\installer\AceClip_Setup.exe` e mostra o tamanho e o SHA-256 (~4 min, 105 MB). Precisa do Inno Setup 6 (`winget install --id JRSoftware.InnoSetup -e`).
 
-## Pendências conhecidas (para a Fase 8)
-- `installer/aceclip.iss`: `AppId` usa `ACECLIP000001`, que não é um GUID válido. Gerar um GUID real **antes do primeiro release** e nunca mais alterá-lo (o Windows usa o AppId para atualizar e desinstalar).
-- `ArchitecturesInstallIn64BitMode=x64` está obsoleto no Inno Setup 6.3+; usar `x64compatible`.
-- `scripts/build.ps1` não define ícone, informações de versão do executável nem arquivo `.spec` versionado (o `.gitignore` atual ignora `*.spec`).
-- Inno Setup não está instalado no ambiente de desenvolvimento; nada disso foi validado.
-- Licença da build FFmpeg a distribuir ainda não decidida (ver `DECISIONS.md`); o código do AceClip é proprietário.
+A versão vem de `app/__init__.py`; o `.iss` não compila sem ela.
+
+## O que o instalador faz
+- Instala só para o usuário, sem pedir administrador (`%LOCALAPPDATA%\Programs\AceClip`); a janela, ou `/ALLUSERS`, permite instalar para todos. Windows 10 1809 ou mais novo, x64. Em português.
+- Atalho no menu Iniciar; na área de trabalho só se o usuário marcar. A associação do `.aceclip` vem marcada e pode ser desmarcada.
+- Com o AceClip aberto, instalar por cima ou desinstalar pede para fechá-lo antes; em modo silencioso, recusa.
+- Atualizar por cima apaga `_internal` e `licenses` da versão anterior antes de copiar.
+- Desinstalar tira o programa, os atalhos e o registro. Configurações, cópias de recuperação, biblioteca, modelos de IA e cache (`%APPDATA%\AceClip` e `%LOCALAPPDATA%\AceClip`) e os projetos ficam.
+- Os modelos de IA não vão no instalador: o app baixa com confirmação.
+- Sem assinatura digital: o SmartScreen avisa na primeira vez.
+
+O `AppId` do `installer/aceclip.iss` **nunca muda**: é por ele que o Windows atualiza e desinstala.
+
+## Testar
+`$env:ACECLIP_TEST_INSTALLER = "1"` e `pytest tests/integration/test_installer_real.py` (~30 s): instala numa pasta temporária, abre um projeto pelo comando do dois cliques, atualiza e desinstala. É pulado se o AceClip já estiver instalado no PC.
+
+## Pendente
+- Windows limpo, sem Python, FFmpeg nem placa NVIDIA (Etapa 8.4).
+- As telas do instalador vistas à mão, a instalação para todos os usuários e a escolha do app padrão pelo Windows quando outro programa já abre `.aceclip`.

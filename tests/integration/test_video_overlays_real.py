@@ -8,7 +8,7 @@ import pytest
 from PySide6.QtGui import QImage
 from tests.integration.test_captions_render_real import renderer
 from tests.integration.test_overlays_real import H, W, gray_project, logo, pixel, rgb_frames
-from tests.integration.test_render_real import binaries, make
+from tests.integration.test_render_real import binaries, make, project_with
 
 from app.application.commands.timeline import SplitClip, execute
 from app.application.use_cases import ExportService, build_render_plan, build_still_plan
@@ -20,6 +20,7 @@ from app.domain.overlays import (
     OverlayPosition,
     new_overlay_id,
 )
+from app.domain.project import FrameRate, Resolution
 from app.infrastructure.ffmpeg import FFmpegRenderer, FFprobeMediaProber
 from app.infrastructure.ffmpeg.render_parts import split_video
 
@@ -102,14 +103,38 @@ def test_every_frame_of_the_file_is_in_its_place(binaries, make, tmp_path, loop)
                     - pixel(result[chunk.start + offset], W // 2, H // 2)[1]
                 )
             )
-    # a compressão leve do preview às vezes segura um tom por um quadro; um quadro de atraso
-    # daria 5 tons de diferença em quase todos
-    assert max(wrong) <= 6 and sum(w < 3 for w in wrong) > len(wrong) * 0.8
+    assert max(wrong) < 3, wrong
     assert len(wrong) >= (150 if loop else int(lap) - first)
     for frame in (20, 49, 54) + ((99, 169) if loop else ()):
         image = QImage(str(engine.render_still(build_still_plan(project, frame), tmp_path / "q")))
         seen = image.pixelColor(image.width() // 2, image.height() // 2).green()
         assert abs(seen - pixel(result[frame], W // 2, H // 2)[1]) < 5, frame
+
+
+@pytest.mark.parametrize("blend", list(OverlayBlend))
+@pytest.mark.parametrize("rate", [FrameRate(30), FrameRate(30000, 1001), FrameRate(60)])
+def test_cuts_inside_one_part_do_not_delay_the_video(binaries, make, tmp_path, rate, blend):
+    """Numa exportação comum, vários clipes ficam na mesma parte: os tempos arredondados
+    depois de um corte não podem mostrar o quadro anterior do vídeo de cima."""
+    black = make("preto.mp4", "-f", "lavfi", "-i", "color=black:s=320x180:r=30:d=4",
+                 "-c:v", "libx264", "-pix_fmt", "yuv420p")  # fmt: skip
+    project = project_with(binaries, [(black, 100)], rate=rate, resolution=Resolution(W, H))
+    text = f"{rate.numerator}/{rate.denominator}"
+    ramp = make("rampa.mp4", "-f", "lavfi", "-i",
+                f"color=black:s=64x64:r={text},format=gray,geq=lum='20+5*N',format=yuv420p",
+                "-frames:v", "40", "-c:v", "libx264", "-crf", "1")  # fmt: skip
+    source = add(binaries, project, ramp)
+    for frame in (83, 71, 52, 31, 17):
+        execute(project, SplitClip(project.timeline.tracks[0].clips[0].clip_id, frame))
+    project.set_overlays((over(source, 5, 100, loop=True, fill=True, blend=blend),))
+    plan = build_render_plan(project)
+    output = tmp_path / "f.mp4"
+    engine = FFmpegRenderer(binaries.ffmpeg)
+    engine.render(plan, output, lambda _f: None, lambda: None)
+    result = rgb_frames(binaries, output)
+    seen = [pixel(picture, W // 2, H // 2)[1] for picture in result]
+    wrong = [n for n in range(5, 100) if abs(seen[n] - (20 + 5 * ((n - 5) % 40))) > 3]
+    assert len(seen) == 100 and wrong == []
 
 
 def test_sixty_per_second_never_changes_sides_between_parts(binaries, make, tmp_path):

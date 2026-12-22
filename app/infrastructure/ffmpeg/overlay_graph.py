@@ -107,6 +107,12 @@ def overlay_chains(
     chains: list[str] = []
     current = source
     cues = plan.picture_overlays
+    if any(cue.overlay.kind is OverlayKind.VIDEO for cue in cues):
+        # depois de um corte, o ``concat`` arredonda os tempos para um pouco antes do quadro, e
+        # o vídeo de cima mostraria o anterior: aqui os tempos voltam a ser quadros exatos
+        rate = plan.frame_rate
+        chains.append(f"{current}settb={rate.denominator}/{rate.numerator},setpts=N[exato]")
+        current = "[exato]"
     for number, cue in enumerate(cues):
         out = last if number == len(cues) - 1 else f"[o{number}]"
         index = add_picture(cue)

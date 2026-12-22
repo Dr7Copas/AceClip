@@ -388,8 +388,8 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - `use_cases/cut_sounds.py`: `plan_cut_sounds` acha os cortes (`timeline/bulk.py::cut_frames`) e marcadores, alterna os sons e monta uma trilha de áudio nova; `without_sounds` tira. `CutSounds.applied_to` troca timeline e mídias juntas, para haver um só passo de desfazer.
 - `ui/automation/`: `CutSoundsController` lê os sons marcados em background (`LibraryUseCases.file_for` e `MediaImporter.read`), sem passar pela importação comum, que criaria outro passo de desfazer. Só o que for usado entra no projeto. `BackgroundCache` é a leitura comum às janelas.
 - `LibraryUseCases.known_path` diz onde o projeto encontra um item sem criar nada no disco.
-- Medido na exportação: em 6 sons, a 30 e 29,97 quadros/s, o ponto forte ficou a menos de 45 ms do corte; o número de quadros não muda; 300 sons em 200 s de vídeo exportaram, todos audíveis no seu corte.
-- Limites: o preview toca no máximo dois sons, então estes podem só ser ouvidos na exportação. Os sons acompanham cortes posteriores que fecham o espaço, mas cortes novos ficam sem som até reaplicar; mover só o vídeo deixa o som para trás.
+- Medido na exportação: em 6 sons, a 30 e 29,97 quadros/s, o ponto forte ficou a menos de 45 ms do corte (subidas longas não foram medidas uma a uma); o número de quadros não muda; 300 sons em 200 s de vídeo exportaram, todos audíveis no seu corte.
+- Limites: o preview toca no máximo dois sons, então estes podem só ser ouvidos na exportação. Os sons acompanham cortes posteriores longe deles; um corte que tira tempo entre o começo do som e o seu ponto forte o deixa atrasado (refazer com Trocar). Cortes novos ficam sem som até reaplicar, e mover só o vídeo deixa o som para trás. "Já tem som" vale para o corte mais próximo do ponto forte, a até 0,5 s.
 
 ## Zoom e tremida (Fase 9.6)
 - `domain/motion.py`: `pulse` dá os keyframes de um efeito (zoom, foco x e y nos mesmos quadros) e garante que a imagem continue cobrindo a tela; `loud_moments` acha onde a janela de 0,2 s passa da mediana da trilha; `spaced` mantém a distância entre efeitos.

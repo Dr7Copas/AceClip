@@ -145,3 +145,29 @@ def test_sounds_follow_a_later_cut_that_closes_the_gap(cut):
     cut.restore(plan_range_cut(cut, [(0, 60)]).applied_to(cut.state()))
     video = next(t for t in cut.timeline.tracks if t.kind is TrackKind.VIDEO).clips
     assert [c.start for c in cut.timeline.tracks[-1].clips] == [c.start for c in video[1:]]
+
+
+def test_a_later_cut_inside_the_lead_leaves_the_sound_late_until_redone(cut):
+    apply(cut, plan_cut_sounds(cut, [WHOOSH], plan(cut)))
+    cut.restore(plan_range_cut(cut, [(80, 90)]).applied_to(cut.state()))
+    assert cut.timeline.tracks[-1].clips[0].start == 76  # o corte foi para 80
+    redone = plan_cut_sounds(cut, [WHOOSH], plan(cut, replace_existing=True))
+    assert sounds_of(redone)[0].start == 80 - 14
+
+
+@pytest.mark.parametrize("earlier", [-1000, -100, 0, 100, 1000])
+def test_repeating_with_a_shift_does_not_stack(cut, earlier):
+    chosen = plan(cut, cuts=CutRule.NONE, on_markers=True, earlier_ms=earlier)
+    cut.add_marker(Marker(new_marker_id(), 150, ""))
+    apply(cut, plan_cut_sounds(cut, [WHOOSH], chosen))
+    again = plan_cut_sounds(cut, [WHOOSH], chosen)
+    assert (again.placed, again.kept) == (0, 1)
+
+
+def test_a_new_cut_under_a_long_tail_still_gets_a_sound(cut):
+    boom = sound("boom", 3)
+    apply(cut, plan_cut_sounds(cut, [boom], plan(cut)))
+    clips = next(t for t in cut.timeline.tracks if t.kind is TrackKind.VIDEO).clips
+    run(cut, SplitClip(clips[2].clip_id, 160))
+    again = plan_cut_sounds(cut, [boom], plan(cut))
+    assert (again.placed, again.kept) == (1, 3) and sounds_of(again)[0].start == 160

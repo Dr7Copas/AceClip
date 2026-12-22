@@ -25,8 +25,8 @@ from app.ui.automation.voice_dialog import spin_box
 
 HINT = (
     "Marque um som, ou vários para se alternarem. O preview toca no máximo dois sons: com jogo, "
-    "voz ou música junto, estes podem só ser ouvidos na exportação. Os sons acompanham os "
-    "cortes que fecham o espaço, mas um corte novo só ganha som se você abrir esta janela de novo."
+    "voz ou música junto, estes podem só ser ouvidos na exportação. Corte os vídeos antes: um "
+    "corte feito depois, perto de um som, pode tirá-lo do lugar; refaça com “Trocar” marcado."
 )
 RULES = (
     ("Todos os cortes", CutRule.ALL),

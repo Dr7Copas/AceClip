@@ -20,6 +20,7 @@ from app.domain.timeline.model import max_duration_frames, new_id
 from app.domain.timeline.ripple import track_name
 
 _FADE = 3  # quadros, onde um som é encurtado
+_NEAR_SECONDS = 0.5  # um som já posto a até isso de um corte é o som desse corte
 
 
 class CutRule(StrEnum):
@@ -87,8 +88,9 @@ def plan_cut_sounds(
     if plan.replace_existing:
         timeline, removed = _without(timeline, chosen)
     moments = _moments(project, plan)
-    present = [c for c in timeline.clips() if c.media_id in chosen]
-    taken = [f for f in moments if any(c.start <= f < c.end for c in present)]
+    syncs = {s.media_id: sound.sync_seconds for s, sound in zip(known, sounds, strict=True)}
+    reach = max(_NEAR_SECONDS, abs(plan.earlier_ms) / 1000 + 0.05) * fps
+    taken = _with_sound(moments, timeline, syncs, project.frame_rate, reach)
     gap = max(1, round(plan.interval_ms / 1000 * fps))
     free = [(f, True) for f in moments if f not in taken]
     apart = [m for m in free if all(abs(m[0] - f) >= gap for f in taken)]
@@ -154,6 +156,19 @@ def _moments(project: AceClipProject, plan: SoundPlan) -> list[int]:
     if plan.on_markers:
         frames.update(m.frame for m in project.markers if m.frame < project.timeline.duration)
     return sorted(frames)
+
+
+def _with_sound(moments, timeline: Timeline, syncs, frame_rate, reach: float) -> set[int]:
+    """Os momentos que já têm um dos sons: o mais próximo do ponto forte de cada clipe (a cauda
+    de um som longo por cima do corte seguinte não conta)."""
+    taken = set()
+    for clip in timeline.clips():
+        if clip.media_id in syncs and moments:
+            strong = clip.frame_at(Fraction(syncs[clip.media_id]), frame_rate)
+            nearest = min(moments, key=lambda frame: abs(frame - strong))
+            if abs(nearest - strong) <= reach:
+                taken.add(nearest)
+    return taken
 
 
 def _without(timeline: Timeline, media_ids: set[str]) -> tuple[Timeline, int]:

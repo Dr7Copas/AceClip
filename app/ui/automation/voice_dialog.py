@@ -23,7 +23,8 @@ from app.ui.automation.silence_dialog import RECALCULATE_MS, muted_label, second
 
 HINT = (
     "Diga o que é cada trilha. Se o jogo e a voz estão na mesma faixa, o som do jogo também "
-    "conta como fala. Os trechos em dourado na timeline são onde a música abaixa."
+    "conta como fala. Os trechos em dourado na timeline são onde a música abaixa. "
+    "Corte os vídeos antes: se cortar depois, refaça com “Substituir” marcado."
 )
 ROLES = (
     ("Não mexer", TrackRole.NONE),

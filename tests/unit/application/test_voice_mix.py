@@ -14,6 +14,7 @@ from app.application.commands.timeline import (
     SetTrackFlags,
     SetVolume,
 )
+from app.application.use_cases.silence_cut import plan_range_cut
 from app.application.use_cases.voice_mix import (
     MixSettings,
     TrackRole,
@@ -144,3 +145,19 @@ def test_leveling_counts_the_volume_the_user_chose(setup):
     mix = plan_voice_mix(target, data, MixSettings(roles(target), duck=None, level=True))
     assert mix.target_db == -26  # -20 dB com 50% de volume
     assert mix.timeline.tracks[2].clips[0].volume.value_at(Fraction(5)) == pytest.approx(50, abs=3)
+
+
+def test_after_a_cut_the_music_is_redone_in_the_new_place(setup):
+    target, data = setup
+    settings = MixSettings(roles(target), duck=DUCK, replace_animated=True)
+    apply(target, plan_voice_mix(target, data, settings))
+    voice = [track_id for track_id, role in roles(target).items() if role is TrackRole.VOICE]
+    target.restore(plan_range_cut(target, [(0, 60)], voice).applied_to(target.state()))
+
+    def lowest(clip):
+        return [clip.frame_at(k.time, target.frame_rate) for k in clip.volume.keyframes
+                if k.value == 10]  # fmt: skip
+
+    assert lowest(music(target)) == [120, 180]  # a música não foi cortada: ficou atrasada
+    mix = apply(target, plan_voice_mix(target, data, settings))
+    assert mix.lowered == ((60, 120),) and lowest(music(target)) == [60, 120]

@@ -117,6 +117,7 @@ def test_silences_can_be_cut_after_lowering(binaries, make, tmp_path):
     voice = next(t.name for t in mix_tracks(project) if t.role is TrackRole.VOICE)
     assert len(cut_silences(binaries, project, tmp_path, voice)) == 40
     output = export(binaries, project, tmp_path / "saida.mp4")
+    # a música solta não é cortada junto: aqui só se confere que exporta e a voz fica inteira
     levels = voice_level(binaries, output)
     assert sum(level > -40 for level in levels) * WINDOW == pytest.approx(40 * SPEECH, abs=3)
 

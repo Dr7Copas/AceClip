@@ -5,6 +5,7 @@
 ### Fase 9 — Etapa 9.5 (Música e voz)
 - Botão **Música e voz…** na timeline: você diz qual trilha é a voz e quais abaixam. **Abaixar a música na fala** (quanto, tempo de descida e de volta, pausa mínima) e **Nivelar o volume da voz** (cada frase no mesmo nível) podem ser usados juntos ou separados. A timeline mostra em dourado onde a música abaixa, e um Desfazer volta tudo.
 - O resultado são keyframes de volume comuns, que podem ser editados. Clipes que já têm keyframes não mudam, a menos que se marque Substituir. **Voltar ao volume fixo** tira os keyframes das trilhas escolhidas.
+- Faça os cortes antes: a música não é cortada junto com a fala. Se cortar depois, refaça com Substituir.
 - Corrigido: a exportação falhava com cerca de 100 keyframes ou mais no mesmo clipe (volume, cor ou enquadramento).
 - O volume animado muda a cada 5 ms na exportação, e a timeline continua leve com milhares de keyframes.
 

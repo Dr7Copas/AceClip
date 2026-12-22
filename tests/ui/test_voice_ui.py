@@ -12,7 +12,7 @@ from tests.ui.test_main_window import (
 from tests.ui.test_silence_ui import WAIT_MS, Waves
 from tests.unit.domain.test_timeline import media
 
-from app.application.commands.timeline import AddAudioAtCursor
+from app.application.commands.timeline import AddAudioAtCursor, SetTrackFlags
 from app.application.use_cases.voice_mix import TrackRole
 
 __all__ = ["new_requests", "services", "settings_choices", "window"]  # fixtures reaproveitadas
@@ -107,3 +107,11 @@ def test_without_audio_the_window_does_not_open(qtbot, window, waves, new_reques
                                                 tmp_path):  # fmt: skip
     create_project(window, new_requests)
     assert not window.voice_mix.open() and window.voice_mix.dialog is None
+
+
+def test_locked_music_is_explained_in_the_window(qtbot, with_music):
+    track = timeline(with_music).tracks[-1]
+    with_music.workspace.run_timeline(SetTrackFlags(track.track_id, locked=True))
+    dialog = open_dialog(qtbot, with_music)
+    assert "está travada" in dialog.result.text() and not dialog.apply_button.isEnabled()
+    dialog.reject()

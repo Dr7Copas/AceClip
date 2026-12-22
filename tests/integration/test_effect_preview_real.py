@@ -116,7 +116,7 @@ def test_every_frame_matches_the_export(binaries, make, tmp_path, rate):
         # e não é o quadro vizinho: o deslocado erra mais
         assert sum(shifted) / len(shifted) > 1.3 * sum(errors) / len(errors)
         # num vídeo de taxa variável, um trecho que começa no meio do clipe conta os tempos
-        # do seu primeiro quadro: alguns quadros saem com menos de um quadro de diferença
+        # do seu primeiro quadro: a diferença chega a um intervalo entre quadros da gravação
         if chunk.start < 210:
             assert max(errors) < 4, (chunk.start, errors.index(max(errors)), max(errors))
         # segunda vez: do cache

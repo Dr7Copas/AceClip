@@ -53,6 +53,7 @@ class EffectPreparer(QObject):
         self._enabled = True
         self._task: TaskHandle | None = None
         self._making: RenderPlan | None = None
+        self._began = 0.0
         self._cost = 0.6  # segundos de preparo por segundo de vídeo (medido a cada trecho)
         self._status = ""
         self._timer = QTimer(self)
@@ -143,10 +144,13 @@ class EffectPreparer(QObject):
             if chunk.start > self._frame + AHEAD_SECONDS * fps:
                 break
             plan = self._plan(index)
-            making = self._task is not None and plan == self._making
-            # tocando, não vale a pena o que o cursor alcança antes de ficar pronto
-            needed = 0 if making else (chunk.end - chunk.start) * self._cost
-            late = self._playing and chunk.start < self._frame + needed
+            if self._task is not None and plan == self._making:
+                # já começou: vale enquanto sobrar um pedaço dele para mostrar
+                late = self._playing and chunk.end - fps <= self._frame
+            else:
+                # tocando, não vale começar o que o cursor alcança antes de ficar pronto
+                needed = (chunk.end - chunk.start) * self._cost
+                late = self._playing and chunk.start < self._frame + needed
             if index not in self._paths and plan not in self._failed and not late:
                 found.append(index)
             index += 1
@@ -161,7 +165,7 @@ class EffectPreparer(QObject):
         return plan
 
     def _start(self, plan: RenderPlan) -> None:
-        began = self._now()
+        began = self._began = self._now()
         export, folder = self._export, self._folder
 
         def render(context: TaskContext) -> Path | None:
@@ -175,8 +179,7 @@ class EffectPreparer(QObject):
                 self._failed.add(plan)
             else:
                 self._remember(plan, path)
-                seconds = plan.total_frames / plan.frame_rate.as_float()
-                self._cost = (self._cost + (self._now() - began) / seconds) / 2
+                self._cost = (self._cost + self._spent(plan, began)) / 2
             self.pump()
 
         def failed(_message: str) -> None:
@@ -198,9 +201,14 @@ class EffectPreparer(QObject):
                 self._paths[index] = path
         self.ready.emit()
 
+    def _spent(self, plan: RenderPlan, began: float) -> float:
+        return (self._now() - began) / (plan.total_frames / plan.frame_rate.as_float())
+
     def _cancel(self) -> None:
         if self._task is not None:
             self._task.cancel()
+            # não terminou, mas já custou isto: o próximo não pode ser estimado abaixo
+            self._cost = max(self._cost, self._spent(self._making, self._began))
         self._task = self._making = None
         self._report("")
 

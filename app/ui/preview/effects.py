@@ -19,6 +19,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QStackedLayout, QWidget
 
+from app.application.use_cases import build_still_plan
 from app.domain.project import AceClipProject
 from app.domain.timing import frames_to_seconds
 from app.ui.preview.effect_preparer import EffectPreparer
@@ -76,6 +77,7 @@ class EffectPlayback(QObject):
         self._active: tuple[Path, int] | None = None  # (arquivo, quadro em que começa)
         self._aimed: tuple[Path, int, float] | None = None  # reserva: idem e o instante, em ms
         self._active_end = 0
+        self._exact = True  # parado, o quadro atual tem imagem exata a caminho
         self._running = False
         self._rested: int | None = None  # quadro em que parou
         self._lead = LEAD_MS
@@ -202,6 +204,9 @@ class EffectPlayback(QObject):
             self._running = False
         index = self.preparer.index_at(frame)
         path = self.preparer.path(index)
+        if self._active is not None and self._rested != frame:
+            # num respiro entre efeitos não vem quadro exato: o original é mais nítido
+            self._exact = build_still_plan(project, frame) is not None
         key = None if path is None else (path, self.preparer.chunks[index].start)
         if key is not None and self._rested == frame and self.showing and self._active == key:
             return
@@ -213,7 +218,7 @@ class EffectPlayback(QObject):
             self._hide()
             return
         target = self._milliseconds(project, frame - key[1])
-        if self._active == key and self.showing:
+        if self._active == key and self.showing and self._exact:
             self._lane.seek(int(target))
         else:
             self._hide()

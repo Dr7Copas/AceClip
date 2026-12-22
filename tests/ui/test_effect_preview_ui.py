@@ -6,10 +6,12 @@ import pytest
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
 from tests.ui.test_preview import FakePlayer, make_project, media
+from tests.unit.domain.test_timeline import media as full_hd
 
 from app.application.commands.timeline import SetColor, execute
 from app.application.use_cases.effect_preview import CHUNK_SECONDS
 from app.domain.export.plan import RenderError
+from app.domain.overlays import Overlay, OverlayKind, new_overlay_id
 from app.ui.preview.controller import MISSING, NOTHING
 from app.ui.preview.effect_preparer import PREPARING, EffectPreparer
 from app.ui.preview.effects import EffectPlayback, PreviewStack
@@ -197,9 +199,7 @@ def test_an_edit_drops_the_picture_at_once_and_undo_brings_it_back(rig):
 
 
 def test_only_what_is_ahead_is_prepared_and_a_stale_task_is_cancelled(rig):
-    from tests.unit.domain.test_timeline import media as long_media
-
-    source = long_media(200)
+    source = full_hd(200)
     project = make_project((source, 0, 180 * FPS))
     execute(project, SetColor(next(project.timeline.clips()).clip_id, 0, 30, 0))
     rig.prepare(project, 60 * FPS)
@@ -218,6 +218,53 @@ def test_playing_skips_what_would_not_be_ready_in_time(rig):
     rig.playback.update(project, 10, True)
     rig.preparer.pump()
     assert rig.preparer._making.video[0].offset == LONG
+
+
+def test_play_keeps_the_chunk_almost_ready_and_shows_it_midway(rig):
+    project = colored()
+    rig.playback.update(project, 30, False)  # editou, com o cursor no meio do trecho
+    rig.preparer.pump()
+    ((handle, *_rest),) = rig.runner.jobs
+    for frame in range(30, 62):  # play antes de ficar pronto; confere a fila ao passar 1 s
+        rig.playback.update(project, frame, True)
+    assert not handle.cancelled
+    rig.runner.finish()
+    for frame in range(62, 75):
+        rig.playback.update(project, frame, True)
+    assert rig.playback.showing
+
+
+def test_a_chunk_slower_than_estimated_is_still_shown_and_teaches_the_cost(rig):
+    project = colored()
+    clock = [0.0]
+    rig.preparer._now = lambda: clock[0]
+    rig.playback.update(project, 10, True)
+    rig.preparer.pump()
+    making = rig.preparer._making
+    assert making.video[0].offset == LONG
+    for frame in range(11, LONG + 40):  # o cursor já entrou nele
+        rig.playback.update(project, frame, True)
+    assert rig.preparer._making is making
+    clock[0] = 8.0
+    rig.playback.update(project, 2 * LONG - 5, True)  # não sobra o que mostrar
+    rig.preparer.pump()
+    assert rig.preparer._making is not making
+    assert rig.preparer._cost >= 8.0 / CHUNK_SECONDS
+
+
+def test_pausing_between_two_effects_returns_to_the_sharp_original(rig):
+    project = make_project((full_hd(20), 0, 8 * FPS))  # mesma proporção do projeto
+    for start in (10, 70):
+        overlay = Overlay(new_overlay_id(), OverlayKind.TEXT, start, start + 20, text="oi")
+        project.set_overlays((*project.overlays, overlay))
+    rig.prepare(project, 10)
+    rig.playback.update(project, 10, True)
+    assert rig.playback.showing
+    rig.playback.update(project, 20, False)
+    assert rig.playback.showing  # em cima do texto: o quadro exato vem
+    rig.playback.update(project, 20, True)
+    rig.playback.update(project, 45, False)
+    assert not rig.playback.showing
 
 
 def test_export_and_the_checkbox_stop_the_preparation(rig):

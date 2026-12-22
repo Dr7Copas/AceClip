@@ -21,5 +21,5 @@ O `AppId` do `installer/aceclip.iss` **nunca muda**: é por ele que o Windows at
 `$env:ACECLIP_TEST_INSTALLER = "1"` e `pytest tests/integration/test_installer_real.py` (~30 s): instala numa pasta temporária, abre um projeto pelo comando do dois cliques, atualiza e desinstala. É pulado se o AceClip já estiver instalado no PC.
 
 ## Pendente
-- Windows limpo, sem Python, FFmpeg nem placa NVIDIA (Etapa 8.4).
+- Windows limpo, sem Python, FFmpeg nem placa NVIDIA (Etapa 8.4, com um amigo do usuário: `TESTE_EM_OUTRO_PC.md`).
 - As telas do instalador vistas à mão, a instalação para todos os usuários e a escolha do app padrão pelo Windows quando outro programa já abre `.aceclip`.

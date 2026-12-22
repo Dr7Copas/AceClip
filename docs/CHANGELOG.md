@@ -2,6 +2,10 @@
 
 ## Não lançado
 
+### Fase 8 — Etapa 8.4 (teste em outro PC, em andamento)
+- Versão 0.9.0, para teste fora do PC de desenvolvimento, com um roteiro (`docs/TESTE_EM_OUTRO_PC.md`).
+- Um teste confere que toda DLL usada pelo app e pelo FFmpeg vai junto ou faz parte do Windows.
+
 ### Fase 8 — Etapa 8.3 (instalador)
 - `AceClip_Setup.exe` (Inno Setup, 105 MB, em português): instala sem administrador, cria o atalho no menu Iniciar e, se marcado, na área de trabalho, e abre arquivos `.aceclip` com dois cliques.
 - Atualizar ou desinstalar com o AceClip aberto pede para fechá-lo antes. Desinstalar preserva configurações, cópias de recuperação, biblioteca, modelos e projetos.

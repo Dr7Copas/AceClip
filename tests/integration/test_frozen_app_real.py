@@ -57,3 +57,35 @@ def test_the_built_exe_uses_its_own_ffmpeg_and_opens_the_given_project(tmp_path,
     finally:
         process.kill()
         process.wait(10)
+
+
+# Existem neste PC por causa de drivers ou de outros programas; um Windows limpo não os tem.
+NOT_PART_OF_WINDOWS = (
+    "vcruntime",
+    "msvcp",
+    "concrt",
+    "vcomp",
+    "python",
+    "vulkan-1",
+    "opencl",
+    "nv",
+)
+
+
+@pytest.mark.skipif(not EXE.is_file(), reason="gere com scripts\\build.ps1")
+def test_every_dll_the_app_needs_is_bundled_or_part_of_windows():
+    pefile = pytest.importorskip("pefile")
+    system = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32"
+    binaries = [p for p in EXE.parent.rglob("*") if p.suffix.lower() in (".exe", ".dll", ".pyd")]
+    bundled = {p.name.lower() for p in binaries}
+    missing = set()
+    for binary in binaries:
+        with pefile.PE(str(binary), fast_load=True) as pe:
+            pe.parse_data_directories([pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
+            for entry in getattr(pe, "DIRECTORY_ENTRY_IMPORT", []):
+                name = entry.dll.decode().lower()
+                if name in bundled or name.startswith("api-ms-win-"):
+                    continue
+                if name.startswith(NOT_PART_OF_WINDOWS) or not (system / name).is_file():
+                    missing.add((binary.name, name))
+    assert len(binaries) > 20 and not missing, sorted(missing)

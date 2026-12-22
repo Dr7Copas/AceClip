@@ -58,7 +58,7 @@ Origem: [google/fonts](https://github.com/google/fonts). A OFL permite vender de
 - Os sites da pesquisa anterior estão em `EXPANSAO_1.1.md`. Nenhum pacote pago é recomendado agora.
 
 ## Integrado (Etapa 9.17, 2026-12-22)
-529 recursos em `resources/library/` (11,9 MB): 522 sons em OGG e 7 fontes. Registro de cada um, com hash, em `asset_manifest.json`.
+529 recursos em `resources/library/` (12,1 MB): 522 sons em OGG e 7 fontes. Registro de cada um, com hash, em `asset_manifest.json`.
 
 | Pacote | Entrou | Ficou de fora |
 |---|---|---|
@@ -68,7 +68,7 @@ Origem: [google/fonts](https://github.com/google/fonts). A OFL permite vender de
 | Motion Graphics, pasta de sons | 78 | os que são cópias dos dois pacotes da Kenney acima |
 | Fontes | 7 | **Montserrat**: o arquivo é variável e se apresenta como "Montserrat Thin"; a legenda sairia na espessura mais fina. Precisa de uma versão Bold estática |
 
-- A licença de dentro de cada pacote foi lida e confere com a página. Os textos estão em `resources/library/licenses/` e vão para a pasta `licenses` do programa.
+- A licença de dentro de cada pacote foi lida e confere com a página. Nos sons do Freesound, a prova é a lista do Motion Graphics (autor, link e CC0 de cada um); na página de origem foram conferidos só os 2 de autores com conta apagada, os dois CC0. Os textos estão em `resources/library/licenses/` e vão para a pasta `licenses` do programa.
 - Repetidos: nenhum arquivo idêntico (hash). **Não foi feita escuta um a um**: sons parecidos entre pacotes continuam.
 - **Falta baixar:** Brackeys VFX Bundle (26 MB). Nenhum efeito visual de terceiros foi integrado.
 

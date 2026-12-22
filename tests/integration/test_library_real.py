@@ -11,7 +11,7 @@ from tests.integration.test_render_real import binaries, export, make, project_w
 from app.application.commands.timeline import AddAudioAtCursor, execute
 from app.application.use_cases import LibraryUseCases
 from app.core.bootstrap import library_folder
-from app.domain.project import FrameRate, Resolution
+from app.domain.project import AceClipProject, FrameRate, Resolution
 from app.infrastructure.ffmpeg import FFprobeMediaProber
 from app.infrastructure.library import JsonLibraryStore, ManifestPacks
 
@@ -82,7 +82,7 @@ def test_every_bundled_sound_decodes_and_is_audible(binaries):
     with ThreadPoolExecutor(6) as pool:
         found = list(pool.map(peak, sounds))
     assert len(found) > 500
-    bad = [f for f in found if not (0.005 <= f[1] <= 70 and f[2] >= 300)]
+    bad = [f for f in found if not (1 / 24 <= f[1] <= 70 and f[2] >= 300)]
     assert bad == []
 
 
@@ -131,3 +131,27 @@ def test_bundled_fonts_draw_different_captions(binaries, make, tmp_path):
         project.set_caption_style(style)
         drawings.add(drawn(f"f{number}"))
     assert len(drawings) == len(fonts) + 1
+
+
+@pytest.mark.parametrize("fps", [24, 30, 60])
+def test_shortest_bundled_sounds_reach_the_timeline_whole(binaries, tmp_path, fps):
+    """Um clique de 12 ms é mais curto que um quadro: o silêncio posto no fim do arquivo é o
+    que o arredondamento da timeline pode tirar, nunca o som."""
+    packs = ManifestPacks(library_folder())
+    shortest = sorted(
+        (i for i in packs.items() if i.path.suffix == ".ogg"), key=lambda i: i.path.stat().st_size
+    )[:25]
+    library = LibraryUseCases(JsonLibraryStore(tmp_path / "biblioteca"), packs=packs)
+    project = AceClipProject.create(
+        "Curtos", frame_rate=FrameRate(fps), resolution=Resolution(320, 180)
+    )
+    for number, item in enumerate(shortest):
+        source = FFprobeMediaProber(binaries.ffprobe).probe(library.file_for(item))
+        project.add_media(source)
+        execute(project, AddAudioAtCursor(source.media_id, number * fps))
+        clip = next(c for c in project.timeline.clips() if c.media_id == source.media_id)
+        samples = pcm(binaries, item.path, "anull")
+        kept = clip.duration * RATE // fps
+        peak = max(map(abs, samples))
+        assert clip.duration >= 1, item.item_id
+        assert max(map(abs, samples[kept:]), default=0) <= peak / 20, item.item_id

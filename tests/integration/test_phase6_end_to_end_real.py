@@ -44,6 +44,7 @@ pytestmark = pytest.mark.integration
 WAIT_MS = 180_000
 W, H, FPS = 640, 360, 30
 EFFECT_AT = 75  # quadro do efeito sonoro (2,5 s)
+CLICK_AT = 150
 LOGO_FROM = 20  # o logo vai do cursor (quadro 20) até o fim
 
 
@@ -131,6 +132,24 @@ def test_phase6_features_by_clicks_survive_reopening_and_reach_the_export(
                         timeout=WAIT_MS)  # fmt: skip
         effect = next(c for c in project.timeline.clips() if c.kind is TrackKind.AUDIO)
         assert effect.start == EFFECT_AT
+
+        # 2b. um clique de 12 ms que vem com o AceClip, em OGG, pelo mesmo botão
+        library.search.setText("Clique de botão 2 kenney")
+        assert library.list.item(0).text().startswith("Clique de botão 2  ")
+        library.list.setCurrentRow(0)
+        view.set_playhead(CLICK_AT)
+        library.place_button.click()
+
+        def at_click():
+            clips = project.timeline.clips()
+            return [c for c in clips if c.start == CLICK_AT and c.kind is TrackKind.AUDIO]
+
+        qtbot.waitUntil(lambda: bool(at_click()), timeout=WAIT_MS)
+        (click,) = at_click()
+        path = project.media_by_id[click.media_id].path
+        assert click.duration >= 1 and path.suffix == ".ogg" and "pacotes" in path.parts
+        assert workspace.undo() and workspace.undo()  # tira o clique e a importação dele
+        library.search.clear()
 
         # 3. clarão em todos os cortes
         view.select(videos[0].clip_id)

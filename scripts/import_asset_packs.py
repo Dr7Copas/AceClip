@@ -26,6 +26,11 @@ from app.infrastructure.fonts import font_family  # noqa: E402
 
 TARGET = ROOT / "resources" / "library"
 ACQUIRED = "2026-12-22"
+# A timeline arredonda a duração para baixo em quadros inteiros: um clique de 12 ms daria zero
+# quadros. O silêncio no fim passa de um quadro a 24 fps, então só ele é arredondado fora.
+PADDING_SECONDS = 0.05
+PADDED = "50 ms de silêncio no fim"
+CHANGES = f"convertido de WAV para OGG; {PADDED}"
 CC0 = ("CC0-1.0", "https://creativecommons.org/publicdomain/zero/1.0/")
 OFL = ("OFL-1.1", "https://openfontlicense.org/")
 APACHE = ("Apache-2.0", "https://www.apache.org/licenses/LICENSE-2.0")
@@ -66,7 +71,7 @@ def sfx_kit(folder: Path) -> list[tuple[Path, dict]]:
             f"wyzowl-{sound['id']}", portuguese(sound["name"]), GROUPS[sound["category"]], "som",
             f"sounds/wyzowl/{sound['id']}.ogg", "Wyzowl", CC0, url,
             original_name=sound["name"], keywords=sound["tags"],
-            sync_seconds=sound["sync"]["at"], changes="convertido de WAV para OGG",
+            sync_seconds=sound["sync"]["at"], changes=CHANGES,
         )  # fmt: skip
         found.append((folder / sound["file"], item))
     return found
@@ -86,7 +91,7 @@ def kenney(folder: Path, pack: str, url: str) -> list[tuple[Path, dict]]:
             f"kenney-{pack}-{path.stem.replace('_', '-')}", f"{KENNEY[family]} {label}",
             "Interface", "som", f"sounds/kenney/{pack}-{path.stem}.ogg", "Kenney", CC0, url,
             original_name=path.stem, keywords=[family, "ui"],
-            changes="convertido de WAV para OGG",
+            changes=CHANGES,
         )  # fmt: skip
         found.append((path, item))
     return found
@@ -116,7 +121,7 @@ def motion_graphics(folder: Path) -> list[tuple[Path, dict]]:
             f"{names[group]} {counts[group]} ({author})", GROUPS[group], "som",
             f"sounds/cc0/{file.replace('/', '-')}", author, CC0, url,
             original_name=path.stem, keywords=[group, *path.stem.split("-")],
-            changes="aparado, normalizado e convertido por Barty-Bart/motion-graphics",
+            changes=f"aparado e normalizado por Barty-Bart/motion-graphics; {PADDED}",
         )  # fmt: skip
         found.append((path, item))
     return found
@@ -130,7 +135,7 @@ def game_jam(folder: Path) -> list[tuple[Path, dict]]:
             GAME_JAM_GROUPS[path.parent.name], "som", f"sounds/handpress/{path.stem}.ogg",
             "HandPress", CC0, "https://handpress.itch.io/game-jam-audio-kit",
             original_name=path.stem, keywords=["game", "jogo", *path.stem.split("_")],
-            changes="convertido de WAV para OGG",
+            changes=CHANGES,
         )))  # fmt: skip
     return found
 
@@ -152,11 +157,12 @@ def fonts(folder: Path) -> list[tuple[Path, dict]]:
 def place(source: Path, item: dict, ffmpeg: Path) -> dict:
     target = TARGET / item["file"]
     target.parent.mkdir(parents=True, exist_ok=True)
-    if source.suffix == target.suffix:
+    if item["kind"] == "fonte":
         shutil.copyfile(source, target)
     else:
         command = [str(ffmpeg), "-v", "error", "-nostdin", "-y", "-i", str(source), "-map_metadata",
                    "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-ar", "48000",
+                   "-af", f"apad=pad_dur={PADDING_SECONDS}",
                    "-c:a", "libvorbis", "-q:a", "6", str(target)]  # fmt: skip
         subprocess.run(command, check=True, capture_output=True, timeout=60)
     return item | {"file_hash": "sha256:" + hashlib.sha256(target.read_bytes()).hexdigest()}

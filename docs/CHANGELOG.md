@@ -2,6 +2,12 @@
 
 ## Não lançado
 
+### Fase 8 — Etapa 8.1 (o executável roda sozinho)
+- O `AceClip.exe` usa o FFmpeg da própria pasta (`ffmpeg\`), sem precisar de FFmpeg instalado no Windows; o log diz qual FFmpeg foi usado.
+- Abrir um arquivo `.aceclip` passado ao programa (dois cliques, quando o instalador associar a extensão) abre o projeto.
+- Ícone próprio do AceClip na janela e no executável; versão nas propriedades do arquivo.
+- `scripts\build.ps1` agora chama `scripts\build.py`: copia o FFmpeg (recusando builds sem os filtros necessários), apaga a pasta de trabalho e não para mais quando a saída é redirecionada.
+
 ### Fase 7 — Etapa 7.7 (fechamento da Fase 7)
 - Teste de ponta a ponta da fase com os serviços reais: o app abre depois de uma queda, apaga a sobra de uma exportação interrompida, oferece e recupera a cópia do projeto, atualiza a cópia ao editar, salva em segundo plano (a cópia sai), exporta pela placa e pelo processador, limpa o cache e fecha sem deixar cópia, registro ou sobra.
 - ROADMAP: Fase 7 concluída, com o que não entrou, o que foi medido, o que não foi conferido à mão e a dívida técnica.

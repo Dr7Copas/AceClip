@@ -120,10 +120,22 @@ def model_manager(environ: Mapping[str, str], paths: AppPaths) -> ModelManager:
     return manager
 
 
+def bundle_root() -> Path:
+    """Arquivos que vão junto com o app: a raiz do código-fonte, ou a pasta interna do
+    executável do PyInstaller (``_internal``)."""
+    return Path(getattr(sys, "_MEIPASS", _SOURCE_ROOT))
+
+
+def bundled_ffmpeg_dir() -> Path | None:
+    """``ffmpeg\\`` ao lado do ``AceClip.exe`` (instalado). Rodando do código-fonte não há."""
+    if not getattr(sys, "frozen", False):
+        return None
+    return Path(sys.executable).resolve().parent / "ffmpeg"
+
+
 def fonts_folder() -> Path:
-    """Fontes empacotadas (legendas): ao lado do código, ou na pasta do executável."""
-    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
-    return base / "resources" / "subtitles" / "fonts"
+    """Fontes empacotadas (legendas)."""
+    return bundle_root() / "resources" / "subtitles" / "fonts"
 
 
 def _highlights(binaries, models: ModelManager, paths: AppPaths) -> HighlightFinder:
@@ -157,7 +169,7 @@ def _media_services(
 ) -> _MediaServices:
     """Sem FFmpeg o app abre; só os serviços de mídia ficam desabilitados, com o motivo."""
     try:
-        binaries = locate_ffmpeg(environ)
+        binaries = locate_ffmpeg(environ, bundled_ffmpeg_dir())
     except FFmpegNotFoundError as error:
         _logger.warning("Importação desabilitada: %s", error)
         return _MediaServices(
@@ -169,6 +181,7 @@ def _media_services(
             MusicAnalysis(None, f"Análise de música desabilitada: {error}"),
             FootageAnalysis(None, f"Leitura dos trechos desabilitada: {error}"),
         )
+    _logger.info("FFmpeg: %s (origem: %s)", binaries.ffmpeg, binaries.source)
     return _MediaServices(
         MediaImporter(FFprobeMediaProber(binaries.ffprobe)),
         FFmpegThumbnailer(binaries.ffmpeg, paths.cache_dir),

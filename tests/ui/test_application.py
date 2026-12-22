@@ -73,3 +73,67 @@ def test_run_shuts_down_task_manager(
         captured["context"].thumbnail_tasks.submit("depois", lambda ctx: None)
     with pytest.raises(TaskManagerClosedError):
         captured["context"].export_tasks.submit("depois", lambda ctx: None)
+
+
+def test_project_from_command_line_takes_the_first_aceclip_argument():
+    from pathlib import Path
+
+    from app.core.application import project_from_command_line
+
+    assert project_from_command_line(["AceClip.exe"]) is None
+    assert project_from_command_line(["AceClip.exe", "-style", "fusion"]) is None
+    assert project_from_command_line(["AceClip.exe", r"C:\x\Meu Clipe.ACECLIP", "b.aceclip"]) == (
+        Path(r"C:\x\Meu Clipe.ACECLIP")
+    )
+
+
+def test_run_opens_the_project_given_by_windows(
+    qapp, tmp_path, isolated_logging, monkeypatch, no_quit_on_last_window
+):
+    import app.core.application as application
+    from app.domain.frame_rate import FrameRate
+    from app.domain.project import Resolution
+
+    home = {APP_HOME_ENV: str(tmp_path / "home")}
+    context = application.bootstrap_runtime(home)
+    document = context.projects.create("Dois cliques", FrameRate.FPS_30, Resolution.HD_720)
+    target = tmp_path / "dois cliques.aceclip"
+    context.projects.save_as(document, target)
+    application.shutdown_services(context)
+    seen = {}
+    original = application.create_main_window
+
+    def capture(ctx):
+        window = original(ctx)
+        seen["window"] = window
+        return window
+
+    monkeypatch.setattr(application, "create_main_window", capture)
+
+    def check():
+        document = seen["window"].workspace.document
+        if document is None:
+            QTimer.singleShot(20, check)
+            return
+        seen["path"] = document.path
+        qapp.quit()
+
+    QTimer.singleShot(0, check)
+    QTimer.singleShot(10_000, qapp.quit)
+    assert run(["AceClip.exe", str(target)], home) == 0
+    assert seen.get("path") == target
+
+
+def test_bundled_ffmpeg_folder_sits_next_to_the_frozen_executable(monkeypatch, tmp_path):
+    import sys
+
+    from app.core import bootstrap
+
+    assert bootstrap.bundled_ffmpeg_dir() is None  # rodando do código-fonte
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "AceClip" / "AceClip.exe"))
+    assert bootstrap.bundled_ffmpeg_dir() == tmp_path / "AceClip" / "ffmpeg"
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path / "AceClip" / "_internal"), raising=False)
+    assert bootstrap.fonts_folder() == (
+        tmp_path / "AceClip" / "_internal" / "resources" / "subtitles" / "fonts"
+    )

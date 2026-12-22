@@ -7,9 +7,10 @@ import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from app.core.bootstrap import AppContext, bootstrap_runtime
+from app.core.bootstrap import AppContext, bootstrap_runtime, bundle_root
 from app.infrastructure.filesystem.leftovers import clean_leftovers
 from app.ui.main_window import MainWindow
 
@@ -25,6 +26,13 @@ def configure_qt_application(qt_app: QApplication) -> None:
     qt_app.setApplicationDisplayName(APP_NAME)
     qt_app.setOrganizationName(APP_NAME)
     qt_app.setStyle(QT_STYLE)
+    icon = app_icon_path()
+    if icon.is_file():
+        qt_app.setWindowIcon(QIcon(str(icon)))
+
+
+def app_icon_path() -> Path:
+    return bundle_root() / "resources" / "icons" / "aceclip.ico"
 
 
 def get_or_create_qt_application(argv: Sequence[str]) -> QApplication:
@@ -94,16 +102,33 @@ def shutdown_services(context: AppContext) -> None:
             _logger.warning("Encerrando com tarefas ainda em execução")
 
 
+PROJECT_SUFFIX = ".aceclip"
+
+
+def project_from_command_line(argv: Sequence[str]) -> Path | None:
+    """O projeto que o Windows passa ao abrir um ``.aceclip`` com dois cliques (o primeiro
+    argumento é o próprio programa; opções do Qt são ignoradas)."""
+    for argument in argv[1:]:
+        if argument.lower().endswith(PROJECT_SUFFIX):
+            return Path(argument)
+    return None
+
+
 def run(argv: Sequence[str] | None = None, environ: Mapping[str, str] = os.environ) -> int:
     """Executa o AceClip e devolve o código de saída do processo."""
     context = bootstrap_runtime(environ)
-    qt_app = get_or_create_qt_application(sys.argv if argv is None else argv)
+    arguments = list(sys.argv if argv is None else argv)
+    qt_app = get_or_create_qt_application(arguments)
     configure_qt_application(qt_app)
 
     window = create_main_window(context)
     window.show()
     _logger.info("Janela principal aberta")
     start_leftover_cleanup(context)
+    project = project_from_command_line(arguments)
+    if project is not None:
+        _logger.info("Abrindo o projeto recebido: %s", project)
+        window.io.open(project)  # em background; um erro aparece na janela
     window.recovery.offer()  # o AceClip caiu antes? oferece as cópias
 
     try:

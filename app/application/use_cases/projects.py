@@ -116,6 +116,7 @@ class ProjectUseCases:
             saved_state=loaded.project.state(),
             pending_backup_version=loaded.source_version if loaded.migrated else None,
         )
+        _logger.info("Projeto aberto: %s", path)
         self._notify_used(path, loaded.project.name)
         return document
 

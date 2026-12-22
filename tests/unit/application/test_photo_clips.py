@@ -21,6 +21,7 @@ from app.domain.overlays import Overlay, OverlayKind, new_overlay_id
 from app.domain.project import AceClipProject
 from app.domain.timeline import AnimatedValue, Keyframe, TrackKind, Transition, TransitionKind
 from app.infrastructure.ffmpeg.render_graph import build_graph
+from app.infrastructure.ffmpeg.render_parts import split_video
 
 
 def photo(width=4000, height=3000, rotation=0):
@@ -95,6 +96,17 @@ def test_big_photos_shrink_once_but_keep_what_the_zoom_shows():
     track = replace(project.timeline.tracks[0], clips=(replace(clip, zoom=zoom),))
     project.set_timeline(replace(project.timeline, tracks=(track,)))
     assert "scale=2880:2160:" in build_graph(build_render_plan(project))[1]
+
+
+@pytest.mark.parametrize(("size", "per_part"), [((1920, 1080), 24), ((6000, 4000), 8),
+                                               ((8000, 6000), 4)])  # fmt: skip
+def test_big_photos_share_a_part_with_fewer_others(size, per_part):
+    source = photo(*size)
+    project = project_with(source)
+    execute(project, AddManyToTimeline((source.media_id,) * 30, 0, photo_frames=10))
+    parts = split_video(build_render_plan(project))
+    assert max(len(segments) for _origin, segments in parts) == per_part
+    assert sum(len(segments) for _origin, segments in parts) == 30
 
 
 def test_a_photo_is_not_a_video_over_the_project():

@@ -15,9 +15,16 @@ from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path
 
-from app.domain.export.plan import AudioPiece, RenderError, RenderPlan, TransitionSegment
+from app.domain.export.plan import (
+    AudioPiece,
+    RenderError,
+    RenderPlan,
+    TransitionSegment,
+    VideoSegment,
+)
 from app.infrastructure.ffmpeg.process import CancelCheck
 
+PHOTO_PIXELS_PER_INPUT = 8_000_000
 MAX_PART_INPUTS = 24  # pico medido: 1,55 GB (sintético 1080p60) e 2,2 GB (gravação real)
 INPUT_ARG_CHARS = 80  # "-protocol_whitelist file -ss … -t … -i" sem o caminho
 IMAGE_ARG_CHARS = 160  # entrada de imagem ou vídeo por cima
@@ -31,12 +38,26 @@ def segment_inputs(segment) -> tuple[Path, ...]:
     return tuple(piece.media.path for piece in pieces if piece.media is not None)
 
 
+def _weight(segment: VideoSegment | TransitionSegment) -> int:
+    """Quantas entradas o trecho vale. A memória de uma foto cresce com o tamanho dela: medido,
+    24 de 24 megapixels juntas pediram 4,5 GB; em partes de 8, 2,1 GB, no mesmo tempo."""
+    both = isinstance(segment, TransitionSegment)
+    pieces = (segment.left, segment.right) if both else (segment,)
+    weight = 0
+    for piece in pieces:
+        if piece.media is not None:
+            video = piece.media.info.video
+            pixels = video.width * video.height if video.still else 0
+            weight += max(1, -(-pixels // PHOTO_PIXELS_PER_INPUT))
+    return weight
+
+
 def split_video(
     plan: RenderPlan, max_inputs: int = MAX_PART_INPUTS, max_chars: int = 24_000
 ) -> list[tuple[int, tuple]]:
     """Partes seguidas do vídeo: (primeiro quadro, trechos). Uma transição nunca é dividida;
     um trecho sozinho sempre forma uma parte. As imagens e os vídeos por cima que aparecem na parte
-    também contam como entradas."""
+    também contam como entradas, e uma foto grande conta como várias (``_weight``)."""
     parts: list[tuple[int, tuple]] = []
     current: list = []
     origin = frame = inputs = chars = 0
@@ -55,12 +76,12 @@ def split_video(
         cost = sum(len(str(path)) + INPUT_ARG_CHARS for path in paths)
         extra, extra_chars = pictures(origin, frame + segment.frames) if images else (0, 0)
         if current and (
-            inputs + len(paths) + extra > max_inputs or chars + cost + extra_chars > max_chars
+            inputs + _weight(segment) + extra > max_inputs or chars + cost + extra_chars > max_chars
         ):
             parts.append((origin, tuple(current)))
             current, origin, inputs, chars = [], frame, 0, 0
         current.append(segment)
-        inputs += len(paths)
+        inputs += _weight(segment)
         chars += cost
         frame += segment.frames
     if current:

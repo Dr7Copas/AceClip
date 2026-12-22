@@ -1,4 +1,7 @@
-"""Conversão entre preferências do domínio e documentos JSON v1."""
+"""Conversão entre preferências do domínio e documentos JSON (configurações v2, recentes v1).
+
+Configurações v1 (antes da Etapa 7.2) são lidas como v2 com a placa de vídeo ligada, o
+padrão "Automático"; ao salvar, o arquivo vira v2."""
 
 from datetime import UTC
 from pathlib import Path
@@ -10,10 +13,12 @@ from app.infrastructure.preferences.schema_v1 import (
     RecentProjectsDocumentV1,
     SettingsDocumentV1,
 )
+from app.infrastructure.preferences.schema_v2 import SettingsDocumentV2
 
 SETTINGS_FORMAT = "AceClip.settings"
 RECENT_FORMAT = "AceClip.recent_projects"
-CURRENT_VERSION = 1
+SETTINGS_VERSION = 2
+RECENT_VERSION = 1
 
 
 def settings_to_document(settings: AppSettings) -> dict[str, Any]:
@@ -21,18 +26,21 @@ def settings_to_document(settings: AppSettings) -> dict[str, Any]:
     size = settings.new_project_resolution
     return {
         "format_name": SETTINGS_FORMAT,
-        "format_version": CURRENT_VERSION,
+        "format_version": SETTINGS_VERSION,
         "new_project": {
             "frame_rate": {"numerator": rate.numerator, "denominator": rate.denominator},
             "resolution": {"width": size.width, "height": size.height},
         },
         "recent_projects_limit": settings.recent_projects_limit,
+        "export": {"use_gpu": settings.export_with_gpu},
     }
 
 
 def document_to_settings(data: Any) -> AppSettings:
     """Levanta ``pydantic.ValidationError`` ou ``DomainValidationError`` se inválido."""
-    document = SettingsDocumentV1.model_validate(data)
+    if isinstance(data, dict) and data.get("format_version") == 1:
+        data = _settings_v1_to_v2(data)
+    document = SettingsDocumentV2.model_validate(data)
     new_project = document.new_project
     return AppSettings(
         new_project_frame_rate=FrameRate(
@@ -42,13 +50,19 @@ def document_to_settings(data: Any) -> AppSettings:
             new_project.resolution.width, new_project.resolution.height
         ),
         recent_projects_limit=document.recent_projects_limit,
+        export_with_gpu=document.export.use_gpu,
     )
+
+
+def _settings_v1_to_v2(data: dict[str, Any]) -> dict[str, Any]:
+    SettingsDocumentV1.model_validate(data)  # v1 com campo estranho continua inválido
+    return {**data, "format_version": 2, "export": {"use_gpu": True}}
 
 
 def recent_to_document(recent: RecentProjects) -> dict[str, Any]:
     return {
         "format_name": RECENT_FORMAT,
-        "format_version": CURRENT_VERSION,
+        "format_version": RECENT_VERSION,
         "projects": [
             {
                 "path": str(entry.path),

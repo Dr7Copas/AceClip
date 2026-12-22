@@ -1,6 +1,7 @@
 """Exportar o projeto: conferir se dá para começar e chamar o motor de render."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from app.application.ports import RenderEngine
@@ -10,6 +11,12 @@ from app.domain.preferences import path_key
 from app.domain.project import AceClipProject
 
 EXPORT_EXTENSION = ".mp4"
+
+
+@dataclass(frozen=True)
+class ExportResult:
+    path: Path
+    encoder: str = ""  # "pela placa de vídeo", "pelo processador"...
 
 
 class ExportService:
@@ -57,7 +64,7 @@ class ExportService:
         output: Path,
         on_progress: Callable[[int], None] = lambda frames: None,
         check_cancelled: Callable[[], None] = lambda: None,
-    ) -> Path:
+    ) -> ExportResult:
         """Roda em background."""
         assert self._engine is not None  # garantido por prepare
         missing = [s.display_name for s in plan.media_sources() if not s.path.is_file()]
@@ -65,5 +72,5 @@ class ExportService:
             raise RenderError("Arquivos de mídia não encontrados:\n" + "\n".join(missing))
         if not output.parent.is_dir():
             raise RenderError(f"A pasta não existe: {output.parent}")
-        self._engine.render(plan, output, on_progress, check_cancelled)
-        return output
+        encoder = self._engine.render(plan, output, on_progress, check_cancelled)
+        return ExportResult(output, encoder or "")

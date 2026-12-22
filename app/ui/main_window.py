@@ -609,6 +609,7 @@ class MainWindow(QMainWindow):
                 new_project_frame_rate=choice.new_project_frame_rate,
                 new_project_resolution=choice.new_project_resolution,
                 recent_projects_limit=choice.recent_projects_limit,
+                export_with_gpu=choice.export_with_gpu,
             )
         except PreferencesOperationError as error:
             self._prompts.show_error("Configurações", error.message)

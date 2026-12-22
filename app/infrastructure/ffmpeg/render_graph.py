@@ -17,13 +17,12 @@ from app.domain.export.plan import (
     VideoSegment,
 )
 from app.domain.timeline.adjustments import AnimatedValue, Interpolation
+from app.infrastructure.ffmpeg.encoders import PROCESSOR, VideoEncoder
 from app.infrastructure.ffmpeg.overlay_graph import image_input, overlay_chains
 from app.infrastructure.ffmpeg.render_parts import overlapping
 
 AUDIO_RATE = 48_000
 LIMIT = 0.97  # pico máximo da mistura (limitador), quando ela pode passar do original
-VIDEO_CRF = 20
-VIDEO_PRESET = "medium"
 AUDIO_BITRATE = "192k"
 _SEEK_MARGIN = Fraction(1)  # lê um pouco além do trecho; os filtros cortam no quadro exato
 # Nomes relativos à pasta de trabalho (o FFmpeg roda nela): um caminho do Windows, com
@@ -342,6 +341,7 @@ def build_args(
     graph: Path,
     has_audio: bool,
     output: Path,
+    encoder: VideoEncoder = PROCESSOR,
 ) -> list[str]:
     args = [str(ffmpeg), "-v", "error", "-nostdin", "-nostats", "-progress", "pipe:1", "-y"]
     for one in inputs:
@@ -351,7 +351,7 @@ def build_args(
         args += ["-map", "[audio]", "-c:a", "aac", "-b:a", AUDIO_BITRATE, "-ar", str(AUDIO_RATE)]
     rate = f"{plan.frame_rate.numerator}/{plan.frame_rate.denominator}"
     args += [
-        "-c:v", "libx264", "-preset", VIDEO_PRESET, "-crf", str(VIDEO_CRF),
+        "-c:v", encoder.codec, *encoder.options,
         "-pix_fmt", "yuv420p", "-r", rate,
         # grava no H.264 que a faixa é limitada (verificado: sem isso o arquivo não informa)
         "-bsf:v", "h264_metadata=video_full_range_flag=0",

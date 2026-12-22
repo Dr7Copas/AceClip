@@ -8,7 +8,7 @@ expostos via ``AppContext``, em vez de instanciados por widgets.
 import logging
 import os
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -145,7 +145,11 @@ def _highlights(binaries, models: ModelManager, paths: AppPaths) -> HighlightFin
 
 
 def _media_services(
-    environ: Mapping[str, str], paths: AppPaths, models: ModelManager, journal: RenderJournal
+    environ: Mapping[str, str],
+    paths: AppPaths,
+    models: ModelManager,
+    journal: RenderJournal,
+    use_gpu: Callable[[], bool],
 ) -> _MediaServices:
     """Sem FFmpeg o app abre; só os serviços de mídia ficam desabilitados, com o motivo."""
     try:
@@ -170,6 +174,7 @@ def _media_services(
                 fonts=fonts_folder(),
                 captions_supported=has_filter(binaries.ffmpeg, "ass"),
                 journal=journal,
+                use_gpu=use_gpu,  # lida a cada exportação (Configurações)
             )
         ),
         FFmpegWaveforms(binaries.ffmpeg, paths.cache_dir),
@@ -202,7 +207,9 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
     )
     models = model_manager(environ, paths)
     journal = RenderJournal(paths.data_dir)
-    media = _media_services(environ, paths, models, journal)
+    media = _media_services(
+        environ, paths, models, journal, lambda: settings.current.export_with_gpu
+    )
     return AppContext(
         paths=paths,
         log_file=log_file,

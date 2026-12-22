@@ -36,7 +36,7 @@ def test_settings_round_trip(store):
     assert store.load_settings() == settings
     data = json.loads(store.settings_path.read_text(encoding="utf-8"))
     assert data["format_name"] == "AceClip.settings"
-    assert data["format_version"] == 1
+    assert data["format_version"] == 2 and data["export"] == {"use_gpu": True}
     assert data["new_project"]["frame_rate"] == {"numerator": 30000, "denominator": 1001}
 
 
@@ -169,3 +169,46 @@ def test_write_failure_raises_oserror_subclass(tmp_path):
 def test_file_names(store, tmp_path):
     assert store.settings_path == tmp_path / "config" / SETTINGS_FILE
     assert store.recent_projects_path == tmp_path / "config" / RECENT_PROJECTS_FILE
+
+
+def v1_settings(**extra):
+    return json.dumps(
+        {
+            "format_name": "AceClip.settings",
+            "format_version": 1,
+            "new_project": {
+                "frame_rate": {"numerator": 60, "denominator": 1},
+                "resolution": {"width": 1080, "height": 1920},
+            },
+            "recent_projects_limit": 4,
+            **extra,
+        }
+    ).encode()
+
+
+def test_settings_from_before_the_card_option_keep_their_values(store):
+    """Arquivo v1 (antes da Etapa 7.2): valores mantidos, placa no padrão "Automático"."""
+    store.settings_path.parent.mkdir(parents=True)
+    store.settings_path.write_bytes(v1_settings())
+    assert store.load_settings() == AppSettings(
+        FrameRate.FPS_60, Resolution.VERTICAL_FULL_HD, 4, export_with_gpu=True
+    )
+    assert not store.settings_path.with_name("settings.corrupt.json").exists()
+
+
+def test_card_off_round_trip_and_recent_projects_stay_v1(store):
+    store.save_settings(AppSettings(export_with_gpu=False))
+    assert store.load_settings().export_with_gpu is False
+    store.save_recent(RecentProjects(()))
+    data = json.loads(store.recent_projects_path.read_text(encoding="utf-8"))
+    assert data["format_version"] == 1
+
+
+def test_card_option_must_be_a_boolean(store):
+    data = json.loads(v1_settings())
+    store.settings_path.parent.mkdir(parents=True)
+    store.settings_path.write_text(
+        json.dumps({**data, "format_version": 2, "export": {"use_gpu": "sim"}}), encoding="utf-8"
+    )
+    assert store.load_settings() == AppSettings()
+    assert store.settings_path.with_name("settings.corrupt.json").exists()

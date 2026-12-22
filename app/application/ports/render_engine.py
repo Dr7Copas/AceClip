@@ -24,8 +24,9 @@ class RenderEngine(Protocol):
         output: Path,
         on_progress: Callable[[int], None],
         check_cancelled: Callable[[], None],
-    ) -> None:
-        """Gera ``output`` (substituído só se tudo der certo).
+    ) -> str | None:
+        """Gera ``output`` (substituído só se tudo der certo); pode devolver como o vídeo foi
+        codificado ("pela placa de vídeo"), para a mensagem ao usuário.
 
         ``on_progress`` recebe quadros prontos. Levanta ``RenderError``; o cancelamento
         levanta a exceção de ``check_cancelled``. Bloqueia: chamar fora da interface.

@@ -38,9 +38,9 @@ def test_export_is_recorded_while_it_runs(binaries, make, tmp_path):
     seen = []
     original = renderer._render_parts
 
-    def watching(plan, work, temporary, on_progress, check_cancelled):
+    def watching(plan, work, temporary, on_progress, check_cancelled, *encoder):
         seen.append([entry["paths"] for entry in journal.entries()])
-        return original(plan, work, temporary, on_progress, check_cancelled)
+        return original(plan, work, temporary, on_progress, check_cancelled, *encoder)
 
     renderer._render_parts = watching
     service = ExportService(renderer)

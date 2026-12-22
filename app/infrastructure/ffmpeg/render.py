@@ -1,9 +1,14 @@
-"""Exportação em MP4 (H.264 pelo processador, ``libx264`` + AAC).
+"""Exportação em MP4: H.264 pelo processador (``libx264``) ou pela placa NVIDIA, e AAC.
 
 Cada trecho vira uma entrada com busca precisa; o grafo de filtros vai num arquivo (requer
 FFmpeg 7 ou mais novo). Vídeo e áudio são feitos em partes com poucas entradas cada
 (``render_parts``) e juntados no fim. A saída é escrita num temporário na pasta de destino e
 só substitui o arquivo final se tudo der certo.
+
+Placa de vídeo (``use_gpu``, lido a cada exportação): antes, uma codificação de verdade na
+resolução do vídeo prova que ela funciona (a NVENC recusa quadros pequenos, então um teste
+de tamanho fixo mentiria). Todas as partes usam o mesmo codificador, porque são juntadas
+por cópia; se uma parte falhar pela placa, o vídeo inteiro é refeito pelo processador.
 """
 
 import contextlib
@@ -21,6 +26,7 @@ from app.domain.export.plan import (
     RenderPlan,
 )
 from app.infrastructure.ffmpeg.captions_ass import FONT_FILE, ass_document
+from app.infrastructure.ffmpeg.encoders import NVENC, PROCESSOR, VideoEncoder
 from app.infrastructure.ffmpeg.process import (
     CancelCheck,
     CommandError,
@@ -43,6 +49,7 @@ from app.infrastructure.ffmpeg.render_graph import (
 )
 from app.infrastructure.ffmpeg.render_parts import (
     MAX_PART_INPUTS,
+    VideoStepError,
     audio_windows,
     concat_list,
     part_plan,
@@ -80,6 +87,7 @@ class FFmpegRenderer:
         captions_supported: bool = True,
         max_inputs: int = MAX_PART_INPUTS,
         journal: RenderJournal | None = None,
+        use_gpu: Callable[[], bool] = lambda: False,
     ) -> None:
         self._ffmpeg = ffmpeg
         self._runner = runner
@@ -89,6 +97,8 @@ class FFmpegRenderer:
         self._captions_supported = captions_supported
         self._max_inputs = max_inputs
         self._journal = journal
+        self._use_gpu = use_gpu
+        self._card_works: dict[tuple[int, int], bool] = {}  # por resolução, nesta sessão
 
     def _caption_font(self) -> Path:
         """A fonte das legendas; recusa antes de começar se não der para gravá-las."""
@@ -146,6 +156,35 @@ class FFmpegRenderer:
                 "Este FFmpeg não serve para exportar: é preciso a versão 7 ou mais nova, "
                 "com H.264 pelo processador (libx264) e AAC."
             )
+
+    def encoder_for(self, plan: RenderPlan, check_cancelled: CancelCheck | None = None):
+        """A placa se o usuário quer e ela codifica de verdade nesta resolução; senão, o
+        processador."""
+        if not self._use_gpu():
+            return PROCESSOR
+        size = (plan.width, plan.height)
+        if size not in self._card_works:
+            works = self._card_test(size, check_cancelled)
+            if works is None:  # não rodou (tempo, processo): tentar de novo na próxima
+                return PROCESSOR
+            self._card_works[size] = works
+        return NVENC if self._card_works[size] else PROCESSOR
+
+    def _card_test(self, size: tuple[int, int], check_cancelled: CancelCheck | None) -> bool | None:
+        args = [
+            str(self._ffmpeg), "-v", "error", "-nostdin",
+            "-f", "lavfi", "-i", f"color=s={size[0]}x{size[1]}:d=0.2:r=30",
+            "-c:v", NVENC.codec, *NVENC.options, "-pix_fmt", "yuv420p", "-f", "null", "-",
+        ]  # fmt: skip
+        try:
+            result = self._runner(args, 30.0, check_cancelled)
+        except CommandError as error:
+            _logger.warning("Teste da placa de vídeo não rodou: %s", error)
+            return None
+        if result.returncode != 0:
+            _logger.info("Placa de vídeo não codifica %dx%d: %s", *size, result.stderr.strip())
+            return False
+        return True
 
     def render_still(
         self, plan: RenderPlan, folder: Path, check_cancelled: CancelCheck | None = None
@@ -206,19 +245,34 @@ class FFmpegRenderer:
         output: Path,
         on_progress: Callable[[int], None],
         check_cancelled: CancelCheck,
-    ) -> None:
-        self.check_encoder(check_cancelled)
+    ) -> str:
+        """Devolve como o vídeo foi codificado (para a mensagem ao usuário)."""
+        self.check_encoder(check_cancelled)  # o processador sempre: é o plano B da placa
         check_user_files(plan)
         if plan.burns_text:
             self._caption_font()  # antes de gastar tempo com as partes
+        encoder = self.encoder_for(plan, check_cancelled)
+        note = encoder.label
         temporary = output.with_name(f".{output.stem}.{uuid.uuid4().hex}.tmp.mp4")
         # Partes ao lado do destino: o espaço (~1,4× o vídeo) sai do disco escolhido pelo
         # usuário, não do disco do sistema.
         with tempfile.TemporaryDirectory(dir=output.parent, prefix=".aceclip-render-") as folder:
             # anotado: se o app for fechado à força, a próxima abertura apaga as sobras
             token = self._journal.begin([Path(folder), temporary]) if self._journal else None
+            work = Path(folder)
             try:
-                self._render_parts(plan, Path(folder), temporary, on_progress, check_cancelled)
+                try:
+                    self._render_parts(plan, work, temporary, on_progress, check_cancelled, encoder)
+                except VideoStepError as error:
+                    if encoder is PROCESSOR:
+                        raise
+                    _logger.warning("A placa falhou (%s); refazendo pelo processador", error)
+                    _empty(work)
+                    temporary.unlink(missing_ok=True)
+                    note = "pelo processador (a placa de vídeo falhou)"
+                    self._render_parts(
+                        plan, work, temporary, on_progress, check_cancelled, PROCESSOR
+                    )
                 os.replace(temporary, output)
             except CommandError as error:
                 raise RenderError(str(error)) from error
@@ -231,7 +285,8 @@ class FFmpegRenderer:
                     temporary.unlink(missing_ok=True)
                 if token is not None:
                     self._journal.end(token)
-        _logger.info("Exportado para %s (%d quadros)", output, plan.total_frames)
+        _logger.info("Exportado para %s (%d quadros, %s)", output, plan.total_frames, note)
+        return note
 
     def _render_parts(
         self,
@@ -240,6 +295,7 @@ class FFmpegRenderer:
         temporary: Path,
         on_progress: Callable[[int], None],
         check_cancelled: CancelCheck,
+        encoder: VideoEncoder = PROCESSOR,
     ) -> None:
         videos: list[str] = []
         audios: list[str] = []
@@ -258,7 +314,7 @@ class FFmpegRenderer:
             graph = work / f"video{number:04d}.txt"
             graph.write_text(filters, encoding="utf-8")
             name = f"video{number:04d}.mp4"
-            args = build_args(self._ffmpeg, part, inputs, graph, False, work / name)
+            args = build_args(self._ffmpeg, part, inputs, graph, False, work / name, encoder)
             _check_length(args)
 
             def on_line(line: str, base: int = done, frames: int = part.total_frames) -> None:
@@ -326,6 +382,15 @@ def _check_length(args: list[str]) -> None:
             "Os caminhos dos arquivos de mídia são longos demais para exportar; "
             "mova as mídias para uma pasta com caminho mais curto."
         )
+
+
+def _empty(folder: Path) -> None:
+    """Esvazia a pasta de trabalho (partes da tentativa pela placa)."""
+    for path in folder.iterdir():
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
 
 
 def _prune(folder: Path) -> None:

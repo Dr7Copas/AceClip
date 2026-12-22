@@ -20,9 +20,10 @@ from app.domain.errors import DomainValidationError
 from app.domain.preferences import AppSettings, RecentProjects
 from app.infrastructure.filesystem.atomic_write import atomic_write_bytes
 from app.infrastructure.preferences.codec import (
-    CURRENT_VERSION,
     RECENT_FORMAT,
+    RECENT_VERSION,
     SETTINGS_FORMAT,
+    SETTINGS_VERSION,
     document_to_recent,
     document_to_settings,
     recent_to_document,
@@ -65,15 +66,18 @@ class JsonPreferencesStore:
         return self._config_dir / RECENT_PROJECTS_FILE
 
     def load_settings(self) -> AppSettings:
-        return self._load(self.settings_path, SETTINGS_FORMAT, document_to_settings, AppSettings)
+        return self._load(
+            self.settings_path, SETTINGS_FORMAT, SETTINGS_VERSION, document_to_settings, AppSettings
+        )
 
     def save_settings(self, settings: AppSettings) -> None:
         self._save(self.settings_path, settings_to_document(settings))
 
     def load_recent(self) -> RecentProjects:
         return self._load(
-            self.recent_projects_path, RECENT_FORMAT, document_to_recent, RecentProjects
-        )
+            self.recent_projects_path, RECENT_FORMAT, RECENT_VERSION, document_to_recent,
+            RecentProjects,
+        )  # fmt: skip
 
     def save_recent(self, recent: RecentProjects) -> None:
         self._save(self.recent_projects_path, recent_to_document(recent))
@@ -83,6 +87,7 @@ class JsonPreferencesStore:
         self,
         path: Path,
         format_name: str,
+        newest: int,
         decode: Callable[[Any], T],
         default: Callable[[], T],
     ) -> T:
@@ -94,7 +99,7 @@ class JsonPreferencesStore:
             _logger.warning("Não foi possível ler %s (%s); usando padrões", path, error)
             return default()
         try:
-            return self._decode(raw, format_name, decode)
+            return self._decode(raw, format_name, newest, decode)
         except _FutureVersion as error:
             with self._lock:
                 self._protected.add(path)
@@ -112,7 +117,7 @@ class JsonPreferencesStore:
         return default()
 
     @staticmethod
-    def _decode(raw: bytes, format_name: str, decode: Callable[[Any], T]) -> T:
+    def _decode(raw: bytes, format_name: str, newest: int, decode: Callable[[Any], T]) -> T:
         try:
             data = json.loads(raw.decode("utf-8-sig"))
         except (UnicodeDecodeError, json.JSONDecodeError) as error:
@@ -122,7 +127,7 @@ class JsonPreferencesStore:
         version = data.get("format_version")
         if isinstance(version, bool) or not isinstance(version, int) or version < 1:
             raise _InvalidFile(f"format_version inválida: {version!r}")
-        if version > CURRENT_VERSION:
+        if version > newest:
             raise _FutureVersion(f"versão {version}")
         try:
             return decode(data)

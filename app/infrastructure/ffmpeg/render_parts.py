@@ -112,6 +112,11 @@ def concat_list(names: list[str]) -> str:
     return "".join(f"file '{name}'\n" for name in names)
 
 
+class VideoStepError(RenderError):
+    """Falhou uma parte do vídeo (onde o codificador trabalha): com a placa, dá para tentar
+    de novo pelo processador."""
+
+
 def run_step(
     streamer: Callable,
     args: list[str],
@@ -125,7 +130,8 @@ def run_step(
     if result.returncode != 0:
         _logger.error("Exportação falhou (%s): %s", what, result.stderr[-4000:])
         detail = result.stderr.strip().splitlines()[-1:] or ["sem detalhes"]
-        raise RenderError(f"O FFmpeg falhou ao exportar ({what}): {detail[0]}")
+        error = VideoStepError if what == "vídeo" else RenderError
+        raise error(f"O FFmpeg falhou ao exportar ({what}): {detail[0]}")
 
 
 def seconds_of(frames: int, plan: RenderPlan) -> Fraction:

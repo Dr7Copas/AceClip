@@ -26,7 +26,7 @@
 - **Sobreposições como lista do projeto, não trilha da timeline** (2026-12-21, Etapa 6.6): uma trilha nova mexeria no modelo da timeline, no desenho, em arrastar, aparar, ímã e preview. A lista (como as legendas) cobre logo, marca d'água e texto fixo; o preço é a sobreposição não acompanhar um clipe que muda de lugar (documentado). Textos vão pelo libass, no mesmo ASS das legendas (as mesmas fontes, o mesmo escape do texto literal); imagens pelo filtro `overlay` com número de quadro. Fontes do usuário são achadas pela família lida do arquivo, copiado para a pasta `fontsdir` na hora de exportar.
 
 - **Preferências como tipos do domínio** (2026-12-11, Etapa 1.6): `AppSettings` e `RecentProjects` ficam em `app/domain/preferences/` (só biblioteca padrão), porque a infraestrutura não pode importar a aplicação e precisa construí-los ao ler os arquivos. O esquema pydantic fica na infraestrutura.
-- **Só preferências com consumidor real**: cada configuração nova exige quem a use e nova versão de `settings.json`. Hoje: taxa de quadros e resolução padrão de novos projetos e limite de projetos recentes.
+- **Só preferências com consumidor real**: cada configuração nova exige quem a use e nova versão de `settings.json`. Hoje: taxa de quadros e resolução padrão de novos projetos, limite de projetos recentes e exportar pela placa de vídeo (v2, Etapa 7.2).
 - **Erros de gravação de preferências como `OSError`**: a porta declara que `save_*` levanta `OSError`; `PreferencesWriteError` é subclasse. Assim a aplicação não importa a infraestrutura (diferente da exceção documentada em `projects.py`).
 
 - **Modelo de tempo** (2026-12-14, Etapa 2.1): posições e durações na timeline em **quadros inteiros** do projeto; pontos dentro de um arquivo de mídia em **segundos exatos (`Fraction`)**. `float` é recusado. Conversões em `app/domain/timing.py`, com arredondamento explícito. Consequência para a 2.3/2.4: a taxa de quadros do projeto não poderá mudar quando houver clipes.
@@ -50,7 +50,7 @@
 - **Preview guiado por relógio próprio** (2026-12-14, Etapa 2.8): o cursor nunca é derivado da posição do player. O preview é aproximado e toca uma faixa de áudio (duas desde a 5.3); a mistura é só na exportação (2.9).
 - **Licença:** o Qt Multimedia distribui o próprio FFmpeg (`avcodec-63.dll` etc.); entra na decisão de licença antes da distribuição (Fase 8).
 
-- **Exportação só pela CPU na primeira versão** (2026-12-14, Etapa 2.9): `libx264` CRF 20 e AAC 192k, após teste real do codificador; NVENC/AMF/QSV ficam para a Fase 7.
+- **Exportação só pela CPU na primeira versão** (2026-12-14, Etapa 2.9): `libx264` CRF 20 e AAC 192k, após teste real do codificador; NVENC/AMF/QSV ficam para a Fase 7. Atualizado na 7.2: ver “Exportação pela placa NVIDIA no modo Automático”.
 
 - **Abrir/salvar continuam na thread da interface até a Fase 7** (2026-12-14, fechamento da Fase 2): os arquivos são pequenos e o caso lento (caminho de mídia em rede desconectada) exige tratar cancelamento e estado intermediário do projeto, que entra junto com autosave e recuperação.
 - **FFmpeg 7 ou mais novo** e teste real de codificação na abertura: sem passar, só a exportação é desabilitada, com o motivo.
@@ -117,3 +117,5 @@
 - FFmpeg de desenvolvimento: build GPL do Gyan via winget. **Pendente:** decidir build LGPL ou GPL para distribuição antes da Fase 8 (afeta o que pode ser redistribuído junto com um app proprietário).
 - FFmpeg é localizado na ordem `ACECLIP_FFMPEG_DIR` → pasta empacotada → PATH; o app lê a licença da build pela linha `configuration`.
 - Encoders devem ser validados por encode de teste: o FFmpeg lista `*_amf`/`*_qsv` mesmo sem GPU AMD/Intel (validado em 2026-12-05: só NVENC funcionou nesta máquina).
+- **Exportação pela placa NVIDIA no modo Automático** (2026-12-21, Etapa 7.2): o usuário não respondeu às perguntas do plano; foi aplicado o recomendado. Placa ligada por padrão nas Configurações (desmarcar força o processador), só H.264 (HEVC fica de fora: players antigos e alguns sites aceitam menos), só NVENC (AMF/QSV sem como conferir a qualidade). `-cq 24` iguala o VMAF do `crf 20` do processador em gravações reais, com arquivos até ~2× maiores; o ganho é 2,2× no tempo de exportação. Falha da placa no meio refaz pelo processador em vez de parar.
+

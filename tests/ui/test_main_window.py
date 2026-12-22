@@ -373,7 +373,18 @@ def test_settings_action_saves_and_new_projects_use_them(window, services, setti
     current = services.settings.current
     assert current.new_project_frame_rate == FrameRate.FPS_60
     assert current.new_project_resolution == Resolution.VERTICAL_FULL_HD
-    assert current.recent_projects_limit == 3
+    assert current.recent_projects_limit == 3 and current.export_with_gpu
+
+
+def test_turning_the_card_off_is_saved(window, services, settings_choices):
+    settings_choices.append(SettingsChoice(FrameRate.FPS_30, Resolution.FULL_HD, 10, False))
+    window.settings_action.trigger()
+    assert services.settings.current.export_with_gpu is False
+    dialog = SettingsDialog(services.settings.current)
+    assert not dialog.gpu_check.isChecked() and dialog.choice().export_with_gpu is False
+    dialog.gpu_check.setChecked(True)
+    assert dialog.choice().export_with_gpu is True
+    dialog.deleteLater()
 
 
 def test_settings_cancelled_changes_nothing(window, services):

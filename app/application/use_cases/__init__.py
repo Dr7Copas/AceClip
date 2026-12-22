@@ -6,7 +6,7 @@ from app.application.use_cases.captions import (
     caption_requests,
     placed_captions,
 )
-from app.application.use_cases.export import ExportService
+from app.application.use_cases.export import ExportResult, ExportService
 from app.application.use_cases.footage import FootageAnalysis
 from app.application.use_cases.highlights import HighlightFinder, locate_in_timeline
 from app.application.use_cases.library import LibraryUseCases
@@ -54,6 +54,7 @@ from app.application.use_cases.workspace import Workspace, WorkspaceListener, sa
 __all__ = [
     "CaptionGenerator",
     "CaptionRequest",
+    "ExportResult",
     "ExportService",
     "FootageAnalysis",
     "HighlightFinder",

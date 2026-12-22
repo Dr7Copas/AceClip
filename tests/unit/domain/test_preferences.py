@@ -83,3 +83,9 @@ def test_without_and_truncated():
 def test_duplicate_paths_rejected():
     with pytest.raises(DomainValidationError):
         RecentProjects((entry(r"C:\a.aceclip"), entry(r"c:\A.aceclip")))
+
+
+def test_card_choice_is_a_boolean():
+    assert AppSettings().export_with_gpu is True
+    with pytest.raises(DomainValidationError):
+        AppSettings(export_with_gpu="sim")

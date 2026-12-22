@@ -122,7 +122,7 @@ def test_prepare_adds_extension_and_run_calls_engine(ready, tmp_path):
     plan, output = service.prepare(target, tmp_path / "final")
 
     assert output == tmp_path / "final.mp4"
-    assert service.run(plan, output) == output
+    assert service.run(plan, output).path == output
     assert engine.calls == [(plan, output)]
 
 

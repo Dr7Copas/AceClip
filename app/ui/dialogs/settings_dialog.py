@@ -1,4 +1,4 @@
-"""Configurações: padrões de novos projetos e limite de projetos recentes.
+"""Configurações: padrões de novos projetos, limite de projetos recentes e placa de vídeo.
 
 Só coleta valores; quem valida e grava é ``SettingsUseCases``. Contém apenas
 preferências que o AceClip usa de fato.
@@ -7,6 +7,7 @@ preferências que o AceClip usa de fato.
 from dataclasses import dataclass
 
 from PySide6.QtWidgets import (
+    QCheckBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -30,6 +31,7 @@ class SettingsChoice:
     new_project_frame_rate: FrameRate
     new_project_resolution: Resolution
     recent_projects_limit: int
+    export_with_gpu: bool = True
 
 
 class SettingsDialog(QDialog):
@@ -43,6 +45,12 @@ class SettingsDialog(QDialog):
         self.recent_limit_spin = QSpinBox()
         self.recent_limit_spin.setRange(MIN_RECENT_PROJECTS_LIMIT, MAX_RECENT_PROJECTS_LIMIT)
         self.recent_limit_spin.setValue(current.recent_projects_limit)
+        self.gpu_check = QCheckBox("Exportar pela placa de vídeo quando ela funcionar")
+        self.gpu_check.setChecked(current.export_with_gpu)
+        self.gpu_check.setToolTip(
+            "Mais rápido (NVIDIA). Sem placa compatível, ou se ela falhar, o AceClip "
+            "exporta pelo processador. Desmarque para sempre usar o processador."
+        )
 
         form = QFormLayout(self)
         form.addRow("Taxa de quadros padrão", self.frame_rate_combo)
@@ -52,6 +60,14 @@ class SettingsDialog(QDialog):
         note.setStyleSheet(MUTED_STYLE)
         note.setWordWrap(True)
         form.addRow(note)
+        form.addRow("Exportação", self.gpu_check)
+        gpu_note = QLabel(
+            "Pela placa a exportação fica ~2 a 3 vezes mais rápida, com a mesma qualidade, "
+            "mas o arquivo pode sair até ~2 vezes maior."
+        )
+        gpu_note.setStyleSheet(MUTED_STYLE)
+        gpu_note.setWordWrap(True)
+        form.addRow(gpu_note)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
@@ -68,4 +84,5 @@ class SettingsDialog(QDialog):
             new_project_frame_rate=self.frame_rate_combo.value(),
             new_project_resolution=self.resolution_combo.value(),
             recent_projects_limit=self.recent_limit_spin.value(),
+            export_with_gpu=self.gpu_check.isChecked(),
         )

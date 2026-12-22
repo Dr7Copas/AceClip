@@ -71,3 +71,32 @@ def graphs(name, plan):
 def test_graph_without_overlays_is_unchanged(name):
     expected = (FIXTURES / f"{name}.txt").read_text(encoding="utf-8")
     assert graphs(name, plans()[name]) == expected
+
+
+def video_args(plan, **options):
+    from app.infrastructure.ffmpeg.render_graph import build_args
+
+    inputs, _, _ = build_graph(plan)
+    args = build_args(
+        Path("ffmpeg.exe"), plan, inputs, Path("g.txt"), False, Path("o.mp4"), **options
+    )
+    return "\n".join(args) + "\n"
+
+
+def test_processor_arguments_are_unchanged():
+    """Etapa 7.2: com a placa de vídeo como opção, os argumentos do processador ficam
+    idênticos byte a byte (exportações pelo processador não mudam)."""
+    expected = (FIXTURES / "args_processador.txt").read_text(encoding="utf-8")
+    assert video_args(plans()["simples"]) == expected
+
+
+def test_card_arguments_only_swap_the_encoder():
+    from app.infrastructure.ffmpeg.encoders import NVENC, PROCESSOR
+
+    processor = video_args(plans()["simples"]).split("\n")
+    card = video_args(plans()["simples"], encoder=NVENC).split("\n")
+    start = processor.index("libx264")
+    after_cpu, after_card = start + 1 + len(PROCESSOR.options), start + 1 + len(NVENC.options)
+    assert card[:start] == processor[:start]
+    assert card[start:after_card] == ["h264_nvenc", *NVENC.options]
+    assert card[after_card:] == processor[after_cpu:]

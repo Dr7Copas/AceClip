@@ -2,6 +2,12 @@
 
 ## Não lançado
 
+### Fase 7 — Etapa 7.2 (exportar pela placa)
+- A exportação usa a placa de vídeo NVIDIA quando ela funciona de verdade (testada na resolução do vídeo), com a mesma qualidade do processador: um minuto de 1080p60 em 24 s em vez de 53 s, com arquivo ~1,6× maior. Sem placa compatível, o AceClip exporta pelo processador como antes.
+- Configurações: caixa "Exportar pela placa de vídeo quando ela funcionar" (ligada por padrão); desmarcada, sempre pelo processador. `settings.json` passa para a versão 2; o arquivo antigo é lido sem perder nada.
+- Se a placa falhar no meio, o vídeo inteiro é refeito pelo processador; a barra de status diz como o vídeo foi codificado.
+- Os argumentos do processador continuam idênticos (teste de referência byte a byte).
+
 ### Fase 7 — Etapa 7.1 (medição e limpeza)
 - Ao abrir, o AceClip apaga em segundo plano as sobras de exportações interrompidas (app fechado à força, queda de energia): a pasta de partes e o vídeo temporário ao lado do destino, só os que ele mesmo anotou. Temporários antigos (mais de um dia) da pasta temporária do sistema e do cache também saem. Arquivos do usuário nunca são tocados.
 - Medições com a live de 114 min e a placa de vídeo, registradas no ROADMAP (só números): o preview pula em 0,02–0,06 s e toca a 60 quadros/s; o quadro pausado exato leva 0,3–0,4 s; salvar um projeto grande leva 0,08 s; um caminho de rede que não responde trava 21 s.

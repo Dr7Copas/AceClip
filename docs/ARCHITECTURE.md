@@ -57,7 +57,7 @@ Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e
 - `app/infrastructure/ffmpeg/locator.py`: localiza `ffmpeg`/`ffprobe` na ordem `ACECLIP_FFMPEG_DIR` → pasta empacotada (futura) → PATH; lê versão, `configuration` e licença (LGPL/GPL/nonfree). `ACECLIP_FFMPEG_DIR` inválido é erro, não é ignorado.
 - `app/application/services/environment_report.py`: monta o relatório (Python, PySide6, FFmpeg, licença, pastas) com fontes injetadas.
 - `python -m app.core.diagnostics_cli`: imprime o relatório; saída 1 se houver ERRO. `scripts/check_environment.ps1` acrescenta Windows, Git, launcher `py` e GPU.
-- **Ainda não implementado:** validação de encoders (encode de teste) e detecção de hardware no app; o script só informa a GPU.
+- A exportação testa os codificadores com uma codificação de verdade (processador sempre; placa NVIDIA na resolução do vídeo, Etapa 7.2: ver RENDER_ENGINE.md). O diagnóstico ainda não mostra a placa; o script só a informa.
 
 ## Projetos `.aceclip` (implementado na Fase 1.2)
 - `app/infrastructure/project_files/`: `schema_v1.py` (estrutura), `codec.py` (projeto ↔ documento, versão), `repository.py` (`JsonProjectRepository`), `errors.py`.
@@ -82,7 +82,7 @@ Já existem (com os nomes atuais): leitura de mídia (`MediaProber`), timeline e
 
 ## Configurações e projetos recentes (implementado na Fase 1.6)
 - Tipos em `app/domain/preferences/`: `AppSettings` (taxa de quadros e resolução padrão de novos projetos; limite de recentes, 1–50, padrão 10) e `RecentProjects` (mais recente primeiro, sem caminhos repetidos ignorando maiúsculas, com limite). `path_key` é a chave única de comparação de caminhos, também usada por `same_file`.
-- Arquivos em `config_dir` (`%APPDATA%\AceClip`): `settings.json` (`format_name` `AceClip.settings`) e `recent_projects.json` (`AceClip.recent_projects`), ambos `format_version` 1, JSON UTF-8, campos desconhecidos recusados, gravação atômica. Nada é gravado até algo mudar.
+- Arquivos em `config_dir` (`%APPDATA%\AceClip`): `settings.json` (`format_name` `AceClip.settings`, `format_version` 2 desde a Etapa 7.2, com `export.use_gpu`; um v1 é lido com a placa ligada e vira v2 ao salvar) e `recent_projects.json` (`AceClip.recent_projects`, `format_version` 1), JSON UTF-8, campos desconhecidos recusados, gravação atômica. Nada é gravado até algo mudar.
 - `app/infrastructure/preferences/JsonPreferencesStore`: ler nunca derruba o app. Arquivo ausente ou ilegível → padrões. Arquivo inválido → preservado como `*.corrupt.json` (`-2`, `-3`... sem sobrescrever) e padrões. Versão mais nova → padrões, arquivo intacto e protegido contra gravação nesta sessão. Falha ao gravar → `PreferencesWriteError` (`OSError`).
 - Aplicação (`use_cases/preferences.py`): `SettingsUseCases.current` / `update(**alterações)` (valida, grava e só então troca o valor; falha mantém o anterior). `RecentProjectsUseCases.list()` (entradas com `exists`; arquivos ausentes não são removidos sozinhos — disco desconectado é normal), `record`, `remove`, `clear`; relê o arquivo antes de cada alteração e serializa alterações entre threads.
 - `ProjectUseCases` recebe `settings` (padrões de `create()` sem parâmetros) e `on_project_used`, chamado só depois de abrir ou salvar com sucesso. Falha ao registrar recentes vira aviso no log e nunca invalida a operação.

@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QProgressBar, QPushButton, QStatusBar
 
 from app.application.ports import UserPrompts
 from app.application.task_manager import TaskContext, TaskHandle, TaskProgress
-from app.application.use_cases import ExportService, Workspace, safe_file_name
+from app.application.use_cases import ExportResult, ExportService, Workspace, safe_file_name
 from app.domain.export.plan import RenderError
 from app.domain.preferences import path_key
 from app.ui.tasks import TaskRunner
@@ -94,7 +94,7 @@ class ExportController(QObject):
         self._before_export()
         service = self.service
 
-        def render(context: TaskContext) -> Path:
+        def render(context: TaskContext) -> ExportResult:
             def report(frames: int) -> None:
                 fraction = frames / plan.total_frames
                 context.report_progress(fraction, f"Exportando… {fraction:.0%}")
@@ -105,8 +105,9 @@ class ExportController(QObject):
             self.progress.setValue(int((value.fraction or 0) * 100))
             self._status.showMessage(value.message)
 
-        def finished(path: Path) -> None:
-            self._end(f"Vídeo exportado: {path}")
+        def finished(result: ExportResult) -> None:
+            how = f" {result.encoder}" if result.encoder else ""
+            self._end(f"Vídeo exportado{how}: {result.path}")
 
         def failed(message: str) -> None:
             self._end("A exportação falhou.")

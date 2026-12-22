@@ -47,6 +47,6 @@ winget install --id Gyan.FFmpeg -e
 - Mídias de teste devem ser geradas durante o teste, não versionadas (`.gitignore` bloqueia vídeo/áudio).
 - Gravações reais para conferência manual vão em `amostras/`, que o Git ignora. Nenhum teste automatizado depende delas.
 
-O build FFmpeg do Gyan é GPL; o executável leva essa mesma build como programa separado (ver `docs/DECISIONS.md`). Para gerar `dist\AceClip\AceClip.exe` com o FFmpeg ao lado: `.\scripts\build.ps1`.
+O build FFmpeg do Gyan é GPL; o executável leva essa mesma build como programa separado (ver `docs/DECISIONS.md`). Para gerar `dist\AceClip\AceClip.exe` com o FFmpeg ao lado: `.\scripts\build.ps1`; o instalador: `docs/INSTALLATION.md`.
 
 Leia `CLAUDE.md` e `docs/` antes de implementar. Os recursos do roadmap ainda não estão implementados só por estarem documentados.

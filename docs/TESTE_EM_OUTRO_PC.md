@@ -19,4 +19,4 @@ O teste no Windows limpo é feito por um amigo do usuário, com o instalador da 
 Para remover: Configurações do Windows › Aplicativos › AceClip. Projetos, configurações e modelos ficam em `%LOCALAPPDATA%\AceClip` e `%APPDATA%\AceClip`.
 
 ## Resultado
-Aguardando.
+2026-12-22: o usuário informou que funcionou. Não foram informados o Windows, o processador, a placa de vídeo nem quais passos foram feitos; por isso, exportar e gerar legendas sem placa NVIDIA num PC limpo continua sem confirmação.

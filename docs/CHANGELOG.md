@@ -2,7 +2,14 @@
 
 ## Não lançado
 
-### Fase 8 — Etapa 8.4 (teste em outro PC, em andamento)
+## 1.0.0 — 2026-12-22
+
+Primeira versão com instalador. Resumo para quem usa: `NOTAS_1.0.0.md`.
+
+### Fase 8 — Etapa 8.5 (release)
+- Versão 1.0.0, com a marcação `v1.0.0` no Git local. Nada foi publicado.
+
+### Fase 8 — Etapa 8.4 (teste em outro PC)
 - Versão 0.9.0, para teste fora do PC de desenvolvimento, com um roteiro (`docs/TESTE_EM_OUTRO_PC.md`).
 - Um teste confere que toda DLL usada pelo app e pelo FFmpeg vai junto ou faz parte do Windows.
 

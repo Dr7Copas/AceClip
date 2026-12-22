@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent, QImage
+from tests.conftest import finish_io
 
 from app.application.commands.timeline import SplitClip
 from app.application.ports import CloseDecision
@@ -238,6 +239,8 @@ def test_new_save_close_and_reopen_from_recent(qtbot, window, new_requests, prom
 
     window.save_action.trigger()
 
+    finish_io(window)
+
     assert not window.isWindowModified()
     assert window.editor_screen.state_label.text() == "Salvo"
     shown = window.editor_screen.path_label.text()
@@ -251,6 +254,7 @@ def test_new_save_close_and_reopen_from_recent(qtbot, window, new_requests, prom
 
     entry = window.start_screen.entries()[0]
     window.start_screen.recent_activated.emit(entry)
+    finish_io(window)
 
     assert window.current_screen is window.editor_screen
     assert window.workspace.document.path == tmp_path / "clipe.aceclip"
@@ -292,6 +296,8 @@ def test_open_failure_shows_error_and_stays(window, prompts, tmp_path):
     prompts.open_paths.append(bad)
 
     window.open_action.trigger()
+
+    finish_io(window)
 
     assert window.current_screen is window.start_screen
     assert prompts.errors[0][0] == "Abrir projeto"
@@ -348,11 +354,13 @@ def test_recent_list_keyboard_activation(qtbot, window, services, tmp_path, new_
     create_project(window, new_requests)
     prompts.save_paths.append(tmp_path / "teclado")
     window.save_action.trigger()
+    finish_io(window)
     window.close_project_action.trigger()
     wait_recent_loaded(qtbot, window)
 
     window.start_screen.recent_list.setCurrentRow(0)
     qtbot.keyClick(window.start_screen.recent_list, Qt.Key.Key_Return)
+    finish_io(window)
 
     assert window.current_screen is window.editor_screen
     assert prompts.asked_unsaved == []
@@ -483,6 +491,7 @@ def test_import_adds_media_and_marks_project_dirty(qtbot, window, new_requests, 
     create_project(window, new_requests)
     prompts.save_paths.append(tmp_path / "p")
     window.save_action.trigger()
+    finish_io(window)
     assert not window.isWindowModified()
     file = tmp_path / "jogo.mp4"
     file.write_bytes(b"x")
@@ -684,6 +693,7 @@ def test_add_media_to_timeline_and_edit(qtbot, window, new_requests, prompts, tm
     import_files(qtbot, window, prompts, tmp_path / "a.mp4")
     prompts.save_paths.append(tmp_path / "p")
     window.save_action.trigger()
+    finish_io(window)
     panel = window.editor_screen.media_panel
     assert not panel.add_button.isEnabled()
 
@@ -698,6 +708,8 @@ def test_add_media_to_timeline_and_edit(qtbot, window, new_requests, prompts, tm
     assert len(timeline_clips(window)) == 4
 
     window.save_action.trigger()
+
+    finish_io(window)
     window.close_project_action.trigger()
     assert window.workspace.open_project(tmp_path / "p.aceclip")
     assert len(timeline_clips(window)) == 4
@@ -1009,6 +1021,7 @@ def test_undo_to_saved_state_clears_the_modified_mark(
     import_files(qtbot, window, prompts, tmp_path / "a.mp4")
     prompts.save_paths.append(tmp_path / "p")
     window.save_action.trigger()
+    finish_io(window)
     window.editor_screen.media_panel.media_list.setCurrentRow(0)
     window.editor_screen.media_panel.add_button.click()
     assert window.isWindowModified()
@@ -1412,6 +1425,7 @@ def test_long_project_path_never_widens_the_inspector_past_its_view(
     deep.mkdir(parents=True)
     prompts.save_paths.append(deep / "projeto_de_highlights_da_semana")
     window.save_action.trigger()
+    finish_io(window)
     view.select(timeline_clips(window)[0].clip_id)
     view.set_playhead(10)
     qtbot.wait(50)

@@ -78,6 +78,7 @@ from app.ui.preview import PreviewController, PreviewPlayer, QtPreviewPlayer
 from app.ui.preview.captions import LiveCaptions
 from app.ui.preview.exact import ExactFrames
 from app.ui.preview.video_lane import VideoLane
+from app.ui.project_io import ProjectIo
 from app.ui.recovery_controller import AskRecovery, RecoveryController, ask_recovery_with_dialog
 from app.ui.screens import EditorScreen, StartScreen
 from app.ui.style import WINDOW_STYLESHEET
@@ -173,6 +174,7 @@ class MainWindow(QMainWindow):
             thumbnails, waveforms, TaskRunner(visual_tasks or tasks, self), self
         )
         self.workspace = Workspace(projects, self._prompts)
+        self.io = ProjectIo(self.workspace, self._runner, self._prompts, self.statusBar())
         self.recovery = RecoveryController(
             self.workspace, recovery, self._runner, self._prompts, self, ask_recovery
         )
@@ -353,6 +355,21 @@ class MainWindow(QMainWindow):
             item.setText(f"{verb}: {label}" if label else verb)
         self.editor_screen.timeline_panel.set_history(history.undo_label, history.redo_label)
 
+    def _update_project_actions(self) -> None:
+        """Enquanto abre ou salva em background, nada de trocar, fechar ou salvar de novo."""
+        has_document = self.workspace.document is not None
+        free = not self.io.busy
+        for item in (self.new_action, self.open_action):
+            item.setEnabled(free)
+        for item in (
+            self.save_action,
+            self.save_as_action,
+            self.close_project_action,
+            self.format_action,
+        ):
+            item.setEnabled(has_document and free)
+        self._update_export_action()
+
     def _update_export_action(self) -> None:
         reason = None if self._export.available else self._export.unavailable_reason
         self.editor_screen.set_export_unavailable(reason)
@@ -364,6 +381,7 @@ class MainWindow(QMainWindow):
             and document.project.timeline.has_clips
             and self._export.available
             and self._export_task is None
+            and not self.io.busy
         )
         self.export_button.setEnabled(self.export_action.isEnabled())
         self.export_button.setVisible(document is not None)
@@ -465,11 +483,11 @@ class MainWindow(QMainWindow):
         timeline.redo_requested.connect(self.workspace.redo)
         self.new_action = action("&Novo projeto…", self.new_project, QKeySequence.StandardKey.New)
         self.open_action = action(
-            "&Abrir projeto…", self.workspace.open_project, QKeySequence.StandardKey.Open
+            "&Abrir projeto…", lambda: self.io.open(), QKeySequence.StandardKey.Open
         )
-        self.save_action = action("&Salvar", self.workspace.save, QKeySequence.StandardKey.Save)
+        self.save_action = action("&Salvar", lambda: self.io.save(), QKeySequence.StandardKey.Save)
         self.save_as_action = action(
-            "Salvar &como…", self.workspace.save_as, QKeySequence("Ctrl+Shift+S")
+            "Salvar &como…", lambda: self.io.save(as_new=True), QKeySequence("Ctrl+Shift+S")
         )
         self.close_project_action = action("&Fechar projeto", self.workspace.close_project)
         self.import_action = action("&Importar mídia…", self.import_media, QKeySequence("Ctrl+I"))
@@ -479,6 +497,7 @@ class MainWindow(QMainWindow):
         self.settings_action = action("Confi&gurações…", self.edit_settings, QKeySequence("Ctrl+,"))
         self.clear_cache_action = action("&Limpar cache…", self.cache.clear)
         self.clear_cache_action.setEnabled(self.cache.available)
+        self.io.changed.connect(self._update_project_actions)
         self.quit_action = action("Sai&r", self.close, QKeySequence("Ctrl+Q"))
 
         file_menu = self.menuBar().addMenu("&Arquivo")
@@ -503,7 +522,7 @@ class MainWindow(QMainWindow):
 
     def _connect_start_screen(self) -> None:
         self.start_screen.new_requested.connect(self.new_project)
-        self.start_screen.open_requested.connect(lambda: self.workspace.open_project())
+        self.start_screen.open_requested.connect(lambda: self.io.open())
         self.start_screen.recent_activated.connect(self._open_recent)
         self.start_screen.recent_remove_requested.connect(self._remove_recent)
         self.start_screen.clear_recent_requested.connect(self._clear_recent)
@@ -663,7 +682,7 @@ class MainWindow(QMainWindow):
             ):
                 self._remove_recent(entry)
             return
-        self.workspace.open_project(entry.path)
+        self.io.open(entry.path)
 
     def _remove_recent(self, entry: RecentProjectEntry) -> None:
         self._change_recent(lambda: self._recent.remove(entry.path))
@@ -681,14 +700,7 @@ class MainWindow(QMainWindow):
 
     # --- estado ---
     def _on_document_changed(self, document: ProjectDocument | None) -> None:
-        has_document = document is not None
-        for item in (
-            self.save_action,
-            self.save_as_action,
-            self.close_project_action,
-            self.format_action,
-        ):
-            item.setEnabled(has_document)
+        self._update_project_actions()
         panel = self.editor_screen.media_panel
         if document is not self._shown_document:
             # Outro projeto (ou nenhum): a leitura em andamento não interessa mais.

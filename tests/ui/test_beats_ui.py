@@ -1,6 +1,7 @@
 """Batidas na timeline pela janela: depois da análise, ao reabrir (cache) e com correção."""
 
 import pytest
+from tests.conftest import finish_io
 from tests.ui import test_music_analysis_ui as base
 from tests.ui.test_music_analysis_ui import MAP, WAIT_MS, FakeAnalyzer
 
@@ -62,6 +63,7 @@ def test_reopening_brings_beats_back_from_the_cache(make_window, qtbot, prompts,
     window.editor_screen.media_panel.adjust_beats_action.trigger()
     prompts.save_paths.append(tmp_path / "edit")
     window.save_action.trigger()
+    finish_io(window)
     assert window.workspace.close_project()
     fake.calls.clear()
     fake.stored["musica.mp4"] = MAP

@@ -28,5 +28,7 @@ class ProjectDocument:
         # Compara conteúdo, não datas: desfazer até o que foi salvo volta a contar como salvo.
         return self.saved_state is None or self.project.state() != self.saved_state
 
-    def mark_saved(self) -> None:
-        self.saved_state = self.project.state()
+    def mark_saved(self, state: ProjectState | None = None) -> None:
+        """``state``: o conteúdo que foi gravado (no salvamento em background, o usuário pode
+        ter mexido depois; aí o documento continua com alterações)."""
+        self.saved_state = self.project.state() if state is None else state

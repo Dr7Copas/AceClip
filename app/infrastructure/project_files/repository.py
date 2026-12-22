@@ -48,12 +48,20 @@ class JsonProjectRepository:
 
     def save(self, project: AceClipProject, path: Path) -> None:
         _require_extension(path)
+        self.write(self.encode(project, path), path)
+        _logger.info("Projeto %s salvo em %s", project.project_id, path)
+
+    def encode(self, project: AceClipProject, path: Path) -> bytes:
+        """Rápido e sem disco: pode rodar na thread da interface (o projeto não é seguro
+        entre threads); ``write`` grava depois, em background."""
+        return encode_project(project, path.parent)
+
+    def write(self, data: bytes, path: Path) -> None:
+        _require_extension(path)
         if not path.parent.is_dir():
             raise ProjectWriteError(f"A pasta não existe: {path.parent}", path)
         if path.is_dir():
             raise ProjectWriteError(f"Já existe uma pasta com esse nome: {path}", path)
-
-        data = encode_project(project, path.parent)
         try:
             atomic_write_bytes(path, data)
         except OSError as error:
@@ -61,7 +69,6 @@ class JsonProjectRepository:
             raise ProjectWriteError(
                 f"Não foi possível salvar o projeto: {error.strerror or error}", path
             ) from error
-        _logger.info("Projeto %s salvo em %s", project.project_id, path)
 
     def backup(self, path: Path, source_version: int) -> Path:
         """Copia o arquivo para ``<nome>.v<versão>-backup.aceclip`` na mesma pasta, sem

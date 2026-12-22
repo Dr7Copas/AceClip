@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 7 — Etapa 7.5 (abrir e salvar sem travar a janela)
+- Abrir e salvar projetos não travam mais a janela: a leitura e a gravação rodam em segundo plano, com “Abrindo…”/“Salvando o projeto…” na barra de status. Num disco de rede que não responde, a janela continua usável enquanto o Windows espera (~21 s).
+- Enquanto abre ou salva, as ações de projeto ficam desligadas; uma edição feita durante o salvamento continua marcada como não salva; fechar, trocar ou criar projeto espera o salvamento terminar; editar o projeto atual enquanto outro abre faz o app perguntar de novo antes de trocar.
+- Proxies ficam fora da Fase 7: o preview já pula e toca a live longa sem engasgar.
+
 ### Fase 7 — Etapa 7.4 (recuperação)
 - Com alterações não salvas, o AceClip guarda uma cópia do projeto a cada minuto na pasta dele (nunca ao lado do seu arquivo). Se o app fechar à força ou faltar energia, na próxima abertura ele pergunta: Recuperar, Descartar a cópia ou Agora não.
 - O projeto recuperado abre como não salvo: o seu arquivo só muda quando você salvar, e o backup de projetos de versões antigas continua sendo feito. Se o arquivo foi salvo depois da cópia, a pergunta avisa que recuperar traz uma versão mais antiga.

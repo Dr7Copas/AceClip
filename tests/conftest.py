@@ -150,3 +150,16 @@ class FakePrompts:
 def prompts():
     """``UserPrompts`` com respostas programadas (listas consumidas em ordem)."""
     return FakePrompts()
+
+
+def finish_io(window, timeout=10.0):
+    """Espera o abrir/salvar em background da janela terminar (Etapa 7.5)."""
+    import time
+
+    from PySide6.QtCore import QCoreApplication
+
+    deadline = time.monotonic() + timeout
+    while window.io.busy:
+        assert time.monotonic() < deadline, "abrir/salvar não terminou"
+        QCoreApplication.processEvents()
+        time.sleep(0.005)

@@ -10,10 +10,14 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from app.application.commands.timeline import TimelineCommand, execute
-from app.application.ports import CloseDecision, UserPrompts
+from app.application.ports import CloseDecision, LoadedProjectFile, UserPrompts
 from app.application.use_cases.history import History
 from app.application.use_cases.project_document import ProjectDocument
-from app.application.use_cases.projects import ProjectOperationError, ProjectUseCases
+from app.application.use_cases.projects import (
+    PendingSave,
+    ProjectOperationError,
+    ProjectUseCases,
+)
 from app.domain.captions import Caption, CaptionStyle, edit_text, retime
 from app.domain.errors import DomainValidationError
 from app.domain.media import MediaSource
@@ -42,6 +46,9 @@ class Workspace:
         self._listeners: list[WorkspaceListener] = []
         self._last_dir: Path | None = None
         self.history = History()
+        # Antes de liberar o projeto: a interface espera um salvamento em background terminar
+        # (senão a pergunta seria sobre um projeto que já está sendo salvo).
+        self.before_release: Callable[[], None] = lambda: None
 
     @property
     def document(self) -> ProjectDocument | None:
@@ -82,6 +89,52 @@ class Workspace:
             return False
         self._set_document(document)
         return True
+
+    # --- em duas metades, para a interface fazer o disco em background (Etapa 7.5) ---
+    def choose_open(self, path: Path | None = None) -> Path | None:
+        """Thread da interface: libera o projeto atual e escolhe o arquivo."""
+        if not self.release_current():
+            return None
+        if path is None:
+            path = self._prompts.choose_project_to_open(self._last_dir)
+        return path
+
+    def load(self, path: Path) -> tuple[Path, LoadedProjectFile]:
+        """Background. Levanta ``ProjectOperationError``."""
+        return self._projects.load(path)
+
+    def finish_open(self, path: Path, loaded: LoadedProjectFile) -> None:
+        self._set_document(self._projects.adopt(path, loaded))
+
+    def choose_save(self, as_new: bool = False) -> PendingSave | None:
+        """Thread da interface: escolhe o destino (Salvar como, ou projeto nunca salvo) e
+        gera os bytes. None se o usuário cancelou ou não há projeto."""
+        document = self._document
+        if document is None:
+            return None
+        target = document.path
+        if as_new or target is None:
+            folder = document.path.parent if document.path else (self._last_dir or Path.home())
+            target = self._prompts.choose_save_path(
+                folder / f"{safe_file_name(document.display_name)}.aceclip"
+            )
+            if target is None:
+                return None
+        try:
+            return self._projects.prepare_save(document, target)
+        except ProjectOperationError as error:
+            self._prompts.show_error("Salvar projeto", error.message)
+            return None
+
+    def write_save(self, pending: PendingSave) -> Path | None:
+        """Background. Levanta ``ProjectOperationError``."""
+        return self._projects.write_save(pending)
+
+    def finish_save(self, document: ProjectDocument, pending: PendingSave, backup: Path | None):
+        """Thread da interface. ``document`` é o que estava aberto ao começar."""
+        self._projects.finish_save(document, pending, backup)
+        if document is self._document:
+            self._notify()
 
     def save(self) -> bool:
         document = self._document
@@ -327,6 +380,7 @@ class Workspace:
 
     def release_current(self) -> bool:
         """Pode descartar o projeto atual? Pergunta se houver alterações não salvas."""
+        self.before_release()
         if not self.needs_save_prompt:
             return True
         assert self._document is not None

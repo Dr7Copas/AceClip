@@ -11,11 +11,17 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from app.application.ports import ProjectStore
+from app.application.ports import LoadedProjectFile, ProjectStore
 from app.application.use_cases.project_document import ProjectDocument
 from app.domain.errors import DomainValidationError
 from app.domain.preferences import AppSettings, path_key
-from app.domain.project import DEFAULT_PROJECT_NAME, AceClipProject, FrameRate, Resolution
+from app.domain.project import (
+    DEFAULT_PROJECT_NAME,
+    AceClipProject,
+    FrameRate,
+    ProjectState,
+    Resolution,
+)
 from app.domain.project.project import utc_now
 
 # Exceção documentada em ARCHITECTURE.md: a aplicação conhece os erros de armazenamento
@@ -23,6 +29,18 @@ from app.domain.project.project import utc_now
 from app.infrastructure.project_files.errors import ProjectStorageError
 
 PROJECT_EXTENSION = ".aceclip"
+
+
+@dataclass(frozen=True)
+class PendingSave:
+    """Um salvamento entre a thread da interface (bytes) e o disco (background)."""
+
+    data: bytes
+    state: ProjectState  # o conteúdo gravado (marca como salvo só ele)
+    target: Path
+    backup_version: int | None  # formato antigo sendo sobrescrito: backup antes
+    overwriting: bool
+
 
 _logger = logging.getLogger(__name__)
 
@@ -80,11 +98,18 @@ class ProjectUseCases:
         return ProjectDocument(project)
 
     def open(self, path: Path) -> ProjectDocument:
+        return self.adopt(*self.load(path))
+
+    def load(self, path: Path) -> tuple[Path, LoadedProjectFile]:
+        """Lê o arquivo (pode demorar num disco de rede): pode rodar em background."""
         path = normalize_path(path)
         try:
-            loaded = self._store.open(path)
+            return path, self._store.open(path)
         except ProjectStorageError as error:
             raise ProjectOperationError(str(error), error.path or path) from error
+
+    def adopt(self, path: Path, loaded: LoadedProjectFile) -> ProjectDocument:
+        """Na thread da interface: o projeto lido vira o documento aberto."""
         document = ProjectDocument(
             project=loaded.project,
             path=path,
@@ -103,25 +128,47 @@ class ProjectUseCases:
         return self._write(document, with_project_extension(normalize_path(path)))
 
     def _write(self, document: ProjectDocument, target: Path) -> SaveResult:
-        backup_path = None
-        overwriting_original = document.path is not None and same_file(document.path, target)
+        pending = self.prepare_save(document, target)
+        return self.finish_save(document, pending, self.write_save(pending))
+
+    def prepare_save(self, document: ProjectDocument, target: Path) -> PendingSave:
+        """Na thread da interface: gera os bytes (~0,1 s num projeto grande) e guarda o
+        conteúdo que eles representam."""
+        target = with_project_extension(normalize_path(target))
+        overwriting = document.path is not None and same_file(document.path, target)
         try:
-            if document.pending_backup_version is not None and overwriting_original:
-                # Versões antigas do AceClip não abrem o arquivo regravado no formato atual.
-                backup_path = self._store.backup(target, document.pending_backup_version)
-            self._store.save(document.project, target)
+            data = self._store.encode(document.project, target)
         except ProjectStorageError as error:
             raise ProjectOperationError(str(error), error.path or target) from error
+        backup = document.pending_backup_version if overwriting else None
+        return PendingSave(data, document.project.state(), target, backup, overwriting)
 
+    def write_save(self, pending: PendingSave) -> Path | None:
+        """Disco (background): backup do formato antigo, se pendente, e o arquivo."""
+        backup_path = None
+        try:
+            if pending.backup_version is not None:
+                # Versões antigas do AceClip não abrem o arquivo regravado no formato atual.
+                backup_path = self._store.backup(pending.target, pending.backup_version)
+            self._store.write(pending.data, pending.target)
+        except ProjectStorageError as error:
+            raise ProjectOperationError(str(error), error.path or pending.target) from error
+        _logger.info("Projeto salvo em %s", pending.target)
+        return backup_path
+
+    def finish_save(
+        self, document: ProjectDocument, pending: PendingSave, backup_path: Path | None
+    ) -> SaveResult:
+        """Na thread da interface, depois de ``write_save`` dar certo."""
         if document.pending_backup_version is not None and (
-            backup_path is not None or not overwriting_original
+            backup_path is not None or not pending.overwriting
         ):
             # Backup feito, ou salvo em outro lugar (original intacto): nada mais pendente.
             document.pending_backup_version = None
-        document.path = target
-        document.mark_saved()
-        self._notify_used(target, document.project.name)
-        return SaveResult(target, backup_path)
+        document.path = pending.target
+        document.mark_saved(pending.state)
+        self._notify_used(pending.target, document.project.name)
+        return SaveResult(pending.target, backup_path)
 
     def _notify_used(self, path: Path, name: str) -> None:
         if self._on_project_used is None:

@@ -57,14 +57,21 @@ def create_main_window(context: AppContext) -> MainWindow:
         footage_tasks=context.footage_tasks,
         library=context.library,
         stills_folder=context.paths.cache_dir / "preview_frames",
+        cache=context.cache,
     )
 
 
 def start_leftover_cleanup(context: AppContext) -> None:
-    """Apaga sobras de execuções interrompidas, em background (nunca atrasa a abertura)."""
+    """Apaga sobras de execuções interrompidas e mantém o cache no limite, em background
+    (nunca atrasa a abertura)."""
     journal = context.render_journal
     temp, cache = Path(tempfile.gettempdir()), context.paths.cache_dir
-    context.tasks.submit("Apagar sobras", lambda _task: clean_leftovers(journal, temp, cache))
+
+    def clean(_task) -> None:
+        clean_leftovers(journal, temp, cache)
+        context.cache.trim()
+
+    context.tasks.submit("Apagar sobras", clean)
 
 
 def shutdown_services(context: AppContext) -> None:

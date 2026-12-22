@@ -28,7 +28,7 @@ from app.application.commands.timeline import (
     SetVolume,
     add_media_command,
 )
-from app.application.ports import ThumbnailProvider, UserPrompts, WaveformProvider
+from app.application.ports import CacheStore, ThumbnailProvider, UserPrompts, WaveformProvider
 from app.application.task_manager import TaskHandle, TaskManager
 from app.application.use_cases import (
     ExportService,
@@ -50,6 +50,7 @@ from app.application.use_cases import (
 from app.domain.models import CATALOG
 from app.domain.preferences import AppSettings
 from app.domain.project import Resolution
+from app.ui.cache_controller import AskClear, CacheController, ask_clear_with_dialog
 from app.ui.dialogs import (
     NewProjectDialog,
     NewProjectRequest,
@@ -135,6 +136,8 @@ class MainWindow(QMainWindow):
         footage_tasks: TaskManager | None = None,
         library: LibraryUseCases | None = None,
         stills_folder: Path | None = None,
+        cache: CacheStore | None = None,
+        ask_clear_cache: AskClear = ask_clear_with_dialog,
     ) -> None:
         super().__init__()
         self.setWindowTitle(APP_TITLE)
@@ -161,6 +164,9 @@ class MainWindow(QMainWindow):
             thumbnails, waveforms, TaskRunner(visual_tasks or tasks, self), self
         )
         self.workspace = Workspace(projects, self._prompts)
+        self.cache = CacheController(
+            cache, self._runner, self._prompts, self.statusBar(), self, ask_clear_cache
+        )
         self._shown_document: ProjectDocument | None = None
 
         self.start_screen = StartScreen()
@@ -459,6 +465,8 @@ class MainWindow(QMainWindow):
         self.models_action = action("&Modelos de IA…", self.show_models)
         self.format_action = action("&Formato do projeto…", self.change_format)
         self.settings_action = action("Confi&gurações…", self.edit_settings, QKeySequence("Ctrl+,"))
+        self.clear_cache_action = action("&Limpar cache…", self.cache.clear)
+        self.clear_cache_action.setEnabled(self.cache.available)
         self.quit_action = action("Sai&r", self.close, QKeySequence("Ctrl+Q"))
 
         file_menu = self.menuBar().addMenu("&Arquivo")
@@ -474,6 +482,7 @@ class MainWindow(QMainWindow):
         file_menu.addAction(self.format_action)
         file_menu.addAction(self.models_action)
         file_menu.addAction(self.settings_action)
+        file_menu.addAction(self.clear_cache_action)
         file_menu.addSeparator()
         file_menu.addAction(self.quit_action)
 

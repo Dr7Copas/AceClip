@@ -41,6 +41,7 @@ from app.infrastructure.ffmpeg import (
     locate_ffmpeg,
 )
 from app.infrastructure.filesystem import AppPaths, resolve_app_paths_with_fallback
+from app.infrastructure.filesystem.cache_store import FileCacheStore
 from app.infrastructure.filesystem.leftovers import RenderJournal
 from app.infrastructure.fonts import font_family
 from app.infrastructure.library import JsonLibraryStore
@@ -76,6 +77,7 @@ class AppContext:
     footage_tasks: TaskManager
     library: LibraryUseCases
     render_journal: RenderJournal  # o mesmo da exportação e da limpeza ao abrir
+    cache: FileCacheStore
 
 
 @dataclass(frozen=True)
@@ -238,4 +240,5 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
             JsonLibraryStore(paths.data_dir / "library"), font_family=font_family
         ),
         render_journal=journal,
+        cache=FileCacheStore(paths.cache_dir),
     )

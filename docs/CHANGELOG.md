@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 7 — Etapa 7.3 (limite e limpeza do cache)
+- Arquivo › Limpar cache…: mostra quanto ocupam as miniaturas, ondas do som e quadros do preview (refeitos em segundos) e as transcrições e leituras (refeitas em minutos), e apaga só o que o usuário escolher.
+- Limite de 1 GB para o que refaz rápido, conferido ao abrir o app em segundo plano (os mais antigos saem primeiro); transcrições e leituras nunca saem sozinhas.
+- Limpar com o app aberto é seguro: tudo é refeito quando precisar.
+
 ### Fase 7 — Etapa 7.2 (exportar pela placa)
 - A exportação usa a placa de vídeo NVIDIA quando ela funciona de verdade (testada na resolução do vídeo), com a mesma qualidade do processador: um minuto de 1080p60 em 24 s em vez de 53 s, com arquivo ~1,6× maior. Sem placa compatível, o AceClip exporta pelo processador como antes.
 - Configurações: caixa "Exportar pela placa de vídeo quando ela funcionar" (ligada por padrão); desmarcada, sempre pelo processador. `settings.json` passa para a versão 2; o arquivo antigo é lido sem perder nada.

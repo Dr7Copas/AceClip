@@ -1,10 +1,13 @@
-"""Aba Biblioteca: efeitos sonoros do AceClip e os seus. Só mostra e emite pedidos."""
+"""Aba Biblioteca: sons e fontes que vêm com o AceClip, e os seus arquivos, com busca,
+categorias e favoritos. Só mostra e emite pedidos."""
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QPushButton,
@@ -15,9 +18,9 @@ from PySide6.QtWidgets import (
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
 NOTE = (
-    "Os efeitos do AceClip são gerados por ele (sem licença de terceiros). Os seus sons, "
-    "imagens e fontes ficam onde estão: a biblioteca só guarda o caminho, e tirar da lista "
-    "não apaga o arquivo. Use só arquivos que você pode usar (licença de fontes e imagens)."
+    "Os sons e fontes que vêm com o AceClip podem ser usados em qualquer vídeo, inclusive "
+    "comercial. Os seus arquivos ficam onde estão, e tirar da lista não os apaga: confira se "
+    "você pode usá-los."
 )
 KINDS = (("Sons", "som"), ("Imagens", "imagem"), ("Fontes", "fonte"))
 PLACE = {
@@ -32,6 +35,9 @@ ADD_TIP = {
 }
 
 
+SAMPLE = "Ação, já! 123"
+
+
 class LibraryPanel(QWidget):
     listen_requested = Signal(str)  # item_id
     stop_requested = Signal()
@@ -39,6 +45,9 @@ class LibraryPanel(QWidget):
     add_requested = Signal()
     remove_requested = Signal(str)  # item_id
     kind_changed = Signal(str)  # valor de LibraryKind
+    filter_changed = Signal()
+    favorite_requested = Signal(str)  # item_id
+    selection_changed = Signal(object)  # item_id | None
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -56,8 +65,30 @@ class LibraryPanel(QWidget):
         top.addStretch()
         top.addWidget(self.kind_combo)
         layout.addLayout(top)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Buscar por nome, tipo ou autor")
+        self.search.setClearButtonEnabled(True)
+        layout.addWidget(self.search)
+        row = QHBoxLayout()
+        self.category_combo = QComboBox()
+        self.favorites_check = QCheckBox("Só favoritos")
+        row.addWidget(self.category_combo, 1)
+        row.addWidget(self.favorites_check)
+        layout.addLayout(row)
         self.list = QListWidget()
+        self.list.setUniformItemSizes(True)
         layout.addWidget(self.list, 1)
+        self.credit_label = QLabel()
+        self.credit_label.setStyleSheet(MUTED_STYLE)
+        self.credit_label.setWordWrap(True)
+        self.credit_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.credit_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(self.credit_label)
+        self.sample_label = QLabel(SAMPLE)
+        self.sample_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.sample_label.setWordWrap(True)
+        self.sample_label.hide()
+        layout.addWidget(self.sample_label)
 
         row = QHBoxLayout()
         self.listen_button = QPushButton("Ouvir")
@@ -75,6 +106,9 @@ class LibraryPanel(QWidget):
         self.add_button.setToolTip("Adicionar seus arquivos de som (eles ficam onde estão)")
         self.remove_button = QPushButton("Tirar")
         self.remove_button.setToolTip("Tirar o som da lista (o arquivo não é apagado)")
+        self.favorite_button = QPushButton("☆ Favorito")
+        self.favorite_button.setToolTip("Marca ou desmarca o item como favorito")
+        row.addWidget(self.favorite_button)
         row.addWidget(self.add_button)
         row.addWidget(self.remove_button)
         row.addStretch()
@@ -94,7 +128,11 @@ class LibraryPanel(QWidget):
         self._available: str | None = None
         self._removable: set[str] = set()
         self.kind_combo.currentIndexChanged.connect(self._on_kind)
-        self.list.currentItemChanged.connect(lambda *_: self._update())
+        self.search.textChanged.connect(lambda _text: self.filter_changed.emit())
+        self.category_combo.currentIndexChanged.connect(lambda _i: self.filter_changed.emit())
+        self.favorites_check.toggled.connect(lambda _on: self.filter_changed.emit())
+        self.favorite_button.clicked.connect(lambda: self._emit(self.favorite_requested))
+        self.list.currentItemChanged.connect(lambda *_: self._on_selection())
         self.list.itemDoubleClicked.connect(lambda _item: self._emit(self.place_requested))
         self.listen_button.toggled.connect(self._on_listen)
         self.place_button.clicked.connect(lambda: self._emit(self.place_requested))
@@ -105,6 +143,7 @@ class LibraryPanel(QWidget):
     def show_items(self, rows: list[tuple[str, str, bool]]) -> None:
         """(item_id, texto, pode sair da lista), mantendo a seleção quando der."""
         current = self.selected_id()
+        self.list.blockSignals(True)  # senão cada linha posta refaz os botões
         self.list.clear()
         self._removable = {item_id for item_id, _, removable in rows if removable}
         for item_id, text, _ in rows:
@@ -115,11 +154,43 @@ class LibraryPanel(QWidget):
                 self.list.setCurrentItem(item)
         if self.list.currentItem() is None and self.list.count():
             self.list.setCurrentRow(0)
-        self._update()
+        self.list.blockSignals(False)
+        self._on_selection()
 
     def selected_id(self) -> str | None:
         item = self.list.currentItem()
         return None if item is None else item.data(Qt.ItemDataRole.UserRole)
+
+    def set_categories(self, categories: list[str]) -> None:
+        """Categorias do tipo mostrado, mantendo a escolhida se ainda existir."""
+        current = self.category()
+        self.category_combo.blockSignals(True)
+        self.category_combo.clear()
+        self.category_combo.addItem("Todas as categorias", None)
+        for name in categories:
+            self.category_combo.addItem(name, name)
+        self.category_combo.setCurrentIndex(max(0, self.category_combo.findData(current)))
+        self.category_combo.setVisible(bool(categories))
+        self.category_combo.blockSignals(False)
+
+    def category(self) -> str | None:
+        return self.category_combo.currentData()
+
+    def show_details(self, credit: str, favorite: bool) -> None:
+        self.credit_label.setText(credit)
+        self.favorite_button.setText("★ Favorito" if favorite else "☆ Favorito")
+
+    def clear_filters(self) -> None:
+        self.search.clear()
+        self.category_combo.setCurrentIndex(0)
+        self.favorites_check.setChecked(False)
+
+    def show_font_sample(self, family: str | None) -> None:
+        """Uma frase escrita com a fonte escolhida (``None`` esconde)."""
+        self.sample_label.setVisible(family is not None)
+        if family is not None:
+            # o tema define a fonte por folha de estilo, que vence o ``setFont``
+            self.sample_label.setStyleSheet(f"font-family: '{family}'; font-size: 22px;")
 
     def set_status(self, message: str) -> None:
         self.status_label.setText(message)
@@ -142,6 +213,10 @@ class LibraryPanel(QWidget):
         self._available = reason
         self.add_button.setEnabled(reason is None)
         self.add_button.setToolTip(reason or ADD_TIP[self.kind()])
+
+    def _on_selection(self) -> None:
+        self._update()
+        self.selection_changed.emit(self.selected_id())
 
     def _on_kind(self) -> None:
         if self.listen_button.isChecked():
@@ -169,5 +244,6 @@ class LibraryPanel(QWidget):
         self.place_button.setText(text)
         self.place_button.setToolTip(self._place_reason or tip)
         self.listen_button.setEnabled(selected is not None)
+        self.favorite_button.setEnabled(selected is not None)
         self.place_button.setEnabled(selected is not None and self._can_place)
         self.remove_button.setEnabled(selected in self._removable)

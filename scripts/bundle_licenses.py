@@ -2,6 +2,7 @@
 os textos das licenças de tudo o que vai junto com o AceClip."""
 
 import importlib.metadata as metadata
+import json
 import re
 import shutil
 import sys
@@ -11,6 +12,7 @@ from packaging.requirements import Requirement
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTICES = "AVISOS_DE_TERCEIROS.txt"
+CREDITS = "CREDITOS_DA_BIBLIOTECA.txt"
 _COMMIT_RE = re.compile(r"github\.com/FFmpeg/FFmpeg/commit/([0-9a-f]+)")
 
 
@@ -54,6 +56,20 @@ def ffmpeg_source_commit(readme: Path) -> str | None:
     return match.group(1) if match else None
 
 
+def library_credits(library: Path) -> str:
+    """Autor, licença, origem e mudanças de cada recurso da Biblioteca."""
+    assets = json.loads((library / "asset_manifest.json").read_text(encoding="utf-8"))["assets"]
+    lines = ["Créditos dos sons e fontes da Biblioteca do AceClip", ""]
+    for asset in assets:
+        duty = "obrigatório" if asset["attribution_required"] else "opcional"
+        lines += [
+            f"{asset['name']} (original: {asset['original_name']})",
+            f"  Autor: {asset['author']}. Licença: {asset['license']}, {asset['license_url']}",
+            f"  Origem: {asset['source_url']}. Mudanças: {asset['changes']}. Crédito {duty}.",
+        ]
+    return "\n".join(lines) + "\n"
+
+
 def collect(
     target: Path,
     ffmpeg_dir: Path,
@@ -66,6 +82,10 @@ def collect(
     target.mkdir(parents=True, exist_ok=True)
     for source in (ROOT / "resources" / "licenses").glob("*.txt"):
         shutil.copy2(source, target / source.name)
+    library = ROOT / "resources" / "library"
+    for source in (library / "licenses").glob("*.txt"):
+        shutil.copy2(source, target / f"Biblioteca-{source.name}")
+    (target / CREDITS).write_text(library_credits(library), encoding="utf-8")
     shutil.copy2(ROOT / "LICENSE", target / "AceClip-LICENSE.txt")
     shutil.copy2(Path(sys.base_prefix) / "LICENSE.txt", target / "Python-LICENSE.txt")
     lines = [

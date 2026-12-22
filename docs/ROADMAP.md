@@ -41,7 +41,7 @@
   - Auditoria, pesquisa de fontes e plano da expansão ✅ em `docs/EXPANSAO_1.1.md` (só documento).
   - 9.3 cortar silêncios, com prévia e corte que fecha o espaço ✅.
   - **Plano:** Bloco A, automações sem mudar o formato (9.4 cortes rápidos e atalhos do usuário; 9.5 volume da música na fala; 9.6 zoom e tremida; 9.7 sons nos cortes; 9.8 instalador 1.1.0). Bloco B, preview dos efeitos e formato v10 (9.9 a 9.14: transições, legendas animadas, efeitos, fotos como clipes). Bloco C, presets `.acepreset` e biblioteca (9.15 a 9.20).
-  - Pacotes com licença permissiva: lista e classificação ✅ em `docs/ASSETS_FONTES.md`; baixar e integrar o primeiro lote é a próxima etapa (9.16 e 9.17 antecipadas), depois da autorização do usuário.
+  - 9.17 (antecipada, com a busca, os filtros e os favoritos da 9.16) biblioteca com 522 sons e 7 fontes de licença permissiva ✅ (`docs/ASSETS_FONTES.md`). Falta: pacote visual da Brackeys, importar pastas inteiras.
   - Sincronização com batidas volta como botão opcional na 9.19 (decisão do usuário, 2026-12-22), sem o Music Edits nem modelos prontos.
 
 Uma fase só pode ser marcada como concluída após implementação real, testes e documentação.

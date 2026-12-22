@@ -27,7 +27,7 @@ from app.infrastructure.ffmpeg.locator import (  # noqa: E402
 NAME = "AceClip"
 DIST = ROOT / "dist"
 WORK = ROOT / "build"
-DATA = ("resources/subtitles/fonts", "resources/icons")
+DATA = ("resources/subtitles/fonts", "resources/icons", "resources/library")
 REQUIRED_FILTERS = ("whisper", "ass")
 
 

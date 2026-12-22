@@ -294,6 +294,15 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Interface: `ui/library` (`LibraryPanel` só mostra e emite; `LibraryController`). "Pôr na timeline" importa o arquivo pelo caminho normal de importação (uma vez por projeto) e usa o mesmo "Adicionar à timeline" da mídia: som no cursor numa trilha livre, um passo de desfazer. Salvar, reabrir, mídia ausente, volume e exportação funcionam como para qualquer mídia; o projeto aponta para o arquivo (em outro computador, aparece como ausente). "Ouvir" toca o arquivo sozinho num `QMediaPlayer` próprio, fora do preview do projeto.
 - Preview: toca no máximo dois sons (5.3). Sem vídeo, o som principal é o clipe de áudio mais longo; com vídeo, o segundo player prefere outro arquivo e, entre outros arquivos, o mais longo (`preview.py::main_audio_at`, `extra_audio_at`). Assim um efeito curto nunca tira a música do preview; ele só soa no preview onde não houver música junto. Na exportação, todos os sons são mixados.
 
+### Recursos de terceiros que vêm com o AceClip (Etapa 9.17)
+- `resources/library/`: `sounds/`, `fonts/`, `licenses/` e `asset_manifest.json` (autor, origem, licença, permissões, crédito, mudanças e hash de cada arquivo). Gerada por `scripts/import_asset_packs.py`; um teste confere hash, licença e que não há arquivo sem registro.
+- Porta `AssetPacks`, implementação `infrastructure/library/packs.py::ManifestPacks`: só entram registros aprovados cujo arquivo existe. Manifesto ilegível vira lista vazia com aviso no log. Origem `Origin.PACK`.
+- Ao usar um item, ele é copiado para `<dados>/library/pacotes/`: o projeto aponta para a cópia, e atualizar ou desinstalar o programa não deixa a mídia ausente.
+- Busca (sem diferenciar acentos), categoria e favoritos: `domain/library/items.py::filter_items`. Favoritos ficam em `index.json`, campo `favorites` (a versão do índice continua 1; a 1.0.0 ignora o campo e o perde se gravar).
+- As fontes do pacote aparecem no estilo das legendas e nos textos, junto com as do usuário.
+- Créditos: `bundle_licenses.py` gera `licenses\CREDITOS_DA_BIBLIOTECA.txt` a partir do manifesto.
+- `sync_seconds` (ponto forte do som, só no SFX Kit) está no manifesto, mas ainda não é usado; serve para a etapa de sons nos cortes.
+
 ## Sobreposições, imagens e fontes do usuário (Fase 6.6)
 - Domínio: `domain/overlays/` (`Overlay`: imagem ou texto, quadros [início, fim) da timeline, um dos 9 pontos da tela, tamanho em % do lado menor, opacidade; texto com fonte pelo nome ou arquivo do usuário e cor). `AceClipProject.overlays` é uma lista na ordem de empilhamento (a última por cima), parte do `ProjectState` (desfazer). As sobreposições não acompanham os clipes quando eles mudam de lugar; como os marcadores, travam a taxa de quadros do projeto. `edits.py` tem as mudanças de lista e a janela padrão (do cursor até o fim do vídeo; no fim, 5 s).
 - Nada é posto sozinho (regra do usuário): cada imagem ou texto entra pela aba **Sobreposições** (botões Imagem…/Texto…, janela com "Aplicar") ou pela Biblioteca (Imagens → "Pôr por cima do vídeo"). `Workspace.set_overlays(label, lista)` é um passo de desfazer.

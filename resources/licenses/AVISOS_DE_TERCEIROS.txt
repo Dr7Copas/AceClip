@@ -67,5 +67,16 @@ Modelos de IA, que mostra a licença (MIT) e a origem antes de baixar.
 
 7. Efeitos sonoros e ícone
 --------------------------
-Os efeitos sonoros da Biblioteca são gerados pelo próprio AceClip, e o ícone é um desenho
-próprio: não usam material de terceiros.
+Os quatro efeitos da categoria "AceClip" são gerados pelo próprio programa, e o ícone é um
+desenho próprio: não usam material de terceiros. Os outros estão no item 8.
+
+
+8. Sons e fontes da Biblioteca
+------------------------------
+Sons em domínio público pela CC0 1.0: SFX Kit (Wyzowl), Interface Sounds e UI Audio (Kenney,
+kenney.nl), Game Jam Audio Kit (HandPress) e uma seleção de autores do Freesound reunida
+por Barty-Bart (motion-graphics).
+Fontes sob a SIL Open Font License 1.1: Bebas Neue, Bangers, Poppins, Creepster e
+Press Start 2P. Fontes sob a Apache License 2.0: Luckiest Guy (Astigmatic) e Permanent
+Marker (Font Diner). As fontes vão sem alteração. Autor, licença, origem e mudanças de cada
+item estão em CREDITOS_DA_BIBLIOTECA.txt; os textos, nos arquivos Biblioteca-*.txt.

@@ -161,7 +161,7 @@ def test_phase6_features_by_clicks_survive_reopening_and_reach_the_export(
         library.kind_combo.setCurrentIndex(library.kind_combo.findData("fonte"))
         prompts.media_paths.append([font])
         library.add_button.click()
-        assert window.library.fonts() == [("Anton", font)]
+        assert ("Anton", font) in window.library.fonts()  # junto com as que vêm no AceClip
         library.kind_combo.setCurrentIndex(library.kind_combo.findData("imagem"))
         prompts.media_paths.append([logo])
         library.add_button.click()

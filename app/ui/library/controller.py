@@ -2,15 +2,17 @@
 do projeto e coloca no cursor num passo de desfazer), pôr uma imagem por cima do vídeo
 (abre a janela da sobreposição), adicionar e tirar os seus sons, imagens e fontes."""
 
+import contextlib
 from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QObject
+from PySide6.QtGui import QFontDatabase
 
 from app.application.ports import UserPrompts
 from app.application.use_cases import ImportBatch, LibraryUseCases, ProjectDocument, Workspace
 from app.application.use_cases.library import media_at
-from app.domain.library import LibraryError, LibraryItem, LibraryKind, Origin
+from app.domain.library import LibraryError, LibraryItem, LibraryKind, Origin, filter_items
 from app.ui.library.panel import LibraryPanel
 
 PLACED = (
@@ -26,9 +28,18 @@ PROMPT = {
 
 
 def describe(item: LibraryItem, missing: bool) -> str:
+    if item.origin is Origin.PACK:
+        return f"{item.name}  ·  {item.category}"
     origin = "AceClip" if item.origin is Origin.ACECLIP else "seu"
     text = f"{item.name}  ·  {origin}"
     return f"{text}  ·  arquivo não encontrado" if missing else text
+
+
+def credit(item: LibraryItem) -> str:
+    if item.origin is Origin.PACK:
+        duty = "crédito obrigatório" if item.attribution_required else "crédito opcional"
+        return f"{item.author}  ·  {item.license}  ·  {duty}\n{item.source_url}"
+    return "Gerado pelo AceClip" if item.origin is Origin.ACECLIP else str(item.path)
 
 
 class Audition:
@@ -80,12 +91,17 @@ class LibraryController(QObject):
         self._make_audition = audition
         self._audition = None
         self._items: dict[str, LibraryItem] = {}
+        self._favorites: frozenset[str] = frozenset()
+        self._shown_fonts: dict[Path, str | None] = {}
         panel.listen_requested.connect(self.listen)
         panel.stop_requested.connect(self.stop)
         panel.place_requested.connect(self.place)
         panel.add_requested.connect(self.add)
         panel.remove_requested.connect(self.remove)
         panel.kind_changed.connect(self.show_kind)
+        panel.filter_changed.connect(self.refresh)
+        panel.favorite_requested.connect(self.toggle_favorite)
+        panel.selection_changed.connect(self._show_details)
         workspace.subscribe(self._on_document)
         self.refresh()
         self._on_document(workspace.document)
@@ -98,20 +114,58 @@ class LibraryController(QObject):
         self.refresh()
 
     def fonts(self) -> list[tuple[str, Path]]:
-        """Fontes do usuário que ainda estão no lugar (família, arquivo)."""
-        return [
-            (i.name, i.path)
-            for i in self._library.items(LibraryKind.FONT)
-            if not self._library.missing(i)
-        ]
+        """Fontes da biblioteca que podem ser usadas agora (família, arquivo)."""
+        found = []
+        for item in self._library.items(LibraryKind.FONT):
+            with contextlib.suppress(LibraryError):  # saiu do lugar: não entra na lista
+                found.append((item.name, self._library.file_for(item)))
+        return found
 
     def refresh(self) -> None:
         self._panel.set_available(self._library.unavailable_reason)
         items = self._library.items(self._kind)
+        self._panel.set_categories(sorted({i.category for i in items if i.category}))
+        self._favorites = self._library.favorites()
+        items = filter_items(
+            items,
+            self._panel.search.text(),
+            self._panel.category(),
+            self._favorites if self._panel.favorites_check.isChecked() else None,
+        )
         self._items = {item.item_id: item for item in items}
         self._panel.show_items(
-            [(i.item_id, describe(i, self._library.missing(i)), i.removable) for i in items]
+            [
+                (
+                    i.item_id,
+                    ("★ " if i.item_id in self._favorites else "")
+                    + describe(i, self._library.missing(i)),
+                    i.removable,
+                )
+                for i in items
+            ]
         )
+
+    def toggle_favorite(self, item_id: str) -> None:
+        try:
+            self._library.toggle_favorite(item_id)
+        except LibraryError as error:
+            self._panel.set_status(str(error))
+            return
+        self.refresh()
+
+    def _show_details(self, item_id: str | None) -> None:
+        item = self._items.get(item_id) if item_id else None
+        self._panel.show_details(credit(item) if item else "", item_id in self._favorites)
+        is_font = item is not None and item.kind is LibraryKind.FONT
+        self._panel.show_font_sample(self._font_for_display(item.path) if is_font else None)
+
+    def _font_for_display(self, path: Path) -> str | None:
+        """Carrega a fonte no Qt uma vez, só para mostrar a amostra."""
+        if path not in self._shown_fonts:
+            number = QFontDatabase.addApplicationFont(str(path))
+            families = QFontDatabase.applicationFontFamilies(number) if number >= 0 else []
+            self._shown_fonts[path] = families[0] if families else None
+        return self._shown_fonts[path]
 
     def listen(self, item_id: str) -> None:
         path = self._file(item_id)
@@ -167,6 +221,7 @@ class LibraryController(QObject):
         except LibraryError as error:
             self._panel.set_status(str(error))
             return
+        self._panel.clear_filters()  # senão o que acabou de entrar poderia ficar escondido
         self.refresh()
         message = f"{len(added)} {noun} adicionada(s) à biblioteca."
         if self._kind is LibraryKind.SOUND:

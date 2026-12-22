@@ -2,6 +2,13 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.17, antecipada (sons e fontes com licença permissiva)
+- A Biblioteca vem com **522 sons** (whooshes, impactos, subidas, explosões, interface, teclado, glitch, 2 músicas e outros) e **7 fontes** (Bebas Neue, Bangers, Poppins, Creepster, Press Start 2P, Luckiest Guy e Permanent Marker). Podem ser usados em vídeos comerciais, sem crédito obrigatório no vídeo.
+- Busca sem diferenciar acentos, categorias, favoritos, e autor, licença e origem do item escolhido. As fontes mostram uma amostra.
+- As fontes novas aparecem no estilo das legendas e nos textos por cima do vídeo.
+- Créditos de cada item em `licenses\CREDITOS_DA_BIBLIOTECA.txt`; Ajuda › Sobre atualizado.
+- Nada é posto no projeto sozinho.
+
 ### Fase 9 — Etapa 9.3 (Cortar silêncios)
 - Botão **Cortar silêncios…** na barra da timeline: escolhe as trilhas de áudio a ouvir, o limite de volume, a pausa mínima e a folga. Antes de aplicar, mostra quantas pausas saem, a duração final e os trechos em vermelho na timeline. Nada é cortado sem o botão Cortar, e um Desfazer volta tudo.
 - O corte fecha o espaço: vídeo e som vinculado andam juntos, músicas soltas seguem inteiras (ou são cortadas junto, por opção), e marcadores, textos, imagens e legendas acompanham. Trilha travada que teria de mudar recusa a operação, dizendo qual é.

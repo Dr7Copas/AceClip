@@ -1,6 +1,9 @@
-"""Itens da biblioteca: efeitos do AceClip (gerados por ele) e os do usuário (os arquivos
-ficam onde estão; a biblioteca só guarda o caminho)."""
+"""Itens da biblioteca: efeitos do AceClip (gerados por ele), recursos de terceiros que vêm
+junto (com autor e licença) e os do usuário (os arquivos ficam onde estão; a biblioteca só
+guarda o caminho)."""
 
+import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -21,6 +24,7 @@ class LibraryKind(StrEnum):
 
 class Origin(StrEnum):
     ACECLIP = "aceclip"  # gerado pelo AceClip: sem licença de terceiros
+    PACK = "pacote"  # vem com o AceClip, de terceiros: autor e licença no manifesto
     USER = "seu"  # arquivo do usuário, no lugar onde está
 
 
@@ -31,8 +35,40 @@ class LibraryItem:
     name: str
     path: Path
     origin: Origin
+    category: str = ""
+    author: str = ""
+    license: str = ""  # ex.: "CC0-1.0"
+    source_url: str = ""
+    attribution_required: bool = False
+    keywords: tuple[str, ...] = ()
 
     @property
     def removable(self) -> bool:
         """Só os do usuário saem da lista (o arquivo dele nunca é apagado)."""
         return self.origin is Origin.USER
+
+    def matches(self, query: str) -> bool:
+        """Todas as palavras de ``query`` aparecem no item, sem diferenciar acentos."""
+        text = _plain(" ".join((self.name, self.category, self.author, *self.keywords)))
+        return all(word in text for word in _plain(query).split())
+
+
+def _plain(text: str) -> str:
+    split = unicodedata.normalize("NFD", text.casefold())
+    return "".join(c for c in split if unicodedata.category(c) != "Mn")
+
+
+def filter_items(
+    items: Iterable[LibraryItem],
+    query: str = "",
+    category: str | None = None,
+    favorites: frozenset[str] | None = None,
+) -> list[LibraryItem]:
+    """``favorites``: só os desses identificadores (``None`` = todos)."""
+    return [
+        item
+        for item in items
+        if (category is None or item.category == category)
+        and (favorites is None or item.item_id in favorites)
+        and item.matches(query)
+    ]

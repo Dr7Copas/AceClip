@@ -15,10 +15,29 @@ class LibraryStore(Protocol):
         """Levanta ``LibraryError`` se não der para gravar."""
         ...
 
+    def favorites(self) -> frozenset[str]:
+        """Identificadores marcados como favoritos."""
+        ...
+
+    def save_favorites(self, favorites: frozenset[str]) -> None:
+        """Levanta ``LibraryError`` se não der para gravar."""
+        ...
+
     def builtin_path(self, sound: BuiltinSound) -> Path:
         """Onde o efeito gerado fica (pode ainda não existir)."""
         ...
 
     def ensure_builtin(self, sound: BuiltinSound) -> Path:
         """Gera o arquivo do efeito, se ainda não existir. Levanta ``LibraryError``."""
+        ...
+
+    def pack_copy(self, item: LibraryItem) -> Path:
+        """Cópia de um recurso que vem com o AceClip, num lugar que não muda quando o
+        programa é atualizado. Levanta ``LibraryError``."""
+        ...
+
+
+class AssetPacks(Protocol):
+    def items(self) -> list[LibraryItem]:
+        """Recursos de terceiros que vêm com o AceClip (vazio se faltarem na instalação)."""
         ...

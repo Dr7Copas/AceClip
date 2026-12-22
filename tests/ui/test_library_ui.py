@@ -13,9 +13,10 @@ from tests.ui.test_main_window import (
 )
 
 from app.application.use_cases import LibraryUseCases
+from app.core.bootstrap import library_folder
 from app.domain.library import BUILTIN_SOUNDS
 from app.domain.timeline import TrackKind
-from app.infrastructure.library import JsonLibraryStore
+from app.infrastructure.library import JsonLibraryStore, ManifestPacks
 from app.ui.library.controller import NO_PROJECT
 
 pytestmark = pytest.mark.ui
@@ -145,3 +146,68 @@ def test_user_sounds_are_added_marked_missing_and_removed_without_deleting(
     assert panel.remove_button.isEnabled()
     panel.remove_button.click()
     assert len(rows(window)) == len(BUILTIN_SOUNDS) and (tmp_path / "movido.wav").is_file()
+
+
+@pytest.fixture
+def packed(library, tmp_path):
+    packs = ManifestPacks(library_folder())
+    library._library = LibraryUseCases(JsonLibraryStore(tmp_path / "biblioteca"), packs=packs)
+    library.refresh()
+    return library
+
+
+def test_search_category_and_favorites_narrow_the_list(window, packed):
+    panel = panel_of(window)
+    everything = panel.list.count()
+    assert everything > 500
+    panel.search.setText("explosao")
+    assert rows(window) == [f"Explosão {n}  ·  Combate" for n in (1, 2, 3)]
+    assert "HandPress  ·  CC0-1.0  ·  crédito opcional" in panel.credit_label.text()
+    assert not panel.remove_button.isEnabled()  # vem com o programa
+    panel.favorite_button.click()
+    assert rows(window)[0].startswith("★ ") and panel.favorite_button.text() == "★ Favorito"
+    panel.search.clear()
+    panel.favorites_check.setChecked(True)
+    assert rows(window) == ["★ Explosão 1  ·  Combate"]
+    panel.favorite_button.click()
+    assert rows(window) == [] and not panel.favorite_button.isEnabled()
+    assert panel.credit_label.text() == ""
+    panel.favorites_check.setChecked(False)
+    panel.category_combo.setCurrentIndex(panel.category_combo.findData("Combate"))
+    assert 0 < panel.list.count() < 20
+    panel.category_combo.setCurrentIndex(0)
+    assert panel.list.count() == everything
+
+
+def test_adding_a_file_clears_the_filters_so_it_shows(window, packed, prompts, tmp_path):
+    mine = tmp_path / "meu_efeito.wav"
+    mine.write_bytes(b"RIFF")
+    panel = panel_of(window)
+    panel.search.setText("explosao")
+    prompts.media_paths.append([mine])
+    panel.add_button.click()
+    assert panel.search.text() == "" and "meu_efeito  ·  seu" in rows(window)
+    assert panel.category_combo.findData("Meus arquivos") > 0
+
+
+def test_bundled_fonts_show_a_sample_and_reach_captions_and_texts(window, packed):
+    panel = panel_of(window)
+    assert panel.sample_label.isHidden()
+    panel.kind_combo.setCurrentIndex(panel.kind_combo.findData("fonte"))
+    panel.search.setText("bangers")
+    assert not panel.sample_label.isHidden()
+    assert "'Bangers'" in panel.sample_label.styleSheet()
+    fonts = dict(packed.fonts())
+    assert {"Bebas Neue", "Bangers", "Poppins", "Creepster", "Press Start 2P"} <= set(fonts)
+    assert all(path.is_file() for path in fonts.values())
+
+
+def test_bundled_fonts_have_every_portuguese_letter(qapp):
+    from PySide6.QtGui import QRawFont
+
+    letters = "áàâãéêíóôõúüçÁÀÂÃÉÊÍÓÔÕÚÜÇ!?.,:;-0123456789"
+    for item in ManifestPacks(library_folder()).items():
+        if item.kind.value == "fonte":
+            raw = QRawFont(str(item.path), 20)
+            assert raw.isValid(), item.name
+            assert [c for c in letters if not raw.supportsCharacter(ord(c))] == [], item.name

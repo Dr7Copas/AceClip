@@ -40,7 +40,7 @@ from app.infrastructure.filesystem import AppPaths, resolve_app_paths_with_fallb
 from app.infrastructure.filesystem.cache_store import FileCacheStore
 from app.infrastructure.filesystem.leftovers import RenderJournal
 from app.infrastructure.fonts import font_family
-from app.infrastructure.library import JsonLibraryStore
+from app.infrastructure.library import JsonLibraryStore, ManifestPacks
 from app.infrastructure.logging.qt_messages import install_qt_message_handler
 from app.infrastructure.models import FileModelStore
 from app.infrastructure.preferences import JsonPreferencesStore
@@ -130,6 +130,11 @@ def licenses_folder() -> Path:
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent / "licenses"
     return _SOURCE_ROOT / "resources" / "licenses"
+
+
+def library_folder() -> Path:
+    """Recursos de terceiros que vêm com o app, com o ``asset_manifest.json``."""
+    return bundle_root() / "resources" / "library"
 
 
 def fonts_folder() -> Path:
@@ -242,7 +247,9 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         model_tasks=TaskManager(max_workers=1),  # download de centenas de MB
         # efeitos sonoros: índice e efeitos gerados na pasta de dados (nada criado ao abrir)
         library=LibraryUseCases(
-            JsonLibraryStore(paths.data_dir / "library"), font_family=font_family
+            JsonLibraryStore(paths.data_dir / "library"),
+            font_family=font_family,
+            packs=ManifestPacks(library_folder()),
         ),
         render_journal=journal,
         cache=FileCacheStore(paths.cache_dir),

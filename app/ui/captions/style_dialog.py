@@ -84,7 +84,7 @@ class CaptionStyleDialog(QDialog):
         self.preset_combo.addItem(CUSTOM)
         self.font_combo = _combo(
             [(font, font_key(font, None)) for font in CAPTION_FONTS]
-            + [(f"{family} (sua)", font_key(family, path)) for family, path in user_fonts]
+            + [(font_label(family, path), font_key(family, path)) for family, path in user_fonts]
         )
         self.size_combo = _combo(SIZES)
         self.position_combo = _combo(POSITIONS)
@@ -170,6 +170,10 @@ class CaptionStyleDialog(QDialog):
         self.preset_combo.setCurrentIndex(index)
         self._filling = False
         self.apply_button.setEnabled(chosen != self._current)
+
+
+def font_label(family: str, path: Path | None) -> str:
+    return family if path is None else f"{family} (biblioteca)"
 
 
 def font_key(family: str, path: Path | None) -> str:

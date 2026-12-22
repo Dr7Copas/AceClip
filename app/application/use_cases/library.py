@@ -1,12 +1,13 @@
-"""Biblioteca: efeitos sonoros (os do AceClip e os do usuário), imagens e fontes do
-usuário. Nada é gerado, importado ou posto no projeto sozinho: cada ação vem de um clique
-do usuário."""
+"""Biblioteca: efeitos sonoros e fontes (os do AceClip, os de terceiros que vêm com ele e os
+do usuário) e imagens do usuário. Nada é gerado, importado ou posto no projeto sozinho: cada
+ação vem de um clique do usuário."""
 
 import uuid
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
-from app.application.ports.library_store import LibraryStore
+from app.application.ports.library_store import AssetPacks, LibraryStore
 from app.domain.library import (
     AUDIO_EXTENSIONS,
     BUILTIN_SOUNDS,
@@ -32,6 +33,8 @@ EXTENSIONS = {
     LibraryKind.FONT: FONT_EXTENSIONS,
 }
 NOT_AUDIO = NOT_ACCEPTED[LibraryKind.SOUND]
+OWN_CATEGORY = "AceClip"
+USER_CATEGORY = "Meus arquivos"
 ALREADY = "já está na biblioteca"
 GONE = "O arquivo não está mais em: {path}"
 
@@ -49,8 +52,10 @@ class LibraryUseCases:
         unavailable_reason: str | None = None,
         *,
         font_family: Callable[[Path], str] | None = None,  # levanta LibraryError
+        packs: AssetPacks | None = None,
     ):
         self._store = store
+        self._packs = packs
         self._reason = unavailable_reason or "Biblioteca indisponível."
         self._font_family = font_family
 
@@ -63,18 +68,30 @@ class LibraryUseCases:
         return None if self.available else self._reason
 
     def items(self, kind: LibraryKind | None = None) -> list[LibraryItem]:
-        """Os efeitos do AceClip primeiro, depois os do usuário, na ordem em que entraram;
-        só os do tipo pedido, se houver."""
+        """Os efeitos do AceClip primeiro, depois os do usuário, na ordem em que entraram, e os
+        pacotes que vêm com o AceClip; só os do tipo pedido, se houver."""
         if self._store is None:
             return []
         if kind is not None:
             return [item for item in self.items() if item.kind is kind]
         builtin = [
             LibraryItem(s.item_id, LibraryKind.SOUND, s.name, self._store.builtin_path(s),
-                        Origin.ACECLIP)
+                        Origin.ACECLIP, category=OWN_CATEGORY)
             for s in BUILTIN_SOUNDS
         ]  # fmt: skip
-        return builtin + self._store.user_items()
+        packs = self._packs.items() if self._packs is not None else []
+        mine = [replace(i, category=USER_CATEGORY) for i in self._store.user_items()]
+        return builtin + mine + packs
+
+    def favorites(self) -> frozenset[str]:
+        return frozenset() if self._store is None else self._store.favorites()
+
+    def toggle_favorite(self, item_id: str) -> bool:
+        """Marca ou desmarca; devolve se ficou marcado. Levanta ``LibraryError``."""
+        store = self._require()
+        current = store.favorites()
+        store.save_favorites(current ^ {item_id})
+        return item_id not in current
 
     def missing(self, item: LibraryItem) -> bool:
         """Um som do usuário que saiu do lugar (os do AceClip são gerados ao usar)."""
@@ -117,6 +134,7 @@ class LibraryUseCases:
         if len(kept) == len(current):
             return False
         store.save_user_items(kept)
+        store.save_favorites(store.favorites() - {item_id})
         return True
 
     def file_for(self, item: LibraryItem) -> Path:
@@ -128,6 +146,8 @@ class LibraryUseCases:
             if sound is None:
                 raise LibraryError("Efeito desconhecido.")
             return store.ensure_builtin(sound)
+        if item.origin is Origin.PACK:
+            return store.pack_copy(item)
         if not item.path.is_file():
             raise LibraryError(GONE.format(path=item.path))
         return item.path

@@ -1,6 +1,6 @@
 # Recursos externos: fontes e licenças
 
-Conferido em 2026-12-22 nas páginas originais. **Nada foi baixado nem integrado ainda**; o `asset_manifest.json` nasce junto com os primeiros arquivos, um registro por recurso, com hash.
+Conferido em 2026-12-22 nas páginas originais. O que já entrou está em "Integrado", no fim.
 
 ## Estados
 - **APPROVED**: pode ir no AceClip.
@@ -43,7 +43,7 @@ Dentro de cada pacote aprovado, a licença que acompanha os arquivos é lida de 
 |---|---|---|---|---|
 | Bebas Neue | OFL 1.1 | 61 KB | cinema, títulos | **APPROVED** |
 | Bangers | OFL 1.1 | 93 KB | gaming, quadrinhos | **APPROVED** |
-| Montserrat | OFL 1.1 | 745 KB | podcast, mínima | **APPROVED** |
+| Montserrat | OFL 1.1 | 745 KB | podcast, mínima | **APPROVED**, não integrada (ver o fim) |
 | Poppins Bold | OFL 1.1 | 156 KB | legendas virais | **APPROVED** |
 | Creepster | OFL 1.1, nome reservado | 63 KB | terror | **APPROVED**, sem modificar |
 | Press Start 2P | OFL 1.1, nome reservado | 118 KB | retrô | **APPROVED**, sem modificar |
@@ -57,7 +57,19 @@ Origem: [google/fonts](https://github.com/google/fonts). A OFL permite vender de
 - Pimen e XYEzawr (itch.io): nenhuma licença na página geral; não avaliados pacote a pacote.
 - Os sites da pesquisa anterior estão em `EXPANSAO_1.1.md`. Nenhum pacote pago é recomendado agora.
 
-## Primeiro lote proposto (cerca de 126 MB para baixar)
-SFX Kit (67,5 MB), Brackeys VFX (26 MB), Game Jam Audio Kit (24 MB), os dois da Kenney (5,7 MB), sons do Motion Graphics (2,4 MB) e as 8 fontes (1,4 MB). Os outros ficam para depois de medir o que faltou: muitos sons de interface seriam repetidos.
+## Integrado (Etapa 9.17, 2026-12-22)
+529 recursos em `resources/library/` (11,9 MB): 522 sons em OGG e 7 fontes. Registro de cada um, com hash, em `asset_manifest.json`.
 
-Ao integrar: ler a licença de dentro do pacote; tirar repetidos (hash e escuta); escolher os úteis; converter para OGG quando reduzir o instalador; registrar no manifesto; categorias, busca, amostra e créditos em Sobre/Licenças; testar no preview e na exportação.
+| Pacote | Entrou | Ficou de fora |
+|---|---|---|
+| SFX Kit | 320 | nada |
+| Game Jam Audio Kit | 54 (2 são músicas) | nada |
+| Kenney Interface Sounds e UI Audio | 70 | variações além de 3 por tipo (6 nas chaves da UI Audio) |
+| Motion Graphics, pasta de sons | 78 | os que são cópias dos dois pacotes da Kenney acima |
+| Fontes | 7 | **Montserrat**: o arquivo é variável e se apresenta como "Montserrat Thin"; a legenda sairia na espessura mais fina. Precisa de uma versão Bold estática |
+
+- A licença de dentro de cada pacote foi lida e confere com a página. Os textos estão em `resources/library/licenses/` e vão para a pasta `licenses` do programa.
+- Repetidos: nenhum arquivo idêntico (hash). **Não foi feita escuta um a um**: sons parecidos entre pacotes continuam.
+- **Falta baixar:** Brackeys VFX Bundle (26 MB). Nenhum efeito visual de terceiros foi integrado.
+
+Para refazer: `scripts/import_asset_packs.py PASTA` (nomes e categorias em `scripts/asset_names.py`). Um pacote novo precisa de uma função nesse script, da licença lida e de um registro `APPROVED` ou `APPROVED_WITH_ATTRIBUTION`; os outros estados não aparecem na biblioteca.

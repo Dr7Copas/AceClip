@@ -71,7 +71,7 @@ def test_user_font_is_listed_once(qtbot, tmp_path):
     current = CaptionStyle(font="Minha Fonte", font_path=font)
     dialog = CaptionStyleDialog(current, user_fonts=[("Minha Fonte", font)])
     qtbot.addWidget(dialog)
-    assert dialog.font_combo.currentText() == "Minha Fonte (sua)"
+    assert dialog.font_combo.currentText() == "Minha Fonte (biblioteca)"
     assert dialog.font_combo.count() == len(CAPTION_FONTS) + 1
     for index in range(len(PRESETS)):
         dialog.preset_combo.setCurrentIndex(index)

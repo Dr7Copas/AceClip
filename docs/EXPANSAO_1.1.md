@@ -95,7 +95,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 |---|---|
 | 9.15 | Presets `.acepreset`: salvar, editar, exportar e importar; combinações como Gaming Impact, Cinematic Hit, Glitch e Viral Captions |
 | 9.16 | Importador de pastas: tipo, duração, resolução, transparência, duplicados, categoria, amostra; origem e licença em `asset_manifest.json`; busca, filtros e favoritos |
-| 9.17 | Pacotes CC0 conferidos (Kenney primeiro), baixados só com autorização |
+| 9.17 | Pacotes conferidos, baixados só com autorização. **Sons e fontes feitos** (antecipada, com busca, filtros e favoritos); falta o pacote visual |
 | 9.18 | Conversor de `.prfpset` simples, se houver arquivos do usuário para medir |
 | 9.19 | **Batidas da música** por botão: analisar, mostrar na timeline e encaixar cortes, zoom e sons nelas |
 | 9.20 | Sugestões pelo conteúdo: transição conforme o movimento, palavras de ênfase, momentos de impacto; relatório final |

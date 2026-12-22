@@ -7,6 +7,7 @@ from app.domain.library.items import (
     LibraryItem,
     LibraryKind,
     Origin,
+    filter_items,
 )
 from app.domain.library.sounds import BUILTIN_SOUNDS, SAMPLE_RATE, BuiltinSound
 
@@ -20,4 +21,5 @@ __all__ = [
     "LibraryItem",
     "LibraryKind",
     "Origin",
+    "filter_items",
 ]

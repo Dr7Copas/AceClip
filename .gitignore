@@ -25,3 +25,5 @@ models/*
 *.webm
 *.wav
 *.mp3
+# Pacotes baixados: só o que foi escolhido entra, em resources/library.
+/assets/*.zip

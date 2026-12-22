@@ -130,5 +130,7 @@ def test_user_font_in_the_text_dialog_is_listed_once(qtbot, tmp_path):
                    font_path=font)  # fmt: skip
     dialog = OverlayDialog(text, RATE, [("Anton", None), ("Minha", font)])
     qtbot.addWidget(dialog)
-    assert dialog.font_combo.currentText() == "Minha (sua)" and dialog.font_combo.count() == 2
+    assert (
+        dialog.font_combo.currentText() == "Minha (biblioteca)" and dialog.font_combo.count() == 2
+    )
     assert dialog.overlay() == text

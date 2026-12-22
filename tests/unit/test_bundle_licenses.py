@@ -36,6 +36,10 @@ def test_collect_copies_the_texts_and_appends_the_versions(tmp_path):
     names = {p.name for p in target.iterdir()}
     assert {"AVISOS_DE_TERCEIROS.txt", "GPL-3.0.txt", "LGPL-3.0.txt", "AceClip-LICENSE.txt",
             "Python-LICENSE.txt", "FFmpeg-README.txt", "pydantic-LICENSE.txt"} <= names  # fmt: skip
+    credits = (target / "CREDITOS_DA_BIBLIOTECA.txt").read_text(encoding="utf-8")
+    assert "HandPress" in credits and "Wyzowl" in credits and "SIL" not in credits
+    assert "OFL-1.1" in credits and "Biblioteca-Bangers-Regular-LICENSE.txt" in names
+    assert "Biblioteca-SFX-Kit-LICENSE.txt" in names
     cited = set(re.findall(r"[\w.-]+-LICENSE\.txt|[\w.-]+-3\.0\.txt", NOTICES))
     assert cited and cited <= names, cited - names  # todo arquivo citado nos avisos existe
     notices = (target / "AVISOS_DE_TERCEIROS.txt").read_text(encoding="utf-8")

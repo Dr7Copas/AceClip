@@ -6,6 +6,7 @@ import contextlib
 import json
 import logging
 import os
+import shutil
 import struct
 import uuid
 import wave
@@ -32,15 +33,8 @@ class JsonLibraryStore:
         self._index = folder / "index.json"
 
     def user_items(self) -> list[LibraryItem]:
-        try:
-            data = json.loads(self._index.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            return []
-        except (OSError, ValueError) as error:
-            _logger.warning("Índice da biblioteca ilegível, ignorado: %s", error)
-            return []
         items = []
-        for entry in data.get("items", []) if isinstance(data, dict) else []:
+        for entry in self._read().get("items", []):
             with contextlib.suppress(KeyError, TypeError, ValueError):
                 items.append(
                     LibraryItem(
@@ -53,9 +47,30 @@ class JsonLibraryStore:
                 )
         return items
 
+    def _read(self) -> dict:
+        try:
+            data = json.loads(self._index.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError) as error:
+            _logger.warning("Índice da biblioteca ilegível, ignorado: %s", error)
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def favorites(self) -> frozenset[str]:
+        found = self._read().get("favorites", [])
+        return frozenset(map(str, found)) if isinstance(found, list) else frozenset()
+
+    def save_favorites(self, favorites: frozenset[str]) -> None:
+        self._write(self.user_items(), favorites)
+
     def save_user_items(self, items: list[LibraryItem]) -> None:
+        self._write(items, self.favorites())
+
+    def _write(self, items: list[LibraryItem], favorites: frozenset[str]) -> None:
         data = {
             "version": INDEX_VERSION,
+            "favorites": sorted(favorites),
             "items": [
                 {"id": i.item_id, "kind": str(i.kind), "name": i.name, "path": str(i.path)}
                 for i in items
@@ -69,6 +84,21 @@ class JsonLibraryStore:
             os.replace(temporary, self._index)
         except OSError as error:
             raise LibraryError(f"Não foi possível gravar a biblioteca: {error}") from error
+
+    def pack_copy(self, item: LibraryItem) -> Path:
+        # o nome do arquivo leva o identificador: dois pacotes podem ter "click.ogg"
+        target = self._folder / "pacotes" / f"{item.item_id}{item.path.suffix}"
+        try:
+            size = item.path.stat().st_size
+            if target.is_file() and target.stat().st_size == size:
+                return target
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temporary = target.with_name(f".{target.stem}.{uuid.uuid4().hex}.tmp")
+            shutil.copyfile(item.path, temporary)
+            os.replace(temporary, target)
+        except OSError as error:
+            raise LibraryError(f"Não foi possível preparar “{item.name}”: {error}") from error
+        return target
 
     def builtin_path(self, sound: BuiltinSound) -> Path:
         return self._folder / "aceclip" / f"{sound.item_id}-v{GENERATOR_VERSION}.wav"

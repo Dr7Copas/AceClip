@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 
 from app.domain.errors import DomainValidationError
 from app.domain.overlays import MAX_OVERLAY_TEXT, Overlay, OverlayKind, OverlayPosition
-from app.ui.captions.style_dialog import TEXT_COLORS, font_choice, font_key, select_data
+from app.ui.captions.style_dialog import TEXT_COLORS, font_choice, font_key, font_label, select_data
 from app.ui.style import MUTED_STYLE
 
 FontChoice = tuple[str, Path | None]  # família e, se for do usuário, o arquivo
@@ -36,11 +36,6 @@ NOTE = (
     "Aparece no preview pausado e na exportação; tocando, o preview não mostra. Fica nos "
     "quadros escolhidos mesmo se os clipes mudarem de lugar."
 )
-
-
-def font_label(choice: FontChoice) -> str:
-    family, path = choice
-    return family if path is None else f"{family} (sua)"
 
 
 class OverlayDialog(QDialog):
@@ -61,7 +56,7 @@ class OverlayDialog(QDialog):
         self.text_edit.setMaxLength(MAX_OVERLAY_TEXT)
         self.font_combo = QComboBox()
         for choice in fonts:
-            self.font_combo.addItem(font_label(choice), font_key(*choice))
+            self.font_combo.addItem(font_label(*choice), font_key(*choice))
         self.color_combo = QComboBox()
         for name, value in (*TEXT_COLORS, ("Preto", "#000000")):
             self.color_combo.addItem(name, value)

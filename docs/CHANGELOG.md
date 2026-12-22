@@ -9,7 +9,7 @@
 - As animações aparecem na exportação, no quadro pausado e com o vídeo tocando (nos trechos preparados). Cortar o clipe no meio de uma legenda não recomeça a animação.
 - Corrigido: depois de um corte no meio de uma legenda, a palavra falada deixava de ficar em destaque.
 - Medido: 1 hora de legendas tremendo (49 mil eventos) soma cerca de 0,1 s a cada 900 quadros; o neon em 1080×1920, 0,2 s a cada 300 quadros.
-- Limites: o estilo e a animação valem para todas as legendas do projeto. Em legendas com o texto editado não há o tempo de cada palavra: o ritmo é estimado pelo tamanho das palavras. O brilho não aparece com a caixa escura.
+- Limites: o estilo e a animação valem para todas as legendas do projeto. Em legendas com o texto editado não há o tempo de cada palavra: o ritmo é estimado pelo tamanho das palavras. O brilho não aparece com a caixa escura. Se duas pessoas falam ao mesmo tempo, as legendas se empilham sem brilho e, no meio da tela, sem salto, tremida nem ajuste de altura enquanto dividem a tela.
 
 ### Fase 9 — Etapa 9.11 (Transições novas)
 - Seis transições novas no painel do clipe: **Chicote**, **Giro** (anti-horário ou horário), **Glitch**, **Cores separadas (RGB)**, **Luz** e **Distorção**. Com o Clarão, que já existia, são 15 tipos. Valem na exportação, no quadro pausado e com o vídeo tocando (nos trechos preparados).

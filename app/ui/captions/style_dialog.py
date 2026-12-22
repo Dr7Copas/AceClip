@@ -6,15 +6,17 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -92,6 +94,29 @@ def _combo(choices) -> QComboBox:
     return combo
 
 
+class FieldsArea(QScrollArea):
+    """Mostra os controles inteiros quando cabem; numa tela baixa eles rolam, e os botões da
+    janela continuam à vista."""
+
+    def __init__(self, fields: QWidget) -> None:
+        super().__init__()
+        self.setWidget(fields)
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+    def fit(self) -> None:
+        self.setMinimumWidth(
+            self.widget().minimumSizeHint().width() + self.verticalScrollBar().sizeHint().width()
+        )
+
+    def sizeHint(self) -> QSize:
+        width = max(self.minimumWidth(), 320)
+        fields, edge = self.widget(), 2 * self.frameWidth()
+        height = max(fields.sizeHint().height(), fields.heightForWidth(width - edge))
+        return QSize(width, height + edge)
+
+
 class CaptionStyleDialog(QDialog):
     style_changed = Signal(object)  # CaptionStyle, a cada mudança nos campos
 
@@ -130,8 +155,11 @@ class CaptionStyleDialog(QDialog):
         columns = QHBoxLayout()
         columns.setSpacing(16)
         outer.addLayout(columns)
-        form = QFormLayout()
-        columns.addLayout(form)
+        fields = QWidget()
+        form = QFormLayout(fields)
+        form.setContentsMargins(0, 0, 0, 0)
+        self.fields_area = FieldsArea(fields)
+        columns.addWidget(self.fields_area)
         if self.sample is not None:
             columns.addWidget(self.sample)
         form.addRow("Modelo pronto", self.preset_combo)
@@ -155,6 +183,7 @@ class CaptionStyleDialog(QDialog):
         buttons.rejected.connect(self.reject)
         outer.addWidget(buttons)
 
+        self.fields_area.fit()
         self._filling = False
         self.show_style(current)
         self.preset_combo.currentIndexChanged.connect(self._on_preset)

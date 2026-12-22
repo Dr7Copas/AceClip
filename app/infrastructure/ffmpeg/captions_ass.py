@@ -20,7 +20,7 @@ from app.domain.captions import (
 )
 from app.domain.captions.motion import BEAT_SIDE_MARGIN
 from app.domain.export.plan import CaptionCue, OverlayCue, RenderPlan
-from app.infrastructure.ffmpeg.captions_motion import CaptionBox, animated_events
+from app.infrastructure.ffmpeg.captions_motion import CaptionBox, animated_events, shared_frames
 
 FONT_NAME = "Anton"
 FONT_FILE = "Anton-Regular.ttf"
@@ -114,7 +114,12 @@ def _style_lines(plan: RenderPlan, style: CaptionStyle, box: CaptionBox) -> list
         f"Style: Default,{style.font},{box.size},{text},{text},{edge},{back},0,0,0,0,100,100,"
         f"{spacing},0,{border},{box.outline},{box.shadow},{places}"
     ]
-    if style.glow is not None:  # estilo próprio: com a caixa, o desfoque pegaria a caixa
+    if style.background is CaptionBackground.BOX and _moves(style):
+        lines.append(
+            f"Style: Letras,{style.font},{box.size},{text},{text},{BLACK},{BLACK},0,0,0,0,"
+            f"100,100,{spacing},0,1,0,0,{places}"
+        )
+    elif style.glow is not None:  # estilo próprio: com a caixa, o desfoque pegaria a caixa
         color = ass_color(style.glow)
         lines.append(
             f"Style: Brilho,{style.font},{box.size},{color},{color},{color},{color},0,0,0,0,"
@@ -162,9 +167,10 @@ def ass_document(plan: RenderPlan) -> str:
             f"Dialogue: 0,{ass_time(cue.start, rate)},{ass_time(cue.end, rate)},"
             f"Sobre{number},,0,0,0,,{_anchor(plan, cue)}{text}"
         )
-    for cue in plan.captions if _moves(style) else ():
+    moving = plan.captions if _moves(style) else ()
+    for cue, shared in zip(moving, shared_frames(moving), strict=True):
         for layer, start, end, name, margins, text in animated_events(
-            cue, style, box, float(rate), escape
+            cue, style, box, float(rate), escape, shared
         ):
             lines.append(
                 f"Dialogue: {layer},{ass_time(start, rate, EARLY)},{ass_time(end, rate, EARLY)},"

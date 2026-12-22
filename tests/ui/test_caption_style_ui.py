@@ -175,3 +175,16 @@ def test_a_wide_sample_is_never_cut(qtbot, tmp_path):
     assert dialog.sample.show_strip(tmp_path / "tira.png", 2, 100)
     qtbot.waitUntil(lambda: dialog.sample.width() >= 480)
     assert dialog.rect().contains(dialog.sample.geometry())
+
+
+def test_on_a_short_screen_the_fields_scroll_and_the_buttons_stay(qtbot):
+    dialog = CaptionStyleDialog(DEFAULT_CAPTION_STYLE)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    bar = dialog.fields_area.verticalScrollBar()
+    dialog.resize(dialog.width(), dialog.sizeHint().height())
+    qtbot.waitUntil(lambda: bar.maximum() == 0)  # cabendo, nada rola
+    dialog.resize(dialog.width(), 360)
+    qtbot.waitUntil(lambda: dialog.height() <= 360 and bar.maximum() > 0)
+    bottom = dialog.apply_button.mapTo(dialog, dialog.apply_button.rect().bottomRight())
+    assert dialog.rect().contains(bottom)

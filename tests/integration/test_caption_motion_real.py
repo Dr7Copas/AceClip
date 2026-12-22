@@ -4,6 +4,7 @@ no quadro pausado, com a legenda atravessando divisas; quebra de linha e empilha
 from fractions import Fraction
 
 import pytest
+from PySide6.QtGui import QImage
 from tests.integration.test_effect_preview_real import difference, gray
 from tests.integration.test_render_real import binaries, make
 
@@ -137,15 +138,46 @@ def test_growing_never_changes_the_line_breaks(binaries, tmp_path):
         assert max(heights) - min(heights) <= 2, (cut, heights)  # 24% de uma ou duas linhas
 
 
-def test_two_captions_at_once_never_trade_places(binaries, tmp_path):
-    long, short = CaptionCue(0, 60, "EMBAIXO EMBAIXO EMBAIXO"), CaptionCue(10, 60, "oi")
-    frames = drawn(binaries, tmp_path, [long, short], 60, animation=CaptionAnimation.SHAKE,
-                   highlight=None)  # fmt: skip
-    for number, frame in enumerate(frames):
+@pytest.mark.parametrize("style", [
+    {"animation": CaptionAnimation.SHAKE},
+    {"animation": CaptionAnimation.SHAKE, "glow": "#00E5FF"},
+    {"animation": CaptionAnimation.ZOOM, "background": CaptionBackground.BOX, "shadow": 60},
+    {"animation": CaptionAnimation.SHAKE, "position": CaptionPosition.MIDDLE},
+])  # fmt: skip
+def test_two_captions_at_once_stay_apart_and_never_trade_places(binaries, tmp_path, style):
+    long, short = CaptionCue(0, 60, "COMPRIDA COMPRIDA COMPRIDA"), CaptionCue(10, 60, "SEGUNDA")
+    both = drawn(binaries, tmp_path, [long, short], 60, highlight=None, **style)
+    alone = drawn(binaries, tmp_path, [long], 60, highlight=None, **(style | {"glow": None}))
+
+    def wide(frame):
+        """Linhas da imagem em que está a legenda comprida."""
         lines = [frame[i : i + 96] for i in range(0, len(frame), 96)]
-        width = [sum(v > 90 for v in line) for line in lines]
-        lowest = max(n for n, w in enumerate(width) if w)
-        assert max(width[lowest - 3 : lowest + 1]) > 20, number  # a comprida segue embaixo
+        return [n for n, line in enumerate(lines) if sum(v > 90 for v in line) > 18]
+
+    places = [wide(frame) for frame in both[10:]]
+    assert all(places) and max(p[0] for p in places) - min(p[0] for p in places) <= 2
+    for frame, single in zip(both[20:], alone[20:], strict=True):
+        lit = sum(v > 90 for v in frame)
+        assert lit > 1.15 * sum(v > 90 for v in single)  # a curta aparece fora da comprida
+
+
+def test_the_box_has_a_single_tone_while_typing(binaries, make, tmp_path):
+    cue = CaptionCue(0, 60, "Uma frase para digitar", ())
+    path = make("claro.mp4", "-f", "lavfi", "-i", "color=c=0xC0C0C0:s=1280x720:d=2:r=30",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p")  # fmt: skip
+    source = FFprobeMediaProber(binaries.ffprobe).probe(path)
+    style = CaptionStyle(background=CaptionBackground.BOX, animation=CaptionAnimation.TYPEWRITER)
+    plan = RenderPlan(
+        FrameRate.FPS_30, 1280, 720, 60, (VideoSegment(60, source, Fraction(0)),), (),
+        captions=(cue,), caption_style=style, still_index=20,
+    )  # fmt: skip
+    image = QImage(str(renderer(binaries).render_still(plan, tmp_path / "q")))
+    grays = [[image.pixelColor(x, y).green() for x in range(image.width())]
+             for y in range(image.height())]  # fmt: skip
+    box = next(row for row in grays if sum(v < 100 for v in row) > 200)  # 1ª linha da caixa
+    inner = grays[grays.index(box) + 2]  # acima das letras
+    dark = [v for v in inner if v < 100]
+    assert len(dark) > 200 and max(dark[3:-3]) - min(dark[3:-3]) <= 6
 
 
 def test_glow_box_and_fine_adjustments_are_drawn(binaries, tmp_path):

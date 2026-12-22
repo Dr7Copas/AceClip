@@ -56,10 +56,29 @@ def test_typing_hides_the_rest_and_keeps_the_text_literal():
     assert frames[-1][0][1].endswith(",,Que \\{jogada\\} é")
 
 
-def test_the_box_stays_whole_while_the_words_appear():
-    text = document([CUE], 60, animation=CaptionAnimation.WORD_BY_WORD,
-                    background=CaptionBackground.BOX)  # fmt: skip
-    assert "\\1a&HFF&" in text and "\\3a" not in text
+def test_the_box_is_one_piece_under_the_letters():
+    box = CaptionBackground.BOX
+    frames = by_frame([CUE], 60, animation=CaptionAnimation.WORD_BY_WORD, background=box)
+    for behind, letters in frames:
+        assert (behind[0], letters[0]) == ("0", "1")
+        assert behind[1].endswith("{\\1a&HFF&}Que \\{jogada\\} é")  # sem divisões
+    assert "\\1a&HFF&" in frames[0][1][1]
+
+
+def test_captions_at_the_same_time_drop_the_glow_and_the_fixed_place():
+    other = CaptionCue(30, 60, "Outra", ())
+    style = {"animation": CaptionAnimation.SHAKE, "position": CaptionPosition.MIDDLE,
+             "glow": "#00E5FF"}  # fmt: skip
+    frames = by_frame([CUE, other], 60, **style)
+    assert "Brilho" in str(frames[29]) and "\\pos" in str(frames[29])
+    assert "Brilho" not in str(frames[30]) and "\\pos" not in str(frames[30])
+    assert len(frames[30]) == 2
+
+
+def test_the_spoken_word_stays_highlighted_after_a_cut():
+    second = CUE.shifted(25, 35)  # sem animação: a segunda metade de um clipe cortado
+    texts = [frame[0][1] for frame in by_frame([second], 35)]
+    assert "{\\c&H1DA8F2&}\\{jogada\\}" in texts[0] and "{\\c&H1DA8F2&}é" in texts[20]
 
 
 def test_growing_keeps_the_same_share_of_the_line():

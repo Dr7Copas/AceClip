@@ -1,6 +1,6 @@
 import json
 import os
-import re
+from dataclasses import replace
 
 import pytest
 
@@ -12,7 +12,7 @@ from app.domain.media import (
     new_media_id,
 )
 from app.domain.project import AceClipProject
-from app.domain.timeline import TransitionKind
+from app.domain.timeline import ClipEffect, EffectKind, Timeline, TransitionKind
 from app.infrastructure.project_files import (
     MAX_PROJECT_FILE_BYTES,
     JsonProjectRepository,
@@ -45,19 +45,36 @@ def test_save_and_load_round_trip(repo, tmp_path, reference_project):
 
 
 def test_saved_document_matches_reference_format(
-    reference_v9_project, reference_v9_path, project_dir
+    reference_v10_project, reference_v10_path, project_dir
 ):
-    """Protege o formato v9: mudar a saída exige nova versão e migração.
+    """Protege o formato v10: mudar a saída exige nova versão e migração, depois que um
+    instalador sair com ele.
 
     Usa uma pasta de projeto fixa para o caminho relativo não depender da máquina.
     """
-    data = encode_project(reference_v9_project, project_dir)
-    reference = reference_v9_path.read_bytes().replace(b"\r\n", b"\n")
-    # a referência é da 1.0.0, com correções de batidas; o campo agora sai sempre vazio
-    expected, found = re.subn(
-        rb'"beat_corrections": \[\n.*?\n  \]', b'"beat_corrections": []', reference, flags=re.S
-    )
-    assert found == 1 and data == expected
+    data = encode_project(reference_v10_project, project_dir)
+    assert data == reference_v10_path.read_bytes().replace(b"\r\n", b"\n")
+
+
+def test_reference_v10_loads_with_every_new_field(repo, reference_v10_project, reference_v10_path):
+    loaded = repo.load(reference_v10_path)
+    assert loaded.state() == reference_v10_project.state()
+
+
+def test_color_table_is_found_when_the_project_folder_moves(repo, tmp_path, reference_v10_project):
+    old = tmp_path / "antes"
+    (old / "cores").mkdir(parents=True)
+    table = old / "cores" / "filme.cube"
+    table.write_text("LUT_3D_SIZE 2", encoding="utf-8")
+    video, *others = reference_v10_project.timeline.tracks
+    first, *rest = video.clips
+    first = replace(first, effects=(ClipEffect(EffectKind.LUT, file=table),))
+    timeline = Timeline((replace(video, clips=(first, *rest)), *others))
+    repo.save(replace(reference_v10_project, timeline=timeline), old / "p.aceclip")
+    old.rename(tmp_path / "depois")
+    loaded = repo.load(tmp_path / "depois" / "p.aceclip")
+    (effect,) = loaded.timeline.tracks[0].clips[0].effects
+    assert effect.file == tmp_path / "depois" / "cores" / "filme.cube"
 
 
 def test_reference_v9_keeps_the_style_and_the_overlays(
@@ -90,7 +107,7 @@ def test_project_with_beat_corrections_still_opens_and_saves_without_them(
     repo.save(loaded, tmp_path / "p.aceclip")
 
     saved = json.loads((tmp_path / "p.aceclip").read_text(encoding="utf-8"))
-    assert saved["format_version"] == 9 and saved["beat_corrections"] == []  # a 1.0.0 abre
+    assert saved["format_version"] == 10 and saved["beat_corrections"] == []
     assert_same_project(repo.load(tmp_path / "p.aceclip"), reference_v6_project)
 
 

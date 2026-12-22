@@ -42,11 +42,21 @@ class TransitionKind(StrEnum):
     PIXELATE = "pixelate"
     CIRCLE = "circle"  # o segundo abre num círculo do centro
     BLUR = "blur"  # desfoque horizontal
+    # formato v10 (a exportação entra na 9.11: ver ``not_rendered``)
+    WHIP = "whip"  # chicote
+    SPIN = "spin"
+    GLITCH = "glitch"
+    RGB_SPLIT = "rgb_split"
+    LIGHT = "light"  # faixa de luz que atravessa a tela
+    DISTORT = "distort"
 
     @property
     def directional(self) -> bool:
-        """Só limpar e deslizar usam a direção."""
-        return self in (TransitionKind.WIPE, TransitionKind.SLIDE)
+        """Os outros gravam ``LEFT`` e a ignoram."""
+        return self in (
+            TransitionKind.WIPE, TransitionKind.SLIDE, TransitionKind.WHIP,
+            TransitionKind.SPIN, TransitionKind.LIGHT,
+        )  # fmt: skip
 
 
 class Direction(StrEnum):
@@ -153,7 +163,7 @@ class Transition:
 
     kind: TransitionKind
     duration: int  # quadros
-    direction: Direction = Direction.LEFT  # só para limpar e deslizar
+    direction: Direction = Direction.LEFT  # só nos tipos com ``directional``
 
     def __post_init__(self) -> None:
         if not isinstance(self.kind, TransitionKind):

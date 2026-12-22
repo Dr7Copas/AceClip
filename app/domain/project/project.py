@@ -72,7 +72,7 @@ class AceClipProject:
         self.captions = _checked_captions(tuple(self.captions), self.media_by_id)
         if not isinstance(self.caption_style, CaptionStyle):
             raise DomainValidationError("caption_style precisa ser CaptionStyle")
-        self.overlays = checked_overlays(tuple(self.overlays))
+        self.overlays = checked_overlays(tuple(self.overlays), self.media_by_id)
 
     @classmethod
     def create(
@@ -158,7 +158,9 @@ class AceClipProject:
         )
         if not isinstance(state.caption_style, CaptionStyle):
             raise DomainValidationError("caption_style precisa ser CaptionStyle")
-        overlays = checked_overlays(tuple(state.overlays))
+        overlays = checked_overlays(
+            tuple(state.overlays), {source.media_id: source for source in media}
+        )
         modified_at = self._next_modified_at(clock)
         self.overlays = overlays
         self.markers = markers
@@ -184,6 +186,10 @@ class AceClipProject:
         if any(clip.media_id == media_id for clip in self.timeline.clips()):
             raise DomainValidationError(
                 "A mídia está em uso na timeline; apague os clipes antes de removê-la."
+            )
+        if any(overlay.media_id == media_id for overlay in self.overlays):
+            raise DomainValidationError(
+                "A mídia está em uso por cima do vídeo; tire-a de lá antes de removê-la."
             )
         modified_at = self._next_modified_at(clock)
         self.media = tuple(s for s in self.media if s.media_id != media_id)
@@ -246,7 +252,7 @@ class AceClipProject:
 
     def set_overlays(self, overlays: tuple[Overlay, ...], *, clock: Clock = utc_now) -> None:
         """Troca a lista inteira (a ordem é a de empilhamento)."""
-        checked = checked_overlays(tuple(overlays))
+        checked = checked_overlays(tuple(overlays), self.media_by_id)
         if checked == self.overlays:
             return
         modified_at = self._next_modified_at(clock)

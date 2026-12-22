@@ -4,7 +4,7 @@ import pytest
 
 VALID_DOCUMENT = {
     "format_name": "AceClip",
-    "format_version": 9,
+    "format_version": 10,
     "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
     "name": "Projeto",
     "created_at": "2026-12-05T12:00:00Z",
@@ -25,6 +25,14 @@ VALID_DOCUMENT = {
         "highlight": "#F2A81D",
         "background": "outline",
         "uppercase": False,
+        "animation": "none",
+        "animation_speed": 100,
+        "animation_intensity": 50,
+        "scale": 100,
+        "offset_y": 0,
+        "spacing": 0,
+        "glow": None,
+        "shadow": None,
     },
     "overlays": [],
 }

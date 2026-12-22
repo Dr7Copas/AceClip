@@ -8,6 +8,7 @@ import pytest
 
 from app.domain.captions import (
     Caption,
+    CaptionAnimation,
     CaptionBackground,
     CaptionPosition,
     CaptionSize,
@@ -21,12 +22,14 @@ from app.domain.media import (
     MediaSource,
     VideoStreamInfo,
 )
-from app.domain.overlays import Overlay, OverlayKind, OverlayPosition
+from app.domain.overlays import Overlay, OverlayBlend, OverlayKind, OverlayPosition
 from app.domain.project import AceClipProject, FrameRate, Marker, Resolution
 from app.domain.timeline import (
     AnimatedValue,
     Clip,
+    ClipEffect,
     Direction,
+    EffectKind,
     Interpolation,
     Keyframe,
     Timeline,
@@ -41,7 +44,7 @@ REFERENCE_V1 = FIXTURES / "v1_reference.aceclip"
 
 VALID_DOCUMENT = {
     "format_name": "AceClip",
-    "format_version": 9,
+    "format_version": 10,
     "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
     "name": "Projeto",
     "created_at": "2026-12-05T12:00:00Z",
@@ -62,6 +65,14 @@ VALID_DOCUMENT = {
         "highlight": "#F2A81D",
         "background": "outline",
         "uppercase": False,
+        "animation": "none",
+        "animation_speed": 100,
+        "animation_intensity": 50,
+        "scale": 100,
+        "offset_y": 0,
+        "spacing": 0,
+        "glow": None,
+        "shadow": None,
     },
     "overlays": [],
 }
@@ -90,6 +101,7 @@ REFERENCE_V6 = FIXTURES / "v6_reference.aceclip"
 REFERENCE_V7 = FIXTURES / "v7_reference.aceclip"
 REFERENCE_V8 = FIXTURES / "v8_reference.aceclip"
 REFERENCE_V9 = FIXTURES / "v9_reference.aceclip"
+REFERENCE_V10 = FIXTURES / "v10_reference.aceclip"
 PROJECT_DIR = Path(r"C:\Projetos\AceClip")
 
 
@@ -317,6 +329,61 @@ def reference_v9_project(reference_v8_project):
 @pytest.fixture
 def reference_v9_path():
     return REFERENCE_V9
+
+
+@pytest.fixture
+def reference_v10_project(reference_v9_project):
+    """A referência v9 com tudo o que a v10 acrescenta, sem nenhum valor neutro."""
+    project = reference_v9_project
+    photo = _media(
+        "aaaa1111-1111-4111-8111-111111111111",
+        PROJECT_DIR / "fotos" / "capa.png",
+        MediaInfo(Fraction(3600), VideoStreamInfo(0, "png", 1200, 800, None, False, 0, True)),
+    )
+    smoke = _media(
+        "aaaa2222-2222-4222-8222-222222222222",
+        PROJECT_DIR / "efeitos" / "fumaça.mov",
+        MediaInfo(Fraction(5, 2), VideoStreamInfo(0, "qtrle", 1920, 1080, FrameRate(30))),
+    )
+    video_track, *others = project.timeline.tracks
+    first, second = video_track.clips
+    effects = (
+        ClipEffect(EffectKind.LUT, AnimatedValue(80), file=PROJECT_DIR / "cores" / "filme.cube"),
+        ClipEffect(
+            EffectKind.SHAKE,
+            AnimatedValue(30, (Keyframe(Fraction(1), 0), Keyframe(Fraction(5, 4), 90))),
+            speed=150,
+        ),
+    )
+    first = replace(
+        first, effects=effects, transition_out=Transition(TransitionKind.WHIP, 8, Direction.UP)
+    )
+    still = Clip(
+        "aaaa3333-3333-4333-8333-333333333333", photo.media_id, TrackKind.VIDEO, 0, 120, 60,
+        Fraction(1800),
+    )  # fmt: skip
+    timeline = Timeline((replace(video_track, clips=(first, second, still)), *others))
+    style = replace(
+        project.caption_style, animation=CaptionAnimation.BOUNCE, animation_speed=150,
+        animation_intensity=80, scale=120, offset_y=-10, spacing=5, glow="#00e5ff", shadow=40,
+    )  # fmt: skip
+    overlay = Overlay(
+        "0b6d6a52-4f7e-4c8b-9a51-3f1d2e7c8a03", OverlayKind.VIDEO, 10, 160, opacity=70,
+        media_id=smoke.media_id, source_in=Fraction(1, 3), loop=True,
+        blend=OverlayBlend.SCREEN, fill=True,
+    )  # fmt: skip
+    return replace(
+        project,
+        media=(*project.media, photo, smoke),
+        timeline=timeline,
+        caption_style=style,
+        overlays=(*project.overlays, overlay),
+    )
+
+
+@pytest.fixture
+def reference_v10_path():
+    return REFERENCE_V10
 
 
 @pytest.fixture

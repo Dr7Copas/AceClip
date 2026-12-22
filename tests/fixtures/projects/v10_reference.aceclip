@@ -1,0 +1,689 @@
+{
+  "format_name": "AceClip",
+  "format_version": 10,
+  "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
+  "name": "Edição — Highlights",
+  "created_at": "2026-12-05T12:00:00Z",
+  "modified_at": "2026-12-05T12:30:15.250000Z",
+  "frame_rate": {
+    "numerator": 30000,
+    "denominator": 1001
+  },
+  "resolution": {
+    "width": 1080,
+    "height": 1920
+  },
+  "media": [
+    {
+      "media_id": "11111111-1111-4111-8111-111111111111",
+      "path": "C:\\Projetos\\Gravações\\Partida — ação.mp4",
+      "relative_path": "../Gravações/Partida — ação.mp4",
+      "size_bytes": 1234567,
+      "modified_ns": 1796000000000000000,
+      "duration": {
+        "numerator": 7433,
+        "denominator": 125
+      },
+      "video": {
+        "index": 0,
+        "codec_name": "hevc",
+        "width": 1920,
+        "height": 1080,
+        "frame_rate": {
+          "numerator": 1772000000,
+          "denominator": 29726377
+        },
+        "variable_frame_rate": true,
+        "rotation": 90,
+        "still": false
+      },
+      "audio": [
+        {
+          "index": 1,
+          "codec_name": "aac",
+          "sample_rate": 48000,
+          "channels": 2,
+          "title": "Jogo"
+        },
+        {
+          "index": 2,
+          "codec_name": "aac",
+          "sample_rate": 48000,
+          "channels": 1,
+          "title": "Microfone"
+        }
+      ]
+    },
+    {
+      "media_id": "22222222-2222-4222-8222-222222222222",
+      "path": "D:\\Músicas\\trilha.mp3",
+      "relative_path": null,
+      "size_bytes": 1234567,
+      "modified_ns": 1796000000000000000,
+      "duration": {
+        "numerator": 30,
+        "denominator": 1
+      },
+      "video": null,
+      "audio": [
+        {
+          "index": 0,
+          "codec_name": "mp3",
+          "sample_rate": 44100,
+          "channels": 2,
+          "title": ""
+        }
+      ]
+    },
+    {
+      "media_id": "aaaa1111-1111-4111-8111-111111111111",
+      "path": "C:\\Projetos\\AceClip\\fotos\\capa.png",
+      "relative_path": "fotos/capa.png",
+      "size_bytes": 1234567,
+      "modified_ns": 1796000000000000000,
+      "duration": {
+        "numerator": 3600,
+        "denominator": 1
+      },
+      "video": {
+        "index": 0,
+        "codec_name": "png",
+        "width": 1200,
+        "height": 800,
+        "frame_rate": null,
+        "variable_frame_rate": false,
+        "rotation": 0,
+        "still": true
+      },
+      "audio": []
+    },
+    {
+      "media_id": "aaaa2222-2222-4222-8222-222222222222",
+      "path": "C:\\Projetos\\AceClip\\efeitos\\fumaça.mov",
+      "relative_path": "efeitos/fumaça.mov",
+      "size_bytes": 1234567,
+      "modified_ns": 1796000000000000000,
+      "duration": {
+        "numerator": 5,
+        "denominator": 2
+      },
+      "video": {
+        "index": 0,
+        "codec_name": "qtrle",
+        "width": 1920,
+        "height": 1080,
+        "frame_rate": {
+          "numerator": 30,
+          "denominator": 1
+        },
+        "variable_frame_rate": false,
+        "rotation": 0,
+        "still": false
+      },
+      "audio": []
+    }
+  ],
+  "timeline": {
+    "tracks": [
+      {
+        "track_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "kind": "video",
+        "muted": false,
+        "hidden": false,
+        "locked": true,
+        "clips": [
+          {
+            "clip_id": "44444444-4444-4444-8444-444444444444",
+            "media_id": "11111111-1111-4111-8111-111111111111",
+            "stream_index": 0,
+            "start": 0,
+            "duration": 90,
+            "source_in": {
+              "numerator": 143,
+              "denominator": 1000
+            },
+            "link_id": "33333333-3333-4333-8333-333333333333",
+            "speed": {
+              "numerator": 1,
+              "denominator": 1
+            },
+            "volume": {
+              "base": 100,
+              "keyframes": []
+            },
+            "brightness": {
+              "base": -10,
+              "keyframes": [
+                {
+                  "time": {
+                    "numerator": 1,
+                    "denominator": 2
+                  },
+                  "value": 20,
+                  "interpolation": "hold"
+                },
+                {
+                  "time": {
+                    "numerator": 3,
+                    "denominator": 2
+                  },
+                  "value": -30,
+                  "interpolation": "linear"
+                }
+              ]
+            },
+            "contrast": {
+              "base": 15,
+              "keyframes": []
+            },
+            "saturation": {
+              "base": -100,
+              "keyframes": []
+            },
+            "zoom": {
+              "base": 316,
+              "keyframes": [
+                {
+                  "time": {
+                    "numerator": 1,
+                    "denominator": 2
+                  },
+                  "value": 150,
+                  "interpolation": "hold"
+                },
+                {
+                  "time": {
+                    "numerator": 3,
+                    "denominator": 2
+                  },
+                  "value": 400,
+                  "interpolation": "linear"
+                }
+              ]
+            },
+            "focus_x": {
+              "base": 250,
+              "keyframes": [
+                {
+                  "time": {
+                    "numerator": 1,
+                    "denominator": 1
+                  },
+                  "value": 750,
+                  "interpolation": "linear"
+                }
+              ]
+            },
+            "focus_y": {
+              "base": 500,
+              "keyframes": []
+            },
+            "fade_in": 5,
+            "fade_out": 0,
+            "transition_out": {
+              "kind": "whip",
+              "duration": 8,
+              "direction": "up"
+            },
+            "effects": [
+              {
+                "kind": "lut",
+                "amount": {
+                  "base": 80,
+                  "keyframes": []
+                },
+                "speed": 100,
+                "file": {
+                  "path": "C:\\Projetos\\AceClip\\cores\\filme.cube",
+                  "relative_path": "cores/filme.cube"
+                }
+              },
+              {
+                "kind": "shake",
+                "amount": {
+                  "base": 30,
+                  "keyframes": [
+                    {
+                      "time": {
+                        "numerator": 1,
+                        "denominator": 1
+                      },
+                      "value": 0,
+                      "interpolation": "linear"
+                    },
+                    {
+                      "time": {
+                        "numerator": 5,
+                        "denominator": 4
+                      },
+                      "value": 90,
+                      "interpolation": "linear"
+                    }
+                  ]
+                },
+                "speed": 150,
+                "file": null
+              }
+            ]
+          },
+          {
+            "clip_id": "88888888-8888-4888-8888-888888888888",
+            "media_id": "11111111-1111-4111-8111-111111111111",
+            "stream_index": 0,
+            "start": 90,
+            "duration": 30,
+            "source_in": {
+              "numerator": 20,
+              "denominator": 1
+            },
+            "link_id": null,
+            "speed": {
+              "numerator": 1,
+              "denominator": 1
+            },
+            "volume": {
+              "base": 100,
+              "keyframes": []
+            },
+            "brightness": {
+              "base": 0,
+              "keyframes": []
+            },
+            "contrast": {
+              "base": 0,
+              "keyframes": []
+            },
+            "saturation": {
+              "base": 0,
+              "keyframes": []
+            },
+            "zoom": {
+              "base": 100,
+              "keyframes": []
+            },
+            "focus_x": {
+              "base": 500,
+              "keyframes": []
+            },
+            "focus_y": {
+              "base": 0,
+              "keyframes": []
+            },
+            "fade_in": 0,
+            "fade_out": 10,
+            "transition_out": null,
+            "effects": []
+          },
+          {
+            "clip_id": "aaaa3333-3333-4333-8333-333333333333",
+            "media_id": "aaaa1111-1111-4111-8111-111111111111",
+            "stream_index": 0,
+            "start": 120,
+            "duration": 60,
+            "source_in": {
+              "numerator": 1800,
+              "denominator": 1
+            },
+            "link_id": null,
+            "speed": {
+              "numerator": 1,
+              "denominator": 1
+            },
+            "volume": {
+              "base": 100,
+              "keyframes": []
+            },
+            "brightness": {
+              "base": 0,
+              "keyframes": []
+            },
+            "contrast": {
+              "base": 0,
+              "keyframes": []
+            },
+            "saturation": {
+              "base": 0,
+              "keyframes": []
+            },
+            "zoom": {
+              "base": 100,
+              "keyframes": []
+            },
+            "focus_x": {
+              "base": 500,
+              "keyframes": []
+            },
+            "focus_y": {
+              "base": 500,
+              "keyframes": []
+            },
+            "fade_in": 0,
+            "fade_out": 0,
+            "transition_out": null,
+            "effects": []
+          }
+        ]
+      },
+      {
+        "track_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "kind": "audio",
+        "muted": false,
+        "hidden": false,
+        "locked": false,
+        "clips": [
+          {
+            "clip_id": "55555555-5555-4555-8555-555555555555",
+            "media_id": "11111111-1111-4111-8111-111111111111",
+            "stream_index": 1,
+            "start": 0,
+            "duration": 90,
+            "source_in": {
+              "numerator": 143,
+              "denominator": 1000
+            },
+            "link_id": "33333333-3333-4333-8333-333333333333",
+            "speed": {
+              "numerator": 1,
+              "denominator": 1
+            },
+            "volume": {
+              "base": 80,
+              "keyframes": [
+                {
+                  "time": {
+                    "numerator": 1,
+                    "denominator": 1
+                  },
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": {
+                    "numerator": 2,
+                    "denominator": 1
+                  },
+                  "value": 200,
+                  "interpolation": "linear"
+                }
+              ]
+            },
+            "brightness": {
+              "base": 0,
+              "keyframes": []
+            },
+            "contrast": {
+              "base": 0,
+              "keyframes": []
+            },
+            "saturation": {
+              "base": 0,
+              "keyframes": []
+            },
+            "zoom": {
+              "base": 100,
+              "keyframes": []
+            },
+            "focus_x": {
+              "base": 500,
+              "keyframes": []
+            },
+            "focus_y": {
+              "base": 500,
+              "keyframes": []
+            },
+            "fade_in": 0,
+            "fade_out": 0,
+            "transition_out": null,
+            "effects": []
+          },
+          {
+            "clip_id": "77777777-7777-4777-8777-777777777777",
+            "media_id": "22222222-2222-4222-8222-222222222222",
+            "stream_index": 0,
+            "start": 120,
+            "duration": 60,
+            "source_in": {
+              "numerator": 26997,
+              "denominator": 1000
+            },
+            "link_id": null,
+            "speed": {
+              "numerator": 3,
+              "denominator": 2
+            },
+            "volume": {
+              "base": 100,
+              "keyframes": []
+            },
+            "brightness": {
+              "base": 0,
+              "keyframes": []
+            },
+            "contrast": {
+              "base": 0,
+              "keyframes": []
+            },
+            "saturation": {
+              "base": 0,
+              "keyframes": []
+            },
+            "zoom": {
+              "base": 100,
+              "keyframes": []
+            },
+            "focus_x": {
+              "base": 500,
+              "keyframes": []
+            },
+            "focus_y": {
+              "base": 500,
+              "keyframes": []
+            },
+            "fade_in": 0,
+            "fade_out": 0,
+            "transition_out": null,
+            "effects": []
+          }
+        ]
+      },
+      {
+        "track_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "kind": "audio",
+        "muted": true,
+        "hidden": false,
+        "locked": false,
+        "clips": [
+          {
+            "clip_id": "66666666-6666-4666-8666-666666666666",
+            "media_id": "11111111-1111-4111-8111-111111111111",
+            "stream_index": 2,
+            "start": 0,
+            "duration": 90,
+            "source_in": {
+              "numerator": 143,
+              "denominator": 1000
+            },
+            "link_id": "33333333-3333-4333-8333-333333333333",
+            "speed": {
+              "numerator": 1,
+              "denominator": 1
+            },
+            "volume": {
+              "base": 150,
+              "keyframes": []
+            },
+            "brightness": {
+              "base": 0,
+              "keyframes": []
+            },
+            "contrast": {
+              "base": 0,
+              "keyframes": []
+            },
+            "saturation": {
+              "base": 0,
+              "keyframes": []
+            },
+            "zoom": {
+              "base": 100,
+              "keyframes": []
+            },
+            "focus_x": {
+              "base": 500,
+              "keyframes": []
+            },
+            "focus_y": {
+              "base": 500,
+              "keyframes": []
+            },
+            "fade_in": 0,
+            "fade_out": 0,
+            "transition_out": null,
+            "effects": []
+          }
+        ]
+      },
+      {
+        "track_id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+        "kind": "video",
+        "muted": false,
+        "hidden": true,
+        "locked": false,
+        "clips": []
+      }
+    ]
+  },
+  "markers": [
+    {
+      "marker_id": "99999999-9999-4999-8999-999999999999",
+      "frame": 45,
+      "label": "Ação — combo",
+      "color": "#e0603f"
+    }
+  ],
+  "captions": [
+    {
+      "caption_id": "aaaa0000-0000-4000-8000-000000000001",
+      "media_id": "11111111-1111-4111-8111-111111111111",
+      "start_ms": 20000,
+      "end_ms": 21100,
+      "text": "Que jogada!",
+      "words": [
+        {
+          "start_ms": 20000,
+          "end_ms": 20400,
+          "text": "Que"
+        },
+        {
+          "start_ms": 20400,
+          "end_ms": 21100,
+          "text": "jogada!"
+        }
+      ]
+    },
+    {
+      "caption_id": "aaaa0000-0000-4000-8000-000000000002",
+      "media_id": "11111111-1111-4111-8111-111111111111",
+      "start_ms": 21500,
+      "end_ms": 23250,
+      "text": "Vamos nessa —\n2º round",
+      "words": []
+    }
+  ],
+  "beat_corrections": [],
+  "caption_style": {
+    "font": "Minha Fonte",
+    "font_file": {
+      "path": "C:\\Projetos\\AceClip\\fontes\\MinhaFonte.ttf",
+      "relative_path": "fontes/MinhaFonte.ttf"
+    },
+    "size": "large",
+    "position": "top",
+    "text_color": "#FFE600",
+    "highlight": null,
+    "background": "box",
+    "uppercase": true,
+    "animation": "bounce",
+    "animation_speed": 150,
+    "animation_intensity": 80,
+    "scale": 120,
+    "offset_y": -10,
+    "spacing": 5,
+    "glow": "#00E5FF",
+    "shadow": 40
+  },
+  "overlays": [
+    {
+      "overlay_id": "0b6d6a52-4f7e-4c8b-9a51-3f1d2e7c8a01",
+      "kind": "image",
+      "start": 0,
+      "end": 300,
+      "position": "top_right",
+      "size": 12,
+      "opacity": 80,
+      "image": {
+        "path": "C:\\Projetos\\AceClip\\logos\\logo.png",
+        "relative_path": "logos/logo.png"
+      },
+      "text": "",
+      "font": "Anton",
+      "font_file": null,
+      "color": "#FFFFFF",
+      "media_id": null,
+      "source_in": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "loop": false,
+      "blend": "normal",
+      "fill": false
+    },
+    {
+      "overlay_id": "0b6d6a52-4f7e-4c8b-9a51-3f1d2e7c8a02",
+      "kind": "text",
+      "start": 30,
+      "end": 90,
+      "position": "bottom_left",
+      "size": 6,
+      "opacity": 100,
+      "image": null,
+      "text": "Inscreva-se!",
+      "font": "Minha Fonte",
+      "font_file": {
+        "path": "C:\\Projetos\\AceClip\\fontes\\MinhaFonte.ttf",
+        "relative_path": "fontes/MinhaFonte.ttf"
+      },
+      "color": "#FFE600",
+      "media_id": null,
+      "source_in": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "loop": false,
+      "blend": "normal",
+      "fill": false
+    },
+    {
+      "overlay_id": "0b6d6a52-4f7e-4c8b-9a51-3f1d2e7c8a03",
+      "kind": "video",
+      "start": 10,
+      "end": 160,
+      "position": "top_right",
+      "size": 15,
+      "opacity": 70,
+      "image": null,
+      "text": "",
+      "font": "Anton",
+      "font_file": null,
+      "color": "#FFFFFF",
+      "media_id": "aaaa2222-2222-4222-8222-222222222222",
+      "source_in": {
+        "numerator": 1,
+        "denominator": 3
+      },
+      "loop": true,
+      "blend": "screen",
+      "fill": true
+    }
+  ]
+}

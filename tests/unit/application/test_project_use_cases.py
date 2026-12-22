@@ -184,7 +184,7 @@ def test_saving_migrated_over_original_creates_backup_once(migrated_file, tmp_pa
     assert second.backup_path is None
     assert document.pending_backup_version is None
     assert _files(tmp_path) == ["antigo.aceclip", "antigo.v0-backup.aceclip"]
-    assert json.loads(path.read_text(encoding="utf-8"))["format_version"] == 9
+    assert json.loads(path.read_text(encoding="utf-8"))["format_version"] == 10
 
 
 def test_save_as_elsewhere_leaves_original_untouched_without_backup(migrated_file, tmp_path):
@@ -299,7 +299,7 @@ def test_saving_a_real_v1_project_backs_it_up_and_upgrades(tmp_path):
 
     assert result.backup_path == tmp_path / "antigo.v1-backup.aceclip"
     assert result.backup_path.read_bytes() == original
-    assert json.loads(path.read_text(encoding="utf-8"))["format_version"] == 9
+    assert json.loads(path.read_text(encoding="utf-8"))["format_version"] == 10
     assert use_cases.open(path).pending_backup_version is None
 
 
@@ -315,5 +315,5 @@ def test_saving_a_v2_project_backs_it_up_and_upgrades(tmp_path):
 
     assert result.backup_path == tmp_path / "antigo.v2-backup.aceclip"
     assert result.backup_path.read_bytes() == original
-    assert json.loads(path.read_text(encoding="utf-8"))["format_version"] == 9
+    assert json.loads(path.read_text(encoding="utf-8"))["format_version"] == 10
     assert use_cases.open(path).pending_backup_version is None

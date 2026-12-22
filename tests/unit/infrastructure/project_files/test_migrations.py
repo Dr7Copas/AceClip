@@ -42,8 +42,8 @@ def test_real_v1_to_v2_adds_empty_media_and_timeline(v1_document):
 
     result = migrate_to_current(v1_document)
 
-    assert (result.source_version, result.applied) == (1, (1, 2, 3, 4, 5, 6, 7, 8))
-    assert result.document["format_version"] == 9
+    assert (result.source_version, result.applied) == (1, (1, 2, 3, 4, 5, 6, 7, 8, 9))
+    assert result.document["format_version"] == 10
     assert result.document["media"] == []
     assert result.document["timeline"] == {"tracks": []}
     assert result.document["markers"] == []
@@ -57,7 +57,7 @@ def test_v4_to_v5_adds_no_captions_and_refuses_an_unknown_field(valid_document):
     del valid_document["caption_style"], valid_document["overlays"]
     valid_document["format_version"] = 4
     result = migrate_to_current(valid_document)
-    assert result.applied == (4, 5, 6, 7, 8) and result.document["captions"] == []
+    assert result.applied == (4, 5, 6, 7, 8, 9) and result.document["captions"] == []
     valid_document["captions"] = []
     with pytest.raises(ProjectFormatError, match="campo desconhecido na versão 4: captions"):
         migrate_to_current(valid_document)
@@ -68,7 +68,7 @@ def test_v5_to_v6_adds_no_corrections_and_refuses_an_unknown_field(valid_documen
     del valid_document["overlays"]
     valid_document["format_version"] = 5
     result = migrate_to_current(valid_document)
-    assert result.applied == (5, 6, 7, 8) and result.document["beat_corrections"] == []
+    assert result.applied == (5, 6, 7, 8, 9) and result.document["beat_corrections"] == []
     valid_document["beat_corrections"] = []
     with pytest.raises(
         ProjectFormatError, match="campo desconhecido na versão 5: beat_corrections"
@@ -200,7 +200,7 @@ def test_v2_to_v3_adds_neutral_values_without_touching_the_original():
 
     result = migrate_to_current(v2)
 
-    assert result.applied == (2, 3, 4, 5, 6, 7, 8)
+    assert result.applied == (2, 3, 4, 5, 6, 7, 8, 9)
     clip = result.document["timeline"]["tracks"][0]["clips"][0]
     assert clip["speed"] == {"numerator": 1, "denominator": 1}
     assert clip["volume"] == {"base": 100, "keyframes": []}
@@ -230,8 +230,8 @@ def test_v3_to_v4_adds_neutral_framing_without_touching_the_original():
 
     result = migrate_to_current(v3)
 
-    assert (result.source_version, result.applied) == (3, (3, 4, 5, 6, 7, 8))
-    assert result.document["format_version"] == 9
+    assert (result.source_version, result.applied) == (3, (3, 4, 5, 6, 7, 8, 9))
+    assert result.document["format_version"] == 10
     for track in result.document["timeline"]["tracks"]:
         for clip in track["clips"]:
             assert clip["zoom"] == {"base": 100, "keyframes": []}
@@ -249,17 +249,16 @@ def test_v3_with_v4_field_is_not_overwritten():
 def test_v6_to_v7_keeps_everything_and_only_bumps_the_version():
     v6 = json.loads((FIXTURES / "v6_reference.aceclip").read_text(encoding="utf-8"))
     original = copy.deepcopy(v6)
-    result = migrate_to_current(v6)
-    assert (result.source_version, result.applied) == (6, (6, 7, 8))
+    result = migrate_to_current(v6, current_version=7)
+    assert (result.source_version, result.applied) == (6, (6,))
     document = dict(result.document)
-    del document["caption_style"], document["overlays"]
     assert {**document, "format_version": 6} == original and v6 == original
 
 
 def test_v7_to_v8_adds_the_default_caption_style_and_refuses_an_unknown_field():
     v7 = json.loads((FIXTURES / "v7_reference.aceclip").read_text(encoding="utf-8"))
     result = migrate_to_current(v7)
-    assert (result.source_version, result.applied) == (7, (7, 8))
+    assert (result.source_version, result.applied) == (7, (7, 8, 9))
     loaded = JsonProjectRepository().open(FIXTURES / "v7_reference.aceclip").project
     assert loaded.caption_style == DEFAULT_CAPTION_STYLE
     v7["caption_style"] = {}
@@ -280,7 +279,7 @@ def test_new_transition_kinds_are_refused_in_a_v6_file():
 def test_v8_to_v9_adds_no_overlays_and_keeps_the_caption_style():
     v8 = json.loads((FIXTURES / "v8_reference.aceclip").read_text(encoding="utf-8"))
     original = copy.deepcopy(v8)
-    result = migrate_to_current(v8)
+    result = migrate_to_current(v8, current_version=9)
     assert (result.source_version, result.applied) == (8, (8,))
     document = dict(result.document)
     assert document.pop("overlays") == [] and document["caption_style"].pop("font_file") is None
@@ -290,3 +289,48 @@ def test_v8_to_v9_adds_no_overlays_and_keeps_the_caption_style():
     v8["overlays"] = []
     with pytest.raises(ProjectFormatError, match="campo desconhecido na versão 8"):
         migrate_to_current(v8)
+
+
+def _without_v10_fields(document):
+    """Tira só o que a v10 acrescenta, conferindo que é o valor neutro."""
+    for source in document["media"]:
+        if source["video"] is not None:
+            assert source["video"].pop("still") is False
+    for track in document["timeline"]["tracks"]:
+        for clip in track["clips"]:
+            assert clip.pop("effects") == []
+    style = document["caption_style"]
+    assert [style.pop(name) for name in ("animation", "scale", "offset_y", "spacing")] == [
+        "none", 100, 0, 0,
+    ]  # fmt: skip
+    assert (style.pop("animation_speed"), style.pop("animation_intensity")) == (100, 50)
+    assert style.pop("glow") is None and style.pop("shadow") is None
+    for overlay in document["overlays"]:
+        assert overlay.pop("media_id") is None and overlay.pop("blend") == "normal"
+        assert overlay.pop("source_in") == {"numerator": 0, "denominator": 1}
+        assert overlay.pop("loop") is overlay.pop("fill") is False
+    return document
+
+
+def test_v9_to_v10_is_neutral_and_keeps_everything():
+    v9 = json.loads((FIXTURES / "v9_reference.aceclip").read_text(encoding="utf-8"))
+    original = copy.deepcopy(v9)
+    result = migrate_to_current(v9)
+    assert (result.source_version, result.applied) == (9, (9,)) and v9 == original
+    assert _without_v10_fields(result.document) == {**original, "format_version": 10}
+
+
+@pytest.mark.parametrize(
+    ("add", "name"),
+    [
+        (lambda d: d["media"][0]["video"].update(still=True), "still"),
+        (lambda d: d["timeline"]["tracks"][0]["clips"][0].update(effects=[]), "effects"),
+        (lambda d: d["caption_style"].update(glow=None), "glow"),
+        (lambda d: d["overlays"][0].update(loop=True), "loop"),
+    ],
+)
+def test_v9_with_v10_fields_is_not_overwritten(add, name):
+    v9 = json.loads((FIXTURES / "v9_reference.aceclip").read_text(encoding="utf-8"))
+    add(v9)
+    with pytest.raises(ProjectFormatError, match=f"campo desconhecido na versão 9: {name}"):
+        migrate_to_current(v9)

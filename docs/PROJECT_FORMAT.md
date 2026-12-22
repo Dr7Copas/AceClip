@@ -13,9 +13,38 @@ Documento JSON UTF-8 com extensão `.aceclip`. Campos obrigatórios: `format_nam
 - **Versão 6 (Etapa 5.4):** correções de batidas das músicas.
 - **Versão 7 (Etapa 6.4):** mais tipos de transição.
 - **Versão 8 (Etapa 6.5):** estilo das legendas.
-- **Versão 9 (Etapa 6.6, atual):** sobreposições e fontes do usuário.
+- **Versão 9 (Etapa 6.6, a da 1.0.0):** sobreposições e fontes do usuário.
+- **Versão 10 (Etapa 9.10, atual):** efeitos por clipe, transições novas, legendas animadas, vídeos por cima e fotos.
 
-## Versão 9 (atual)
+## Versão 10 (atual)
+
+Exemplo completo: `tests/fixtures/projects/v10_reference.aceclip`. **Pode ser ajustada até sair um instalador com ela**; depois disso, qualquer mudança é a versão 11. Acrescenta à v9 (todos obrigatórios):
+
+| Onde | Campo | Significado e limites | Neutro |
+|---|---|---|---|
+| mídia, `video` | `still` | foto: `duration` da mídia é a combinada, não a do arquivo | `false` |
+| clipe (vídeo) | `effects` | lista em ordem, no máximo um de cada `kind`: `shake`, `glitch`, `vhs`, `blur`, `vignette`, `lut`. `amount`: valor animável, 0 a 100. `speed`: 10 a 400 (%). `file`: `{"path", "relative_path"}` de um `.cube`, só em `lut` (`null` nos outros) | `[]` |
+| `transition_out.kind` | | aceita também `whip`, `spin`, `glitch`, `rgb_split`, `light`, `distort`. `direction` vale em `wipe`, `slide`, `whip`, `spin` e `light`; os outros gravam `left` | |
+| `caption_style` | `animation` | `none`, `word_by_word`, `bounce`, `beat`, `shake`, `zoom`, `typewriter` | `none` |
+| | `animation_speed`, `animation_intensity` | 25 a 400 (%); 0 a 100 | 100; 50 |
+| | `scale` | 50 a 200, % sobre `size` | 100 |
+| | `offset_y` | −50 a 50, % da altura da tela sobre `position` (positivo desce) | 0 |
+| | `spacing` | −10 a 50, % da altura da letra, entre as letras | 0 |
+| | `glow` | `#RRGGBB` do brilho de neon, ou `null` | `null` |
+| | `shadow` | 0 a 100, ou `null` = a sombra que cada `background` já tinha | `null` |
+| sobreposição | `kind` | aceita também `video` | |
+| sobreposição (`video`) | `media_id` | mídia do projeto, com vídeo (não pode ser removida enquanto usada) | `null` |
+| | `source_in` | fração, em segundos do arquivo, antes do fim dele | 0 |
+| | `loop` | repete até `end` | `false` |
+| | `blend` | `normal` ou `screen` (soma a luz: o fundo preto some) | `normal` |
+| | `fill` | cobre a tela, sem `position` nem `size` | `false` |
+
+- `effects` em clipe de áudio e campos de vídeo em imagem ou texto só aceitam o valor neutro.
+- **Exportação:** nada disto é desenhado ainda. Um projeto que use algum destes recursos é recusado ao exportar, com o nome do que falta (`app/application/use_cases/not_rendered.py`); cada etapa de 9.11 a 9.14 tira o seu item. Nenhuma tela do app grava esses valores por enquanto.
+
+Migração v9→v10: acrescenta os valores neutros (nada muda no vídeo); um v9 que já tenha um desses campos é recusado. Antes de regravar um v9, o original é copiado para `<nome>.v9-backup.aceclip`. A 1.0.0 recusa um v10 pedindo atualização.
+
+## Versão 9 (antiga, só leitura)
 
 Exemplo completo: `tests/fixtures/projects/v9_reference.aceclip`. Acrescenta à v8:
 
@@ -155,7 +184,7 @@ Exemplo (é o arquivo de referência `tests/fixtures/projects/v1_reference.acecl
 - `open()` devolve `LoadedProject(project, source_version, migrated)`. `load()` devolve só o projeto.
 - Migração ausente na cadeia → `UnsupportedProjectVersionError` ("não podem mais ser abertos"). Dado inesperado durante a migração → `ProjectFormatError` indicando as versões. Migração que não atualiza `format_version` → `RuntimeError` (bug do AceClip, não do arquivo).
 - Não há conversão para versões **anteriores** (downgrade).
-- **Backup antes de sobrescrever (Etapa 1.4, implementado):** ao salvar um projeto migrado **sobre o arquivo original**, `ProjectUseCases` primeiro copia o original para `<nome>.v<versão>-backup.aceclip` (ou `-2`, `-3`... sem nunca sobrescrever backups). Se o backup falhar, o original não é sobrescrito. "Salvar como" em outro arquivo não faz backup (o original fica intacto). O backup é feito uma vez por abertura.
+- **Backup antes de sobrescrever (Etapa 1.4, implementado):** ao salvar um projeto migrado **sobre o arquivo original**, `ProjectUseCases` primeiro copia o original para `<nome>.v<versão>-backup.aceclip` (ou `-2`, `-3`... sem nunca sobrescrever backups). Se o backup falhar, o original não é sobrescrito. "Salvar como" em outro arquivo não faz backup (o original fica intacto). O backup é feito uma vez por abertura. Vale também para uma cópia de recuperação deixada por um AceClip anterior.
 
 ### Como adicionar uma versão do formato
 1. Criar `schema_v{N+1}.py` com o novo esquema; manter os anteriores.

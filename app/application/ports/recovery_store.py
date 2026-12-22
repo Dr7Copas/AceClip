@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Protocol
 
+from app.application.ports.project_store import LoadedProjectFile
 from app.domain.project import AceClipProject
 from app.domain.recovery import RecoveryEntry, RecoverySnapshot
 
@@ -22,7 +23,7 @@ class RecoveryStore(Protocol):
 
     def leftovers(self) -> list[RecoveryEntry]: ...
 
-    def load(self, entry: RecoveryEntry) -> AceClipProject:
+    def load(self, entry: RecoveryEntry) -> LoadedProjectFile:
         """Levanta ``RecoveryError``."""
         ...
 

@@ -2,6 +2,7 @@
 (fonte, tamanho, posição, cores, fundo, maiúsculas). Só monta um ``CaptionStyle``."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtWidgets import (
@@ -131,6 +132,7 @@ class CaptionStyleDialog(QDialog):
 
     def show_style(self, style: CaptionStyle) -> None:
         self._filling = True
+        self._shown = style  # os campos sem controle nesta janela vêm daqui
         key = font_key(style.font, style.font_path)
         select_data(self.font_combo, key, lambda _k: f"{style.font} (arquivo)")
         select_data(self.size_combo, style.size)
@@ -144,15 +146,16 @@ class CaptionStyleDialog(QDialog):
 
     def style(self) -> CaptionStyle:
         family, path = font_choice(self.font_combo.currentData())
-        return CaptionStyle(
-            family,
-            CaptionSize(self.size_combo.currentData()),
-            CaptionPosition(self.position_combo.currentData()),
-            self.color_combo.currentData(),
-            self.highlight_combo.currentData(),
-            CaptionBackground(self.background_combo.currentData()),
-            self.uppercase_check.isChecked(),
-            path,
+        return replace(
+            self._shown,
+            font=family,
+            size=CaptionSize(self.size_combo.currentData()),
+            position=CaptionPosition(self.position_combo.currentData()),
+            text_color=self.color_combo.currentData(),
+            highlight=self.highlight_combo.currentData(),
+            background=CaptionBackground(self.background_combo.currentData()),
+            uppercase=self.uppercase_check.isChecked(),
+            font_path=path,
         )
 
     def _on_preset(self, index: int) -> None:

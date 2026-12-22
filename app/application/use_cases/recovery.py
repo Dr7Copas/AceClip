@@ -69,11 +69,15 @@ class AutoRecovery:
 
     def recover(self, entry: RecoveryEntry) -> bool:
         try:
-            project = self._store.load(entry)
+            loaded = self._store.load(entry)
         except RecoveryError as error:
             self._prompts.show_error("Recuperar projeto", str(error))
             return False
-        if not self._workspace.restore(project, entry.original, entry.pending_backup_version):
+        pending = entry.pending_backup_version
+        if pending is None and loaded.migrated and entry.original_saved_at is not None:
+            # cópia de um AceClip anterior: salvar agora troca o formato do arquivo do usuário
+            pending = loaded.source_version
+        if not self._workspace.restore(loaded.project, entry.original, pending):
             return False
         # a cópia nova (desta sessão) existe antes de a antiga sair
         copy = self.snapshot()

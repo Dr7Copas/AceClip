@@ -143,6 +143,34 @@ def test_recovered_old_format_project_still_backs_up_before_overwriting(tmp_path
     assert (tmp_path / "antigo.v8-backup.aceclip").read_bytes() == before
 
 
+def test_a_copy_left_by_an_older_aceclip_backs_up_the_original(tmp_path, prompts):
+    """A 1.0.0 (formato 9) caiu, o usuário atualizou o app e recuperou: ela não marcou backup,
+    porque para ela o 9 era o formato atual."""
+    original = tmp_path / "jogo.aceclip"
+    shutil.copyfile(FIXTURES / "v9_reference.aceclip", original)
+    before = original.read_bytes()
+    rec = tmp_path / "rec"
+    rec.mkdir()
+    shutil.copyfile(original, rec / "1-abc.aceclip")
+    meta = {"pid": 1, "started": 1.0, "written_at": 2.0, "name": "jogo",
+            "original": str(original), "pending_backup_version": None}  # fmt: skip
+    (rec / "1-abc.json").write_text(json.dumps(meta), encoding="utf-8")
+    (entry,) = FileRecoveryStore(rec, alive=dead).leftovers()
+    workspace = Workspace(ProjectUseCases(JsonProjectRepository()), prompts)
+    assert AutoRecovery(workspace, FileRecoveryStore(rec), prompts).recover(entry)
+    assert workspace.document.pending_backup_version == 9
+    assert workspace.save()
+    assert (tmp_path / "jogo.v9-backup.aceclip").read_bytes() == before
+
+    original.unlink()  # sem o arquivo antigo não há o que guardar
+    (rec / "1-abc.json").write_text(json.dumps(meta), encoding="utf-8")
+    shutil.copyfile(FIXTURES / "v9_reference.aceclip", rec / "1-abc.aceclip")
+    entry = next(e for e in FileRecoveryStore(rec, alive=dead).leftovers() if e.key == "1-abc")
+    other = Workspace(ProjectUseCases(JsonProjectRepository()), prompts)
+    assert AutoRecovery(other, FileRecoveryStore(rec), prompts).recover(entry)
+    assert other.document.pending_backup_version is None
+
+
 def test_a_failed_write_is_tried_again_without_a_new_edit(setup):
     workspace, _store, auto, folder = setup
     workspace.new_project("Live", FrameRate.FPS_30, Resolution.FULL_HD)

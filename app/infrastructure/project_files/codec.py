@@ -26,9 +26,9 @@ from app.infrastructure.project_files.errors import (
     UnsupportedProjectVersionError,
 )
 from app.infrastructure.project_files.schema_v1 import FORMAT_NAME
-from app.infrastructure.project_files.schema_v9 import FORMAT_VERSION_9, ProjectDocumentV9
+from app.infrastructure.project_files.schema_v10 import FORMAT_VERSION_10, ProjectDocumentV10
 
-CURRENT_FORMAT_VERSION = FORMAT_VERSION_9
+CURRENT_FORMAT_VERSION = FORMAT_VERSION_10
 MAX_ERRORS_IN_MESSAGE = 5
 
 
@@ -53,7 +53,7 @@ def project_to_document(project: AceClipProject, base_dir: Path | None = None) -
             "height": project.resolution.height,
         },
         "media": [media_to_document(source, base_dir) for source in project.media],
-        "timeline": timeline_to_document(project.timeline),
+        "timeline": timeline_to_document(project.timeline, base_dir),
         "markers": [
             {
                 "marker_id": marker.marker_id,
@@ -77,7 +77,7 @@ def project_to_document(project: AceClipProject, base_dir: Path | None = None) -
             }
             for caption in project.captions
         ],
-        "beat_corrections": [],  # o recurso saiu na 9.2; o campo é da versão 9 do formato
+        "beat_corrections": [],  # o recurso saiu na 9.2; o campo continua no formato
         "caption_style": caption_style_to_document(project.caption_style, base_dir),
         "overlays": [overlay_to_document(o, base_dir) for o in project.overlays],
     }
@@ -121,7 +121,7 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
         )
 
     try:
-        document = ProjectDocumentV9.model_validate(data)
+        document = ProjectDocumentV10.model_validate(data)
     except ValidationError as error:
         raise ProjectFormatError(_describe_validation_error(error), path) from error
 
@@ -135,7 +135,7 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
             frame_rate=FrameRate(document.frame_rate.numerator, document.frame_rate.denominator),
             resolution=Resolution(document.resolution.width, document.resolution.height),
             media=tuple(document_to_media(item, base_dir) for item in document.media),
-            timeline=document_to_timeline(document.timeline),
+            timeline=document_to_timeline(document.timeline, base_dir),
             markers=tuple(Marker(m.marker_id, m.frame, m.label, m.color) for m in document.markers),
             captions=tuple(
                 Caption(

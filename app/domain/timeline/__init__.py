@@ -19,6 +19,7 @@ from app.domain.timeline.adjustments import (
     validate_speed,
 )
 from app.domain.timeline.canvas import cover_clips, fill_canvas
+from app.domain.timeline.effects import ClipEffect, EffectKind
 from app.domain.timeline.model import (
     Clip,
     Timeline,
@@ -60,7 +61,9 @@ __all__ = [
     "ZOOM_RANGE",
     "AnimatedValue",
     "Clip",
+    "ClipEffect",
     "Direction",
+    "EffectKind",
     "Interpolation",
     "Keyframe",
     "Timeline",

@@ -3,15 +3,22 @@ pontos da tela (com margem), e não acompanha os clipes quando eles mudam de lug
 
 Imagem: arquivo do usuário, referenciado onde está; a altura é ``size`` % do lado menor da
 tela. Texto: ``size`` % do lado menor é a altura da letra; fonte pelo nome (do AceClip ou
-do Windows) ou um arquivo de fonte do usuário (``font_path``)."""
+do Windows) ou um arquivo de fonte do usuário (``font_path``).
+
+Vídeo (formato v10; a exportação entra na 9.13): uma mídia do projeto, sem som, a partir de
+``source_in``; ``loop`` repete até o fim e ``fill`` cobre a tela inteira."""
 
 import re
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from fractions import Fraction
 from pathlib import Path
 
 from app.domain.errors import DomainValidationError
+from app.domain.media import MediaSource
+from app.domain.timing import exact_seconds
 
 IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".webp"})
 MAX_OVERLAY_TEXT = 200
@@ -21,6 +28,12 @@ _COLOR = re.compile(r"#[0-9A-F]{6}")
 class OverlayKind(StrEnum):
     IMAGE = "image"
     TEXT = "text"
+    VIDEO = "video"
+
+
+class OverlayBlend(StrEnum):
+    NORMAL = "normal"  # por cima (respeita a transparência do arquivo)
+    SCREEN = "screen"  # soma a luz: o fundo preto some
 
 
 class OverlayPosition(StrEnum):
@@ -63,6 +76,12 @@ class Overlay:
     font: str = "Anton"
     font_path: Path | None = None  # fonte do usuário (o arquivo precisa existir ao exportar)
     color: str = "#FFFFFF"
+    # só vídeo
+    media_id: str | None = None
+    source_in: Fraction = Fraction(0)  # segundos do arquivo
+    loop: bool = False
+    blend: OverlayBlend = OverlayBlend.NORMAL
+    fill: bool = False  # cobre a tela, sem ``position`` nem ``size``
 
     def __post_init__(self) -> None:
         try:
@@ -82,13 +101,14 @@ class Overlay:
                 raise DomainValidationError(f"Valor inválido em {name}: {value!r}")
         if isinstance(self.end, bool) or not isinstance(self.end, int) or self.end <= self.start:
             raise DomainValidationError("A sobreposição precisa durar pelo menos um quadro")
+        self._check_video()
         if self.kind is OverlayKind.IMAGE:
             if (
                 not isinstance(self.image, Path)
                 or self.image.suffix.lower() not in IMAGE_EXTENSIONS
             ):
                 raise DomainValidationError("Imagem de sobreposição: use PNG, JPG ou WebP")
-        else:
+        elif self.kind is OverlayKind.TEXT:
             text = self.text.strip() if isinstance(self.text, str) else ""
             if not text:
                 raise DomainValidationError("O texto da sobreposição está vazio")
@@ -103,17 +123,45 @@ class Overlay:
                 raise DomainValidationError(f"Cor inválida: {self.color!r} (use #RRGGBB)")
             object.__setattr__(self, "color", self.color.upper())
 
+    def _check_video(self) -> None:
+        if not isinstance(self.blend, OverlayBlend) or not (
+            isinstance(self.loop, bool) and isinstance(self.fill, bool)
+        ):
+            raise DomainValidationError("Opções de vídeo por cima inválidas")
+        object.__setattr__(self, "source_in", exact_seconds(self.source_in, "source_in"))
+        if self.kind is OverlayKind.VIDEO:
+            try:
+                object.__setattr__(self, "media_id", str(uuid.UUID(self.media_id)))
+            except (ValueError, TypeError, AttributeError) as error:
+                raise DomainValidationError("Vídeo por cima sem a mídia") from error
+        elif (self.media_id, self.source_in, self.loop, self.blend, self.fill) != (
+            None, Fraction(0), False, OverlayBlend.NORMAL, False,
+        ):  # fmt: skip
+            raise DomainValidationError("Mídia, repetição e mistura são de vídeo por cima")
+
     @property
     def name(self) -> str:
+        if self.kind is OverlayKind.VIDEO:
+            return "vídeo"  # o nome do arquivo está na mídia do projeto
         if self.kind is OverlayKind.IMAGE and self.image is not None:
             return self.image.name
         return self.text.replace("\n", " ")
 
 
-def checked_overlays(overlays: tuple[Overlay, ...]) -> tuple[Overlay, ...]:
+def checked_overlays(
+    overlays: tuple[Overlay, ...], media: Mapping[str, MediaSource]
+) -> tuple[Overlay, ...]:
     """A ordem é a de empilhamento: a última fica por cima das outras."""
     if not all(isinstance(o, Overlay) for o in overlays):
         raise DomainValidationError("Sobreposição inválida")
     if len({o.overlay_id for o in overlays}) != len(overlays):
         raise DomainValidationError("Sobreposições repetidas")
+    for overlay in overlays:
+        if overlay.kind is not OverlayKind.VIDEO:
+            continue
+        source = media.get(overlay.media_id)
+        if source is None or source.info.video is None:
+            raise DomainValidationError("Vídeo por cima de uma mídia que não está no projeto")
+        if overlay.source_in >= source.info.duration:
+            raise DomainValidationError(f"O vídeo por cima passa do fim de {source.display_name}")
     return tuple(overlays)

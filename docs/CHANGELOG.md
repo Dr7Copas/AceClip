@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.10 (Formato novo do projeto)
+- O projeto passa a ser gravado no **formato 10**, pronto para guardar efeitos por clipe, transições novas, legendas animadas, vídeos por cima e fotos. **Nada disso aparece no app ainda**: cada recurso chega na sua etapa (9.11 a 9.14).
+- Projetos antigos abrem iguais. Ao salvar por cima, o arquivo antigo fica guardado como `<nome>.v9-backup.aceclip`. O AceClip 1.0.0 não abre projetos salvos no formato novo e avisa que é preciso atualizar.
+- Corrigido: um projeto recuperado de uma queda da versão anterior era salvo no formato novo sem guardar a cópia do arquivo antigo.
+
 ### Fase 9 — Etapa 9.9 (Efeitos durante o play)
 - Cor, zoom, tremida, fades, transições, legendas com estilo, textos e imagens por cima agora aparecem **com o vídeo tocando**. O AceClip prepara em segundo plano os próximos 30 segundos; enquanto um trecho não fica pronto, aparece o vídeo original, e o play nunca espera.
 - Caixa **Efeitos ao tocar** no preview, para desligar num computador lento. O vídeo exportado não muda.

@@ -384,6 +384,13 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - Medido: 2 h de gravação real lidas em 17 s na primeira vez; em 3 h simuladas, 2.078 cortes montados em 0,25 s. Exportação real com 30 cortes: clarão e bip a menos de 50 ms um do outro, sem acumular.
 - Limites: a prévia mostra os trechos, mas não toca o resultado antes de aplicar; tocando, o preview pode engasgar em cortes muito próximos; com o corte guiado pelo microfone, o som do jogo pula em cada emenda; uma legenda que atravessa um corte aparece como dois itens na lista. Sem barra de porcentagem na leitura do áudio.
 
+## Formato v10 (Fase 9.10)
+- `domain/timeline/effects.py`: `ClipEffect` e `EffectKind`; `Clip.effects`. `CaptionAnimation` e os campos novos em `CaptionStyle`; `OverlayKind.VIDEO` e `OverlayBlend`; `VideoStreamInfo.still`. `checked_overlays` recebe as mídias do projeto e confere a do vídeo por cima.
+- `infrastructure/project_files/`: `schema_v10.py`, migração v9→v10, e `file_refs.py` (caminho absoluto e relativo de arquivos do usuário, comum a fontes, imagens e `.cube`).
+- `application/use_cases/not_rendered.py`: lista do que a exportação ainda recusa. Uma etapa que passa a desenhar um recurso tira o item dali.
+- As janelas atuais não mostram os campos novos, mas os preservam ao editar.
+- `RecoveryStore.load` devolve também a versão de origem: uma cópia de um AceClip anterior pede o backup ao salvar.
+
 ## Efeitos com o vídeo tocando (Fase 9.9)
 - `use_cases/effect_preview.py`: `effect_chunks` acha onde o player difere da exportação (`looks_different` e `fades_at`, a mesma regra do quadro pausado, mais transições, legendas e sobreposições), junta respiros de até 2,5 s e divide em pedaços de até 4 s sem partir transições. `chunk_plan` dá o plano do pedaço, contado do começo dele: empurrar o clipe não refaz nada.
 - `infrastructure/ffmpeg/preview_render.py`: o grafo da exportação com 640 px no lado menor (com 540, um vídeo que não informa o padrão de cor mudaria de cor na troca: 33 de 255 na tela, contra 3), sem som, em H.264 rápido, com prioridade baixa. Cache em `preview_effects` pelo conteúdo, com limite próprio de 512 MB aplicado durante o uso.

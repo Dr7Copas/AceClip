@@ -18,6 +18,7 @@ from app.domain.captions.placement import (
 from app.domain.captions.style import (
     CAPTION_FONTS,
     DEFAULT_CAPTION_STYLE,
+    CaptionAnimation,
     CaptionBackground,
     CaptionPosition,
     CaptionSize,
@@ -30,6 +31,7 @@ __all__ = [
     "MAX_TEXT_LENGTH",
     "MIN_VISIBLE_MS",
     "Caption",
+    "CaptionAnimation",
     "CaptionBackground",
     "CaptionParams",
     "CaptionPosition",

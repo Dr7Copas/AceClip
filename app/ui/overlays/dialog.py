@@ -47,8 +47,9 @@ class OverlayDialog(QDialog):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        image = overlay.kind is OverlayKind.IMAGE
-        self.setWindowTitle("Imagem por cima" if image else "Texto por cima")
+        text = overlay.kind is OverlayKind.TEXT
+        kind = {OverlayKind.IMAGE: "Imagem", OverlayKind.VIDEO: "Vídeo"}.get(overlay.kind, "Texto")
+        self.setWindowTitle(f"{kind} por cima")
         self.setMinimumWidth(420)
         self._overlay, self._rate = overlay, rate
         form = QFormLayout(self)
@@ -60,10 +61,10 @@ class OverlayDialog(QDialog):
         self.color_combo = QComboBox()
         for name, value in (*TEXT_COLORS, ("Preto", "#000000")):
             self.color_combo.addItem(name, value)
-        if image:
+        if not text:
             name = QLabel(overlay.name)
-            name.setToolTip(str(overlay.image))
-            form.addRow("Imagem", name)
+            name.setToolTip(str(overlay.image or ""))
+            form.addRow(kind, name)
         else:
             form.addRow("Texto", self.text_edit)
             form.addRow("Fonte", self.font_combo)
@@ -88,7 +89,7 @@ class OverlayDialog(QDialog):
         form.addRow("Começa em (s)", self.start_spin)
         form.addRow("Termina em (s)", self.end_spin)
         form.addRow("Posição", self.position_combo)
-        form.addRow("Altura" if image else "Tamanho da letra", self.size_spin)
+        form.addRow("Tamanho da letra" if text else "Altura", self.size_spin)
         form.addRow("Opacidade", self.opacity_spin)
         note = QLabel(NOTE)
         note.setStyleSheet(MUTED_STYLE)

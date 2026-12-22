@@ -16,6 +16,11 @@ from app.domain.errors import DomainValidationError
 CAPTION_FONTS = ("Anton", "Impact", "Arial Black", "Segoe UI Black", "Bahnschrift")
 DEFAULT_FONT = "Anton"
 GOLD = "#F2A81D"
+SCALE_RANGE = (50, 200)  # % sobre ``size``
+OFFSET_RANGE = (-50, 50)  # % da altura da tela sobre ``position`` (positivo desce)
+SPACING_RANGE = (-10, 50)  # % da altura da letra, entre as letras
+CAPTION_SPEED_RANGE = (25, 400)  # % do ritmo normal
+PERCENT_RANGE = (0, 100)
 _COLOR = re.compile(r"#[0-9A-F]{6}")
 
 
@@ -37,6 +42,18 @@ class CaptionBackground(StrEnum):
     NONE = "none"  # só uma sombra leve
 
 
+class CaptionAnimation(StrEnum):
+    """Movimento das legendas (formato v10; a exportação entra na 9.12)."""
+
+    NONE = "none"
+    WORD_BY_WORD = "word_by_word"
+    BOUNCE = "bounce"
+    BEAT = "beat"
+    SHAKE = "shake"
+    ZOOM = "zoom"
+    TYPEWRITER = "typewriter"
+
+
 @dataclass(frozen=True)
 class CaptionStyle:
     font: str = DEFAULT_FONT
@@ -49,6 +66,14 @@ class CaptionStyle:
     # fonte do usuário (Etapa 6.6): ``font`` é a família lida do arquivo, que precisa existir
     # ao exportar; None = uma de ``CAPTION_FONTS``
     font_path: Path | None = None
+    animation: CaptionAnimation = CaptionAnimation.NONE
+    animation_speed: int = 100
+    animation_intensity: int = 50
+    scale: int = 100
+    offset_y: int = 0
+    spacing: int = 0
+    glow: str | None = None  # brilho de neon em volta das letras; None = sem brilho
+    shadow: int | None = None  # %; None = a sombra de cada ``background``, como até a v9
 
     def __post_init__(self) -> None:
         if self.font_path is None:
@@ -64,6 +89,7 @@ class CaptionStyle:
             ("size", CaptionSize),
             ("position", CaptionPosition),
             ("background", CaptionBackground),
+            ("animation", CaptionAnimation),
         ):
             if not isinstance(getattr(self, name), kind):
                 raise DomainValidationError(f"Valor inválido em {name}: {getattr(self, name)!r}")
@@ -72,6 +98,21 @@ class CaptionStyle:
             object.__setattr__(self, "highlight", _color(self.highlight))
         if not isinstance(self.uppercase, bool):
             raise DomainValidationError("uppercase precisa ser verdadeiro ou falso")
+        if self.glow is not None:
+            object.__setattr__(self, "glow", _color(self.glow))
+        for name, (low, high) in (
+            ("animation_speed", CAPTION_SPEED_RANGE),
+            ("animation_intensity", PERCENT_RANGE),
+            ("scale", SCALE_RANGE),
+            ("offset_y", OFFSET_RANGE),
+            ("spacing", SPACING_RANGE),
+            ("shadow", PERCENT_RANGE),
+        ):
+            value = getattr(self, name)
+            if name == "shadow" and value is None:
+                continue
+            if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+                raise DomainValidationError(f"Valor inválido em {name}: {value!r}")
 
 
 def _color(value: object) -> str:

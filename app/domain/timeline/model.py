@@ -31,6 +31,7 @@ from app.domain.timeline.adjustments import (
     Transition,
     validate_speed,
 )
+from app.domain.timeline.effects import ClipEffect, checked_effects
 from app.domain.timing import exact_seconds, frames_to_seconds
 
 
@@ -64,6 +65,7 @@ class Clip:
     fade_in: int = field(default=0, kw_only=True)  # quadros
     fade_out: int = field(default=0, kw_only=True)
     transition_out: Transition | None = field(default=None, kw_only=True)  # só vídeo
+    effects: tuple[ClipEffect, ...] = field(default=(), kw_only=True)  # só vídeo, em ordem
 
     def __post_init__(self) -> None:
         for field_name in ("clip_id", "media_id"):
@@ -97,6 +99,7 @@ class Clip:
         self.zoom.require_range("Zoom", ZOOM_RANGE)
         self.focus_x.require_range("Foco horizontal", FOCUS_RANGE)
         self.focus_y.require_range("Foco vertical", FOCUS_RANGE)
+        object.__setattr__(self, "effects", checked_effects(self.effects))
         colors = (self.brightness, self.contrast, self.saturation)
         if self.kind is TrackKind.VIDEO and self.volume != DEFAULT_VOLUME:
             raise TimelineError("Volume é ajuste de clipe de áudio")
@@ -104,8 +107,11 @@ class Clip:
             any(color != NEUTRAL_COLOR for color in colors)
             or self.transition_out is not None
             or self.framed
+            or self.effects
         ):
-            raise TimelineError("Cor, enquadramento e transição são ajustes de clipe de vídeo")
+            raise TimelineError(
+                "Cor, enquadramento, transição e efeitos são ajustes de clipe de vídeo"
+            )
         if self.transition_out is not None and not isinstance(self.transition_out, Transition):
             raise TimelineError("Transição inválida")
 

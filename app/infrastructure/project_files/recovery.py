@@ -24,7 +24,11 @@ from app.domain.recovery import RecoveryEntry, RecoveryError, RecoverySnapshot
 from app.infrastructure.filesystem.atomic_write import atomic_write_bytes
 from app.infrastructure.filesystem.leftovers import pid_alive
 from app.infrastructure.project_files.errors import ProjectStorageError
-from app.infrastructure.project_files.repository import JsonProjectRepository, encode_project
+from app.infrastructure.project_files.repository import (
+    JsonProjectRepository,
+    LoadedProject,
+    encode_project,
+)
 
 RECOVERY_FOLDER = "recuperacao"
 
@@ -111,13 +115,13 @@ class FileRecoveryStore:
                     _logger.warning("Cópia de recuperação ilegível (%s): %s", meta_file, error)
         return sorted(found, key=lambda entry: entry.written_at, reverse=True)
 
-    def load(self, entry: RecoveryEntry) -> AceClipProject:
+    def load(self, entry: RecoveryEntry) -> LoadedProject:
         path = self._project_file(entry.key)
         try:
             raw = path.read_bytes()
             # o original é a base dos caminhos relativos (não a pasta de recuperação)
             location = entry.original or path
-            return self._repository.decode(raw, location).project
+            return self._repository.decode(raw, location)
         except (OSError, ProjectStorageError) as error:
             raise RecoveryError(f"Não foi possível ler a cópia de recuperação: {error}") from error
 

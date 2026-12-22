@@ -29,6 +29,7 @@ class VideoStreamInfo:
     frame_rate: FrameRate | None = None  # média; None se o arquivo não informar
     variable_frame_rate: bool = False
     rotation: int = 0  # graus, 0/90/180/270
+    still: bool = False  # foto (formato v10): um quadro só; ``duration`` é a combinada
 
     def __post_init__(self) -> None:
         _require_index(self.index)
@@ -39,6 +40,8 @@ class VideoStreamInfo:
             raise DomainValidationError("frame_rate precisa ser FrameRate ou None")
         if isinstance(self.rotation, bool) or not isinstance(self.rotation, int):
             raise DomainValidationError(f"rotation precisa ser inteiro: {self.rotation!r}")
+        if not isinstance(self.still, bool):
+            raise DomainValidationError("still precisa ser verdadeiro ou falso")
         normalized = self.rotation % 360
         if normalized not in ROTATIONS:
             raise DomainValidationError(f"rotation precisa ser múltiplo de 90: {self.rotation}")

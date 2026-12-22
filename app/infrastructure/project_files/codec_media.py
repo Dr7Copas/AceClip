@@ -16,7 +16,9 @@ from app.domain.media import (
 from app.domain.timeline import (
     AnimatedValue,
     Clip,
+    ClipEffect,
     Direction,
+    EffectKind,
     Interpolation,
     Keyframe,
     Timeline,
@@ -25,9 +27,10 @@ from app.domain.timeline import (
     Transition,
     TransitionKind,
 )
-from app.infrastructure.project_files.schema_v2 import FractionV2, MediaV2
+from app.infrastructure.project_files.file_refs import file_ref, relative_path, resolve_file
+from app.infrastructure.project_files.schema_v2 import FractionV2
 from app.infrastructure.project_files.schema_v3 import AnimatedValueV3
-from app.infrastructure.project_files.schema_v7 import TimelineV7, TransitionV7
+from app.infrastructure.project_files.schema_v10 import MediaV10, TimelineV10, TransitionV10
 
 
 def media_to_document(source: MediaSource, base_dir: Path | None) -> dict[str, Any]:
@@ -36,7 +39,7 @@ def media_to_document(source: MediaSource, base_dir: Path | None) -> dict[str, A
     return {
         "media_id": source.media_id,
         "path": str(source.path),
-        "relative_path": _relative_path(source.path, base_dir),
+        "relative_path": relative_path(source.path, base_dir),
         "size_bytes": source.fingerprint.size_bytes,
         "modified_ns": source.fingerprint.modified_ns,
         "duration": _fraction(info.duration),
@@ -55,6 +58,7 @@ def media_to_document(source: MediaSource, base_dir: Path | None) -> dict[str, A
             },
             "variable_frame_rate": video.variable_frame_rate,
             "rotation": video.rotation,
+            "still": video.still,
         },
         "audio": [
             {
@@ -69,7 +73,7 @@ def media_to_document(source: MediaSource, base_dir: Path | None) -> dict[str, A
     }
 
 
-def document_to_media(document: MediaV2, base_dir: Path | None) -> MediaSource:
+def document_to_media(document: MediaV10, base_dir: Path | None) -> MediaSource:
     video = document.video
     info = MediaInfo(
         _to_fraction(document.duration),
@@ -85,6 +89,7 @@ def document_to_media(document: MediaV2, base_dir: Path | None) -> MediaSource:
             else FrameRate(video.frame_rate.numerator, video.frame_rate.denominator),
             video.variable_frame_rate,
             video.rotation,
+            video.still,
         ),
         tuple(
             AudioStreamInfo(a.index, a.codec_name, a.sample_rate, a.channels, a.title)
@@ -99,7 +104,7 @@ def document_to_media(document: MediaV2, base_dir: Path | None) -> MediaSource:
     )
 
 
-def timeline_to_document(timeline: Timeline) -> dict[str, Any]:
+def timeline_to_document(timeline: Timeline, base_dir: Path | None) -> dict[str, Any]:
     return {
         "tracks": [
             {
@@ -108,14 +113,14 @@ def timeline_to_document(timeline: Timeline) -> dict[str, Any]:
                 "muted": track.muted,
                 "hidden": track.hidden,
                 "locked": track.locked,
-                "clips": [_clip_to_document(clip) for clip in track.clips],
+                "clips": [_clip_to_document(clip, base_dir) for clip in track.clips],
             }
             for track in timeline.tracks
         ]
     }
 
 
-def _clip_to_document(clip: Clip) -> dict[str, Any]:
+def _clip_to_document(clip: Clip, base_dir: Path | None) -> dict[str, Any]:
     transition = clip.transition_out
     return {
         "clip_id": clip.clip_id,
@@ -142,6 +147,15 @@ def _clip_to_document(clip: Clip) -> dict[str, Any]:
             "duration": transition.duration,
             "direction": transition.direction.value,
         },
+        "effects": [
+            {
+                "kind": effect.kind.value,
+                "amount": _animated_to_document(effect.amount),
+                "speed": effect.speed,
+                "file": file_ref(effect.file, base_dir),
+            }
+            for effect in clip.effects
+        ],
     }
 
 
@@ -155,7 +169,7 @@ def _animated_to_document(value: AnimatedValue) -> dict[str, Any]:
     }
 
 
-def document_to_timeline(document: TimelineV7) -> Timeline:
+def document_to_timeline(document: TimelineV10, base_dir: Path | None) -> Timeline:
     tracks = []
     for track in document.tracks:
         kind = TrackKind(track.kind)
@@ -180,6 +194,15 @@ def document_to_timeline(document: TimelineV7) -> Timeline:
                 fade_in=c.fade_in,
                 fade_out=c.fade_out,
                 transition_out=_to_transition(c.transition_out),
+                effects=tuple(
+                    ClipEffect(
+                        EffectKind(e.kind),
+                        _to_animated(e.amount),
+                        e.speed,
+                        resolve_file(e.file, base_dir),
+                    )
+                    for e in c.effects
+                ),
             )
             for c in track.clips
         )
@@ -197,7 +220,7 @@ def _to_animated(value: AnimatedValueV3) -> AnimatedValue:
     )
 
 
-def _to_transition(value: TransitionV7 | None) -> Transition | None:
+def _to_transition(value: TransitionV10 | None) -> Transition | None:
     if value is None:
         return None
     return Transition(TransitionKind(value.kind), value.duration, Direction(value.direction))
@@ -211,16 +234,7 @@ def _to_fraction(value: FractionV2) -> Fraction:
     return Fraction(value.numerator, value.denominator)
 
 
-def _relative_path(path: Path, base_dir: Path | None) -> str | None:
-    if base_dir is None:
-        return None
-    try:
-        return Path(os.path.relpath(path, base_dir)).as_posix()
-    except ValueError:  # outra unidade de disco
-        return None
-
-
-def _resolve_path(document: MediaV2, base_dir: Path | None) -> Path:
+def _resolve_path(document: MediaV10, base_dir: Path | None) -> Path:
     """O caminho gravado; se o arquivo sumiu (pasta movida), tenta o relativo ao projeto,
     aceito só se o tamanho bater."""
     absolute = Path(document.path)

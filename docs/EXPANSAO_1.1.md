@@ -84,7 +84,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | Etapa | Entrega |
 |---|---|
 | 9.9 ✅ | **Preview que mostra os efeitos tocando** (trechos preparados em segundo plano) |
-| 9.10 | Formato v10 com migração: efeitos por clipe, LUT, vídeos por cima, transições novas e legendas animadas. A 1.0.0 não abrirá projetos salvos nele |
+| 9.10 ✅ | Formato v10 com migração: efeitos por clipe, LUT, vídeos por cima, transições novas, legendas animadas e fotos. Só o arquivo: os recursos chegam nas etapas seguintes. A 1.0.0 não abrirá projetos salvos nele |
 | 9.11 | Transições novas (chicote, giro, glitch, RGB, flash, luz, distorção) com amostra visual e aplicação em lote |
 | 9.12 | Legendas animadas: palavra por palavra, salto, batida, tremida, zoom, digitação, neon, mínima; tamanho, posição, sombra, espaçamento, velocidade e intensidade |
 | 9.13 | Efeitos: tremida, glitch, VHS, desfoque, vinheta, LUT `.cube`, vídeo transparente ou de fundo preto |

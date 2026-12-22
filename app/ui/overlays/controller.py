@@ -27,11 +27,12 @@ from app.ui.overlays.panel import OverlaysPanel
 
 AskOverlay = Callable[[Overlay, Fraction, list[FontChoice], QWidget], Overlay | None]
 EFFECT_SIZE = 45  # %: 486 px em 1080p, sem ampliar as imagens de 512 px
+KINDS = {OverlayKind.IMAGE: "Imagem", OverlayKind.TEXT: "Texto", OverlayKind.VIDEO: "Vídeo"}
 NO_PROJECT = "Abra ou crie um projeto para pôr imagens e textos por cima do vídeo."
 
 
 def describe(overlay: Overlay, rate: Fraction) -> str:
-    kind = "Imagem" if overlay.kind is OverlayKind.IMAGE else "Texto"
+    kind = KINDS[overlay.kind]
     start, end = float(overlay.start / rate), float(overlay.end / rate)
     text = f"{kind} · {overlay.name}  ·  {start:.1f}s – {end:.1f}s"
     if overlay.kind is OverlayKind.IMAGE and overlay.image and not overlay.image.is_file():

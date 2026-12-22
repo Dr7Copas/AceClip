@@ -116,7 +116,9 @@ class TransitionSection(QWidget):
         current = video.transition_out
         self._current = current
         kinds = [kind for _text, kind in TRANSITION_CHOICES]
-        self.kind.setCurrentIndex(kinds.index(current.kind if current else None))
+        known = current is None or current.kind in kinds
+        # um tipo fora da lista fica como está: o combo vazio não vira comando
+        self.kind.setCurrentIndex(kinds.index(current.kind if current else None) if known else -1)
         directions = [value for _text, value in DIRECTION_CHOICES]
         if current is not None:
             self.direction.setCurrentIndex(directions.index(current.direction))
@@ -124,7 +126,7 @@ class TransitionSection(QWidget):
         else:  # não herdar direção e duração do clipe mostrado antes
             self.direction.setCurrentIndex(0)
             self.length.setValue(DEFAULT_TRANSITION_SECONDS)
-        enabled = has_next and not track.locked
+        enabled = has_next and not track.locked and known
         self.kind.setEnabled(enabled)
         self.length.setEnabled(enabled)
         self.direction.setEnabled(enabled and current is not None and current.kind.directional)

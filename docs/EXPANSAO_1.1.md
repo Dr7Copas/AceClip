@@ -1,0 +1,107 @@
+# Expansão de efeitos e automações: auditoria, pesquisa e plano
+
+Feito em 2026-12-22, a partir do pedido do usuário. **Nada daqui está pronto por constar neste documento:** é o levantamento (Etapas 1 e 2 do pedido) e o plano. Nenhum recurso externo foi baixado.
+
+## 1. O que o AceClip já tem
+
+| Resultado pedido | Hoje | O que falta |
+|---|---|---|
+| Efeitos visuais (VFX) | Brilho, contraste, saturação, zoom e foco com keyframes | Tremida, giro, glitch, VHS, desfoque, LUT, vídeos por cima (fogo, fumaça, luz) |
+| Efeitos sonoros (SFX) | 4 sons gerados pelo app; o usuário soma os seus arquivos; ouvir antes de usar | Categorias, busca, favoritos, importar pasta, mais sons |
+| Transições | 9 tipos, duração, direção em 2 deles, aplicar em todos os cortes | Chicote, giro, glitch, RGB, vazamento de luz e outras; amostra visual |
+| Legendas animadas | Transcrição local com tempo por palavra, correção manual, palavra falada em destaque; fonte, 3 tamanhos, 3 posições, cores, contorno ou caixa | Animação (salto, batida, digitação...), tamanho e posição livres, sombra, espaçamento, estilos prontos salvos |
+| Importar recursos | Mídia em lote; sons, imagens e fontes na biblioteca | Pastas inteiras, duplicados, transparência, licença e origem |
+| Presets `.acepreset` | Não existe | Tudo |
+| Automações | Destaques de gameplay, legendas pela fala, transição em todos os cortes | Silêncios, volume da música, zoom, sons nos cortes, sugestões |
+| Registro de licenças | Avisos de terceiros do programa; catálogo de modelos com licença e SHA-256 | Registro por recurso importado |
+
+### Limites encontrados no código
+- **O preview tocando é aproximado:** transições aparecem como corte seco, e cor, zoom, enquadramento, fades de imagem, textos e imagens por cima só aparecem com o vídeo pausado ou na exportação. É a maior diferença para o CapCut e fica pior a cada efeito novo; por isso há uma etapa só para isso antes dos efeitos visuais.
+- **Apagar não fecha o espaço:** não há corte que puxe o resto da timeline. Sobreposições e marcadores são presos ao quadro da timeline e sairiam do lugar.
+- **A detecção de silêncio atual não serve direto:** usa -45 dB e 1,5 s fixos e só mede arquivos com uma faixa de áudio. Gravações com jogo e microfone separados ficam sem silêncios. O corte precisa de análise própria, sem mexer na do Gameplay.
+- **O volume para em 200% (cerca de +6 dB):** não basta para levantar uma voz muito baixa.
+- Um estilo de legenda por projeto, usado também pelo Gameplay: o padrão atual não pode mudar.
+- Atalhos ainda não são configuráveis, e fotos não entram como clipe na timeline.
+
+## 2. Fontes pesquisadas
+
+"Lido" = os termos do próprio site foram lidos. O resto não deve ser baixado nem empacotado antes de ler a licença.
+
+| Fonte | Situação | Pode vir dentro do AceClip? | Uso |
+|---|---|---|---|
+| [Sonniss GDC](https://sonniss.com/gdc-bundle-license/) | Lido: livre em vídeos, sem crédito; proibido treinar IA | **Não** (proíbe redistribuir como biblioteca) | O usuário baixa e importa |
+| [ProductionCrate](https://www.productioncrate.com/terms.html) | Lido: livre em vídeos; uso em plataformas de edição exige licença por escrito | **Não** | Não integrar; dúvida até para importar, confirmar com eles |
+| [Mister Horse](https://misterhorse.com/terms-of-use) | Lido: feito para o After Effects; proíbe redistribuir e extrair o conteúdo | **Não** | Só referência de comportamento |
+| [AEJuice](https://aejuice.com/terms-and-conditions/) | Lido: incluir em programas só com licença Business | **Não** | O usuário importa o que a licença dele permitir |
+| [Pixabay](https://pixabay.com/service/license-summary/) | Lido só o resumo: livre e sem crédito; proíbe distribuir o arquivo sozinho | **Não**, até ler os termos completos | O usuário importa |
+| [gl-transitions](https://github.com/gl-transitions/gl-transitions) e [xfade-easing](https://github.com/scriptituk/xfade-easing) | Lido na página: MIT (duas transições em BSD) | **Sim**, com o aviso de licença | Referência para transições nativas |
+| Freesound | FAQ lida: cada som tem a sua licença; baixar pede conta | Só os CC0, um a um | O usuário baixa |
+| Kenney (sons de interface, impacto, ficção) | A busca indica CC0; o site recusou a leitura automática | Provável; ler a licença no pacote antes | **Primeiro candidato** |
+| OpenGameArt (explosões, magia) | A busca indica CC0 em alguns; o site recusou a leitura | Caso a caso; imagens pequenas (cerca de 100 px em um deles) | Pouco útil em 1080p |
+| Mixkit | A página não mostra o texto da licença; resumos de terceiros dizem que não pode redistribuir | **Não**, até prova em contrário | O usuário importa |
+| ActionVFX, Motion Bro, StudioGlitch | Os sites recusaram a leitura automática | Desconhecido | Conferir à mão |
+| CINEPUNCH | O endereço informado leva a uma página de venda de domínio | Não | Descartado |
+| PhraseKit | O endereço informado é de um assistente de escrita ainda não lançado | Não se aplica | Descartado |
+| Filmit | `filmit.xyz` é uma produtora de vídeo; a ferramenta citada não foi identificada | Não se aplica | Falta o link certo |
+| Shikumake, Captions Gen | Não encontrados ou sem acesso | Desconhecido | Os estilos citados (Slam, Bounce, Eerie) serão criados do zero |
+| FX Master Premiere (do usuário) | Página do produto lida; formatos e termos não constam | **Não** (produto pago) | Importar a cópia do usuário, conforme os termos |
+
+**Conclusão:** quase todo pacote "grátis" permite usar em vídeos, mas proíbe vir dentro de um programa. O caminho é: (a) efeitos, transições, legendas e sons **criados pelo AceClip**; (b) um importador para o que o usuário baixar ou comprar; (c) poucos pacotes CC0 empacotados, com licença conferida. Nenhuma compra é recomendada por enquanto, e não há preços conferidos.
+
+### `.prfpset`
+Fontes secundárias descrevem XML, às vezes compactado com gzip, com efeitos, parâmetros e keyframes; existe um leitor aberto no projeto [FilmCraft](https://github.com/storytold/filmcraft/pull/2719) (licença não conferida: não copiar). A Adobe não documenta o formato. Sem um arquivo real não dá para prometer quantos convertem: os candidatos são posição, escala, rotação e opacidade. Depende de amostras do usuário.
+
+### Viabilidade no FFmpeg atual
+Uma execução de 1 s em 1080p com imagem gerada, neste PC, só para saber se os filtros existem e a ordem de grandeza. **Não mede qualidade visual nem um projeto real.**
+
+| Teste | Tempo |
+|---|---|
+| Transição básica (referência) | 0,4 s |
+| Tremida, LUT `.cube`, fundo preto somado (screen) | 0,2 a 0,5 s |
+| Glitch com RGB, giro, vídeo transparente por cima | 0,5 a 0,7 s |
+| Chicote com desfoque | 1,4 s |
+| Transição por expressão (forma livre) | 6,2 s, cerca de 15 vezes a básica |
+
+Decisão: transições nativas do `xfade` combinadas com filtros; expressões só em casos escolhidos. O FFmpeg do app já tem 58 transições nativas, e usamos 15 (contando as direções).
+
+## 3. Plano
+
+Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca automático ao importar; um passo de desfazer; resultado editável; mídia original intacta; teste com exportação real; Gameplay sem mudança.
+
+### Bloco A — Automações sem mudar o formato do projeto
+| Etapa | Entrega | Como será conferida |
+|---|---|---|
+| 9.3 | **Cortar silêncios** (limite, duração mínima, margem e faixa de áudio, com prévia dos cortes) e o corte que fecha o espaço | Exportar arquivo com uma faixa e com jogo + microfone; sincronia medida; música, trilhas travadas, sobreposições e marcadores no lugar certo |
+| 9.4 | **Cortes rápidos** (apagar à esquerda ou à direita do cursor, apagar fechando) e **atalhos definidos pelo usuário** | Teclas reais; conflitos de atalho recusados |
+| 9.5 | **Abaixar a música na fala** e nivelar a voz | Níveis medidos no arquivo exportado |
+| 9.6 | **Zoom automático e tremida** nos cortes ou falas fortes, com intensidade | Quadros exportados comparados; até a 9.9, só aparece pausado ou na exportação |
+| 9.7 | **Sons nos cortes** (regras e volume escolhidos) e mais sons gerados | Posição do som no arquivo exportado |
+| 9.8 | Instalador **1.1.0** com o Bloco A | Testes do executável e do instalador |
+
+### Bloco B — Preview e formato novo (uma só versão nova do projeto)
+| Etapa | Entrega |
+|---|---|
+| 9.9 | **Preview que mostra os efeitos tocando** (trechos preparados em segundo plano) |
+| 9.10 | Formato v10 com migração: efeitos por clipe, LUT, vídeos por cima, transições novas e legendas animadas. A 1.0.0 não abrirá projetos salvos nele |
+| 9.11 | Transições novas (chicote, giro, glitch, RGB, flash, luz, distorção) com amostra visual e aplicação em lote |
+| 9.12 | Legendas animadas: palavra por palavra, salto, batida, tremida, zoom, digitação, neon, mínima; tamanho, posição, sombra, espaçamento, velocidade e intensidade |
+| 9.13 | Efeitos: tremida, glitch, VHS, desfoque, vinheta, LUT `.cube`, vídeo transparente ou de fundo preto |
+| 9.14 | Fotos como clipes na timeline |
+
+### Bloco C — Biblioteca e presets
+| Etapa | Entrega |
+|---|---|
+| 9.15 | Presets `.acepreset`: salvar, editar, exportar e importar; combinações como Gaming Impact, Cinematic Hit, Glitch e Viral Captions |
+| 9.16 | Importador de pastas: tipo, duração, resolução, transparência, duplicados, categoria, amostra; origem e licença em `asset_manifest.json`; busca, filtros e favoritos |
+| 9.17 | Pacotes CC0 conferidos (Kenney primeiro), baixados só com autorização |
+| 9.18 | Conversor de `.prfpset` simples, se houver arquivos do usuário para medir |
+| 9.19 | Sugestões pelo conteúdo: transição conforme o movimento, palavras de ênfase, momentos de impacto; relatório final |
+
+### Aguardando decisão do usuário
+- **Sincronização com a música** (Beat Sync, drops, Velocity Edit na batida): o pedido inclui, mas a análise de batidas foi retirada na 9.2 a pedido do próprio usuário. Fica fora do plano até ele decidir; o código antigo está no Git antes de `fad41da`.
+
+### Fora do alcance por enquanto
+- Identificar quem fala e cortar entre câmeras: o modelo de fala atual não separa pessoas. Reavaliar depois do Bloco C.
+- Cortar "ãh" com confiança: o reconhecedor costuma omitir essas palavras. Repetições e palavras transcritas ("tipo", "né") são viáveis e entram depois da 9.3.
+- Abrir `.mogrt`, `.prproj`, `.aep` ou plugins da Adobe.
+- Fogo, explosão, fumaça e sangue realistas gerados pelo app: dependem de vídeos importados.

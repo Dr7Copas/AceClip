@@ -38,6 +38,8 @@
   - **Dívida técnica:** `ui/main_window.py` tem 767 linhas; o teste do instalador só roda com `ACECLIP_TEST_INSTALLER=1`.
 - **Fase 9 — Substituir o CapCut no uso do dia a dia (1.1.0):** pedido do usuário depois de testar a 1.0.0. 🚧 **Em andamento:** 9.1 cartão Projeto de vídeo, botão Play/Pause e atalhos no editor inteiro ✅.
   - 9.2 retirada do Music Edits e da análise de batidas ✅ (o usuário não vai usar; os modelos prontos também saíram do plano).
-  - **Proposto, a aprovar etapa por etapa:** 9.3 importar o pacote de edição que o usuário comprou para o Premiere, só os arquivos que não dependem do Adobe (sons, imagens, fontes, LUTs `.cube` e vídeos de sobreposição), a definir quando se souber o que há nele; 9.4 cortes rápidos (cortar o que está à esquerda ou à direita do cursor, apagar fechando o espaço) e atalhos que o usuário define; 9.5 fotos como clipes da timeline (hoje a importação recusa imagens); 9.6 painel de efeitos e transições com amostra visual e arrastar para a timeline; 9.7 gerar a 1.1.0.
+  - Auditoria, pesquisa de fontes e plano da expansão ✅ em `docs/EXPANSAO_1.1.md` (só documento; nenhuma automação construída ainda).
+  - **Plano:** Bloco A, automações sem mudar o formato (9.3 cortar silêncios; 9.4 cortes rápidos e atalhos do usuário; 9.5 volume da música na fala; 9.6 zoom e tremida; 9.7 sons nos cortes; 9.8 instalador 1.1.0). Bloco B, preview dos efeitos e formato v10 (9.9 a 9.14: transições, legendas animadas, efeitos, fotos como clipes). Bloco C, presets `.acepreset` e biblioteca (9.15 a 9.19).
+  - **Aguardando decisão:** sincronização com batidas, que o pedido de expansão cita e a 9.2 retirou.
 
 Uma fase só pode ser marcada como concluída após implementação real, testes e documentação.

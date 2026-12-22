@@ -661,7 +661,8 @@ def test_thumbnails_appear_after_import_and_are_not_regenerated(
     wait_thumbnails(qtbot, window)
 
     assert icon_is_red(window, 0)
-    assert services.thumbnails.requested == ["a.mp4", "b.mp4"]
+    # duas tarefas ao mesmo tempo: a ordem não é garantida
+    assert sorted(services.thumbnails.requested) == ["a.mp4", "b.mp4"]
 
 
 def test_thumbnail_failure_keeps_placeholder_without_dialog(

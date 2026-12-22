@@ -14,8 +14,8 @@ from tests.ui.test_main_window import (
     window,
 )
 
-from app.application.commands.timeline import SplitClip
-from app.domain.timeline import Direction, TrackKind, TransitionKind
+from app.application.commands.timeline import SetTransition, SplitClip
+from app.domain.timeline import Direction, TrackKind, Transition, TransitionKind
 
 __all__ = ["new_requests", "services", "settings_choices", "window"]  # fixtures reaproveitadas
 pytestmark = pytest.mark.ui
@@ -152,3 +152,47 @@ def test_using_a_sample_changes_only_this_cut_and_closing_stops_the_work(
     assert [o.kind if o else None for o in video_outs(window)] == ["glitch"] + [None] * 4
     qtbot.wait(100)
     assert len(services.engine.strips) <= 1  # a fila parou
+
+
+def test_a_failed_sample_is_reported_and_recovers(
+    qtbot, window, services, new_requests, prompts, tmp_path
+):
+    inspector, view = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    cut_into_four(window)
+    view.select(timeline_clips(window)[0].clip_id)
+    services.engine.strip_error = "falhou"
+    inspector.transition.samples_button.click()
+    gallery = window.transition_samples.gallery
+    whip, fade = gallery.buttons[TransitionKind.WHIP], gallery.buttons[TransitionKind.FADE]
+    qtbot.waitUntil(lambda: "gerar 15 amostra(s)" in gallery.status_label.text(), timeout=10_000)
+    assert whip.toolTip().endswith("sem amostra") and prompts.errors == []
+
+    services.engine.strip_error = None
+    gallery.direction_combo.setCurrentIndex(1)  # refaz as cinco que têm direção
+    qtbot.waitUntil(lambda: "gerar 10 amostra(s)" in gallery.status_label.text(), timeout=10_000)
+    assert whip.toolTip() == "Chicote" and fade.toolTip().endswith("sem amostra")
+    gallery.reject()
+
+
+def test_selecting_another_clip_shows_its_own_direction(
+    qtbot, window, new_requests, prompts, tmp_path
+):
+    inspector, view = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
+    section = inspector.transition
+    cut_into_four(window)
+    first, second = [c for c in timeline_clips(window) if c.kind is TrackKind.VIDEO][:2]
+    for clip, kind, direction in (
+        (first, TransitionKind.SPIN, Direction.RIGHT),
+        (second, TransitionKind.WHIP, Direction.DOWN),
+    ):
+        window.workspace.run_timeline(SetTransition(clip.clip_id, Transition(kind, 10, direction)))
+    before = window.workspace.document.project.state()
+    for clip, kind, direction, sides in (
+        (first, "Giro", "Horário", 2),
+        (second, "Chicote", "Para baixo", 4),
+        (first, "Giro", "Horário", 2),
+    ):
+        view.select(clip.clip_id)
+        assert section.kind.currentText() == kind
+        assert (section.direction.currentText(), section.direction.count()) == (direction, sides)
+    assert window.workspace.document.project.state() == before

@@ -9,6 +9,7 @@ from tests.integration.test_effect_preview_real import difference, gray, moving,
 from tests.integration.test_render_real import binaries, export, make, project_with
 
 from app.application.commands.timeline import AddMediaToTimeline, SetTransition, execute
+from app.application.use_cases import build_still_plan
 from app.application.use_cases.effect_preview import chunk_plan, effect_chunks
 from app.application.use_cases.transition_samples import SAMPLE_PICTURES, sample_plan
 from app.domain.project import FrameRate, Resolution
@@ -69,6 +70,15 @@ def test_windows_start_and_end_clean_and_match_the_preview(
         assert difference(middle, plain[first]) > 8 and difference(middle, plain[after]) > 8, kind
 
     renderer = FFmpegRenderer(binaries.ffmpeg)
+    for number, (kind, _direction) in enumerate(WINDOWS, start=1):
+        frame = number * SHOT - LENGTH // 2 + 5  # antes do meio, com o efeito já forte
+        still = renderer.render_still(build_still_plan(project, frame), tmp_path / "quadros")
+        (paused,) = gray(binaries, still)
+        error = difference(paused, result[frame])
+        assert error < 5, (kind, error)
+        if kind is not TransitionKind.GLITCH:  # o glitch segura o mesmo desenho por quadros
+            assert error < min(difference(paused, result[frame + n]) for n in (-1, 1)), kind
+
     seen = 0
     for chunk in effect_chunks(project):
         path = renderer.render_preview(chunk_plan(project, chunk), tmp_path / "efeitos")

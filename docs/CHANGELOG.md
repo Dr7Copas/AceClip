@@ -6,7 +6,7 @@
 - Seis transições novas no painel do clipe: **Chicote**, **Giro** (anti-horário ou horário), **Glitch**, **Cores separadas (RGB)**, **Luz** e **Distorção**. Com o Clarão, que já existia, são 15 tipos. Valem na exportação, no quadro pausado e com o vídeo tocando (nos trechos preparados).
 - Botão **Ver amostras…**: abre uma janela com todas as transições se mexendo, feitas com as imagens do próprio corte. Marcar uma não muda nada; **Usar neste corte** ou **Usar em todos os cortes** aplica, num passo de desfazer.
 - **Em todos os cortes** funciona com os tipos novos.
-- Medido (sintético, 1080p, 4 s com uma transição de 0,5 s): de 0,9 a 1,2 s com os tipos novos, contra 0,9 s com Esmaecer. As 15 amostras ficaram prontas em 6,5 s.
+- Medido (sintético, 1080p, 4 s com uma transição de 0,5 s): de 0,9 a 1,2 s com os tipos novos, contra 0,9 s com Esmaecer. As 15 amostras ficaram prontas em 6,5 s, e em 9,5 s com uma gravação real de 1080p. Se alguma falhar, a janela avisa.
 - Limites: as amostras aparecem mesmo num corte onde a transição não cabe (o aviso vem ao aplicar) e têm duração fixa, não a do painel. O som continua cortando seco.
 
 ### Fase 9 — Etapa 9.10 (Formato novo do projeto)

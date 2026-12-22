@@ -77,6 +77,7 @@ class FakeEngine:
         self.check_error = None
         self.stills = []
         self.strips = []
+        self.strip_error = None
 
     def render_still(self, plan, folder, check_cancelled=None):
         self.stills.append(plan)
@@ -91,6 +92,8 @@ class FakeEngine:
         if self.gate is not None:
             self.gate.wait(5)
         self.strips.append(plan)
+        if self.strip_error:
+            raise RenderError(self.strip_error)
         folder.mkdir(parents=True, exist_ok=True)
         image = QImage(pictures * plan.width, plan.height, QImage.Format.Format_RGB32)
         image.fill(Qt.GlobalColor.red)

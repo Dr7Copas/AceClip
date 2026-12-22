@@ -31,6 +31,7 @@ NOTE = (
     "escolhida no painel."
 )
 NO_SAMPLE = "sem amostra"
+FAILED = "Não foi possível gerar {n} amostra(s). Confira se os arquivos do corte ainda existem."
 
 
 class TransitionGallery(QDialog):
@@ -49,6 +50,7 @@ class TransitionGallery(QDialog):
         self.setWindowTitle("Amostras das transições")
         self._pictures = pictures
         self._frames: dict[TransitionKind, list[QIcon]] = {}
+        self._failed: set[TransitionKind] = set()
         self._tick = 0
         layout = QVBoxLayout(self)
         top = QHBoxLayout()
@@ -71,11 +73,13 @@ class TransitionGallery(QDialog):
         layout.addLayout(grid)
         self._group = QButtonGroup(self)
         self.buttons: dict[TransitionKind, QToolButton] = {}
+        self._names: dict[TransitionKind, str] = {}  # texto inteiro, para a dica
         offered = [(text, value) for text, value in TRANSITION_CHOICES if value is not None]
         for index, (text, value) in enumerate(offered):
             button = QToolButton()
             button.setText(text.split(" (")[0])
             button.setToolTip(text)
+            self._names[value] = text
             button.setCheckable(True)
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
             button.setIconSize(PICTURE)
@@ -120,14 +124,17 @@ class TransitionGallery(QDialog):
 
     def clear_sample(self, kind: TransitionKind) -> None:
         self._frames.pop(kind, None)
+        self._failed.discard(kind)
         self.buttons[kind].setIcon(QIcon())
+        self.buttons[kind].setToolTip(self._names[kind])
 
     def show_sample(self, kind: TransitionKind, strip: Path | None) -> None:
         """``strip``: os quadros lado a lado; None = não deu para gerar."""
         picture = QPixmap(str(strip)) if strip is not None else QPixmap()
+        self.clear_sample(kind)
         if picture.isNull():
-            self.clear_sample(kind)
-            self.buttons[kind].setToolTip(f"{self.buttons[kind].text()} ({NO_SAMPLE})")
+            self._failed.add(kind)
+            self.buttons[kind].setToolTip(f"{self._names[kind]}: {NO_SAMPLE}")
             return
         width = picture.width() // self._pictures
         self._frames[kind] = [
@@ -143,7 +150,10 @@ class TransitionGallery(QDialog):
         self.buttons[kind].setIcon(self._frames[kind][0])
 
     def set_progress(self, done: int, total: int) -> None:
-        text = "" if done >= total else f"Preparando amostras… {done} de {total}"
+        if done < total:
+            text = f"Preparando amostras… {done} de {total}"
+        else:
+            text = FAILED.format(n=len(self._failed)) if self._failed else ""
         self.status_label.setText(text)
 
     def advance(self) -> None:

@@ -240,11 +240,13 @@ class FramingStage(QWidget):
             self._change(Layout(with_split(stack, split, *self._sizes)))
 
     def _change_full(self, crop: Crop) -> None:
-        """Ao passar do que cabe na tela, o fundo é borrado; quem já deixou bordas pretas num
-        clipe assim continua com elas."""
+        """O que passa do que cabe na tela recebe o fundo borrado. Só mover um clipe que está
+        com bordas pretas não muda isso."""
         before, full = self._before
+        only_moved = (crop.width, crop.height) == (full.width, full.height)
         had_bars = before.stack is None and leaves_bars(full, *self._sizes)
-        blur = before.blur_background if self.dragging and had_bars else True
+        keeps = self.dragging and had_bars and only_moved
+        blur = before.blur_background if keeps else True
         self._full = crop
         self._change(full_layout(crop, *self._sizes, blur))
 

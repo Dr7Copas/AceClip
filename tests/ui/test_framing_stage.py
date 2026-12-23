@@ -9,7 +9,7 @@ from tests.ui.test_captions_panel import SpeakingFinder
 from tests.ui.test_gameplay_flow import make_window, start
 from tests.ui.test_highlights_panel import WAIT_MS, hl
 
-from app.application.commands.timeline import SetAnimation, SetTrackFlags
+from app.application.commands.timeline import AddMediaToTimeline, SetAnimation, SetTrackFlags
 from app.application.ports import CloseDecision
 from app.domain.project import FrameRate, Resolution
 from app.domain.timeline import AnimatedValue, Keyframe, TrackKind
@@ -291,3 +291,19 @@ def test_the_choice_of_black_bars_in_the_clip_panel_is_kept(qtbot, window, promp
     assert not videos(window)[0].blur_background
     window.framing.stage.stack_button.click()
     qtbot.waitUntil(lambda: not framing.blur_box.isEnabled(), timeout=WAIT_MS)
+
+
+def test_pulling_a_clip_that_came_in_with_black_bars_blurs_them(qtbot, window):
+    media = window.workspace.document.project.media[0]
+    window.workspace.run_timeline(AddMediaToTimeline(media.media_id, duration=60))
+    qtbot.waitUntil(lambda: window.framing._clip_id is not None, timeout=WAIT_MS)
+    before = videos(window)[0]
+    assert (before.zoom.base, before.blur_background) == (100, False)
+    view = window.framing.stage.source_view
+    box = view.box("bottom")
+    assert box.width() == pytest.approx(view.picture_rect.width(), abs=1)
+    drag(view, box.bottomRight(), -box.width() * 0.44, 0)
+    after = videos(window)[0]
+    assert after.blur_background and after.zoom.base == pytest.approx(178, abs=4)
+    window.workspace.undo()
+    assert videos(window)[0] == before

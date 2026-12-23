@@ -30,6 +30,7 @@ from app.domain.timeline.bulk import cut_frames, with_clips
 from app.domain.timeline.ripple import FrameRange, track_name
 
 NAMES = ("zoom", "focus_x", "focus_y")
+MotionEvent = tuple[int, int, int, MotionSettings]  # início, fim, quadros de subida, efeito
 
 
 @dataclass(frozen=True)
@@ -91,7 +92,7 @@ def plan_auto_motion(
     moments = [(frame, True) for frame in cut_frames(clips)] if plan.on_cuts else []
     if plan.loud_track_id is not None:
         moments += _loud(project, levels, plan)
-    placed: dict[str, list[tuple[int, int, bool]]] = {}
+    placed: dict[str, list[MotionEvent]] = {}
     ranges: list[FrameRange] = []
     counts = {True: 0, False: 0}
     skipped = set()
@@ -118,7 +119,7 @@ def plan_auto_motion(
             room = moments[number + 1][0] - attack - 1
             shortened += room < end
             end = min(end, room)
-        placed.setdefault(clip.clip_id, []).append((frame - rise, end, rise))
+        placed.setdefault(clip.clip_id, []).append((frame - rise, end, rise, plan.motion))
         ranges.append((frame - rise, end))
         if frame in on_beat:
             placed_beats += 1
@@ -127,7 +128,7 @@ def plan_auto_motion(
     changes, limited = {}, 0
     for clip in clips:
         if clip.clip_id in placed:
-            changes[clip.clip_id], reached = _moving(project, clip, placed[clip.clip_id], plan)
+            changes[clip.clip_id], reached = _moving(project, clip, placed[clip.clip_id])
             limited += reached
         elif _animated(clip) and plan.replace_animated:
             changes[clip.clip_id] = _fixed(clip)
@@ -166,10 +167,52 @@ def punch_clip(
     if clip.duration < max(2, round(MIN_EVENT_SECONDS * fps)) or not _size(project, clip):
         return AutoMotion(project.timeline)
     end = min(clip.end, clip.start + max(2, round(motion.duration_ms / 1000 * fps)))
-    plan = MotionPlan("", motion=motion)
-    moved, limited = _moving(project, clip, [(clip.start, end, 0)], plan)
+    moved, limited = _moving(project, clip, [(clip.start, end, 0, motion)])
     timeline = with_clips(project.timeline, {clip.clip_id: moved})
     return AutoMotion(timeline, ((clip.start, end),), 1, limited=limited)
+
+
+def punch_moments(
+    project: AceClipProject,
+    track_id: str,
+    moments: Sequence[tuple[int, MotionSettings]],
+    replace_animated: bool,
+) -> AutoMotion:
+    """Um efeito com força própria em cada momento (em ordem). ``loud``: quantos entraram;
+    ``hurried``: os sem lugar antes do seguinte ou do fim do clipe."""
+    fps = project.frame_rate.as_float()
+    attack = max(1, round(ATTACK_SECONDS * fps))
+    shortest = max(2, round(MIN_EVENT_SECONDS * fps))
+    clips = _clips(project, track_id)
+    placed: dict[str, list[MotionEvent]] = {}
+    ranges: list[FrameRange] = []
+    skipped, hurried, last = set(), 0, 0
+    for number, (frame, motion) in enumerate(moments):
+        clip = _clip_at(clips, frame)
+        if clip is None or not _size(project, clip):
+            continue
+        if _animated(clip) and not replace_animated:
+            skipped.add(clip.clip_id)
+            continue
+        end = min(clip.end, frame + max(2, round(motion.duration_ms / 1000 * fps)))
+        if number + 1 < len(moments):
+            end = min(end, moments[number + 1][0] - attack - 1)
+        rise = min(attack, frame - clip.start)
+        if end - frame < shortest or frame - rise < last:
+            hurried += 1
+            continue
+        placed.setdefault(clip.clip_id, []).append((frame - rise, end, rise, motion))
+        ranges.append((frame - rise, end))
+        last = end + 1
+    changes, limited = {}, 0
+    for clip in clips:
+        if clip.clip_id in placed:
+            changes[clip.clip_id], reached = _moving(project, clip, placed[clip.clip_id])
+            limited += reached
+    return AutoMotion(
+        with_clips(project.timeline, changes), tuple(ranges), len(placed), loud=len(ranges),
+        limited=limited, skipped=len(skipped), hurried=hurried,
+    )  # fmt: skip
 
 
 def without_motion(project: AceClipProject, track_id: str) -> AutoMotion:
@@ -217,15 +260,15 @@ def _fixed(clip: Clip) -> Clip:
     return replace(clip, **{name: AnimatedValue(getattr(clip, name).base) for name in NAMES})
 
 
-def _moving(project, clip: Clip, events, plan: MotionPlan) -> tuple[Clip, int]:
+def _moving(project, clip: Clip, events: Sequence[MotionEvent]) -> tuple[Clip, int]:
     canvas = (project.resolution.width, project.resolution.height)
     width, height = fitted(_size(project, clip), canvas)
     framing = Framing(width, height, *(getattr(clip, name).base for name in NAMES))
     keys: list[FramingKey] = []
     limited = 0
-    for start, end, rise in events:
+    for start, end, rise, motion in events:
         found, reached = pulse(
-            framing, plan.motion, canvas, end - start, rise, project.frame_rate.as_float()
+            framing, motion, canvas, end - start, rise, project.frame_rate.as_float()
         )
         keys += [replace(key, frame=start + key.frame) for key in found]
         limited += reached

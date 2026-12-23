@@ -1,4 +1,5 @@
 from app.infrastructure.ffmpeg.analysis import FFmpegMediaAnalyzer
+from app.infrastructure.ffmpeg.frames import FFmpegFrameReader
 from app.infrastructure.ffmpeg.locator import (
     FFMPEG_DIR_ENV,
     FFmpegBinaries,
@@ -31,6 +32,7 @@ __all__ = [
     "CommandError",
     "CommandResult",
     "FFmpegBinaries",
+    "FFmpegFrameReader",
     "FFmpegInstallation",
     "FFmpegLicense",
     "FFmpegMediaAnalyzer",

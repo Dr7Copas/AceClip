@@ -9,7 +9,7 @@ from bisect import bisect_left
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import accumulate
-from math import ceil, cos, floor, sin
+from math import ceil, cos, floor, log10, sin
 from statistics import median
 
 from app.domain.errors import DomainValidationError
@@ -169,6 +169,14 @@ def loud_moments(
 ) -> list[list[float]]:
     """Para cada ``(níveis, início, fim)`` em segundos do arquivo, onde o som passa
     ``above_db`` acima do volume normal (a mediana de todos os trechos juntos)."""
+    events = loud_events(spans, per_second, above_db)
+    return [[seconds for seconds, _above in span] for span in events]
+
+
+def loud_events(
+    spans: list[tuple[bytes, float, float]], per_second: int, above_db: int
+) -> list[list[tuple[float, float]]]:
+    """Como ``loud_moments``, com o quanto cada som chega acima do normal, em dB."""
     width = max(1, round(_LOUD_WINDOW_SECONDS * per_second))
     hop = max(1, width // 4)
     powers = [10 ** ((value / 255 - 1) * LEVEL_RANGE_DB / 10) for value in range(256)]
@@ -184,7 +192,8 @@ def loud_moments(
     heard = [power for span in windows for _index, power in span if power > quiet]
     if not heard:
         return [[] for _ in spans]
-    limit = median(heard) * 10 ** (above_db / 10)
+    normal = median(heard)
+    limit = normal * 10 ** (above_db / 10)
     found = []
     for (levels, _start, _end), span in zip(spans, windows, strict=True):
         moments, inside = [], False
@@ -194,7 +203,9 @@ def loud_moments(
                 strong = next(
                     (i for i in range(index, index + width) if powers[levels[i]] >= limit), index
                 )
-                moments.append(strong / per_second)
+                moments.append([strong / per_second, power])
             inside = power >= limit
-        found.append(moments)
+            if inside:
+                moments[-1][1] = max(moments[-1][1], power)
+        found.append([(at, 10 * log10(power / normal)) for at, power in moments])
     return found

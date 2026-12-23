@@ -31,6 +31,7 @@ from app.application.commands.timeline import (
 )
 from app.application.ports import (
     CacheStore,
+    FrameReader,
     MusicAnalyzer,
     RecoveryStore,
     ThumbnailProvider,
@@ -141,6 +142,7 @@ class MainWindow(QMainWindow):
         thumbnail_tasks: TaskManager | None = None,
         waveforms: WaveformProvider | None = None,
         music: MusicAnalyzer | None = None,
+        frames: FrameReader | None = None,
         visual_tasks: TaskManager | None = None,
         preview_player: PreviewPlayer | None = None,
         preview_audio_player: PreviewPlayer | None = None,
@@ -305,10 +307,12 @@ class MainWindow(QMainWindow):
         (
             self.silences, self.voice_mix, self.motion, self.cut_sounds, self.presets,
             self.beats,
+            self.suggestions,
         ) = build_automations(
             waveforms, TaskRunner(visual_tasks or tasks, self), self.workspace,
             self.editor_screen.timeline_panel, self._prompts, self,
             library=library, importer=media_import, presets=presets, music=music,
+            frames=frames,
             pause=lambda: self.preview.pause(),
             report=lambda text: self.statusBar().showMessage(text, 15_000),
         )  # fmt: skip

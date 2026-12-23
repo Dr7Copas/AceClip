@@ -1,0 +1,261 @@
+"""Sugestões pelo conteúdo: transição conforme o movimento da imagem em cada corte, e zoom com
+tremida nos momentos de impacto (som muito acima do normal, mais forte se a imagem também muda).
+
+São contas simples sobre som e imagem, não entendimento da cena: tudo passa pela lista em que o
+usuário escolhe antes de aplicar."""
+
+import itertools
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, replace
+from enum import StrEnum
+
+from app.application.ports import PEAKS_PER_SECOND
+from app.application.use_cases.silence_cut import LevelKey, on_timeline
+from app.domain.motion import MotionSettings, loud_events
+from app.domain.movement import RATE, Movement, movement, sudden_change
+from app.domain.project import AceClipProject
+from app.domain.timeline import Clip, Direction, Transition, TransitionKind
+from app.domain.timeline.track_transitions import CutTransitions, set_cut_transitions
+
+EDGE_SECONDS = 0.4  # de cada lado do corte
+AROUND_SECONDS = 0.4  # de cada lado do som forte
+STRONG_DB = 6  # quanto acima do limite escolhido o som já basta sozinho
+LONGEST, SHORTEST = 0.6, 0.25  # duração das transições
+MAX_IMPACTS = 200
+
+
+@dataclass(frozen=True)
+class FrameWindow:
+    """Um trecho do arquivo a ler, em milésimos (serve de chave para não ler de novo)."""
+
+    media_id: str
+    start_ms: int
+    length_ms: int
+    rate_milli: int
+
+
+Frames = Mapping[FrameWindow, Sequence[bytes]]
+
+
+class CutReason(StrEnum):
+    BOTH = "both"  # os dois lados correm para o mesmo lado
+    ENDING = "ending"  # só o fim do primeiro
+    STARTING = "starting"  # só o começo do segundo
+
+
+@dataclass(frozen=True)
+class CutSuggestion:
+    clip_id: str  # o da esquerda
+    frame: int
+    kind: TransitionKind
+    direction: Direction
+    seconds: float
+    reason: CutReason
+    replaces: bool  # o corte já tem uma transição
+
+
+@dataclass(frozen=True)
+class CutSuggestions:
+    found: tuple[CutSuggestion, ...]
+    cuts: int
+    unclear: int  # sem movimento claro: melhor o corte seco
+    continuous: int  # o mesmo vídeo continua: só foi dividido
+
+
+@dataclass(frozen=True)
+class Impact:
+    frame: int
+    above_db: float  # acima do volume normal da trilha
+    strong: bool
+    visual: bool  # a imagem também muda de repente
+
+    @property
+    def key(self) -> str:
+        return str(self.frame)
+
+
+def cut_windows(project: AceClipProject, track_id: str) -> tuple[FrameWindow, ...]:
+    """O que ler para sugerir transições nessa trilha."""
+    windows = []
+    for left, right in _cuts(project, track_id):
+        if not _continues(project, left, right) and _moves(project, left, right):
+            windows += [_ending(project, left), _starting(project, right)]
+    return tuple(dict.fromkeys(windows))
+
+
+def suggest_transitions(project: AceClipProject, track_id: str, frames: Frames) -> CutSuggestions:
+    found = []
+    cuts = _cuts(project, track_id)
+    unclear = continuous = 0
+    known: dict[FrameWindow, Movement | None] = {}
+
+    def seen(window: FrameWindow) -> Movement | None:
+        if window not in known:
+            known[window] = movement(frames[window])
+        return known[window]
+
+    for left, right in cuts:
+        if _continues(project, left, right):
+            continuous += 1
+            continue
+        if not _moves(project, left, right):
+            unclear += 1
+            continue
+        before, after = seen(_ending(project, left)), seen(_starting(project, right))
+        chosen = _choose(before, after)
+        if chosen is None:
+            unclear += 1
+            continue
+        reason, move = chosen
+        kind = TransitionKind.WHIP if reason is CutReason.BOTH else TransitionKind.SLIDE
+        seconds = round(max(SHORTEST, min(LONGEST, 0.4 / move.speed)), 2)
+        found.append(
+            CutSuggestion(
+                left.clip_id, right.start, kind, move.direction, seconds, reason,
+                left.transition_out is not None,
+            )
+        )  # fmt: skip
+    return CutSuggestions(tuple(found), len(cuts), unclear, continuous)
+
+
+def apply_transitions(
+    project: AceClipProject, track_id: str, chosen: Collection[CutSuggestion]
+) -> CutTransitions:
+    """Só nesses cortes; se faltar sobra no arquivo, tenta mais curta antes de desistir."""
+    fps = project.frame_rate.as_float()
+    wanted = {}
+    for item in chosen:
+        lengths = dict.fromkeys(
+            max(2, round(item.seconds * share * fps)) for share in (1, 0.75, 0.5)
+        )
+        wanted[item.clip_id] = [Transition(item.kind, n, item.direction) for n in lengths]
+    return set_cut_transitions(
+        project.timeline, track_id, wanted, project.media_by_id, project.frame_rate
+    )
+
+
+def loud_impacts(
+    project: AceClipProject,
+    levels: Mapping[LevelKey, bytes],
+    video_track_id: str,
+    sound_track_id: str,
+    above_db: int,
+    interval_ms: int,
+) -> tuple[tuple[int, float], ...]:
+    """``(quadro, dB acima do normal)`` onde há imagem; perto um do outro, fica o mais forte."""
+    rate = project.frame_rate
+    clips = _clips(project, sound_track_id)
+    spans = []
+    for clip in clips:
+        start = float(clip.source_in)
+        end = start + float(clip.source_seconds(clip.duration, rate))
+        spans.append((levels[(clip.media_id, clip.stream_index)], start, end))
+    moments: dict[int, float] = {}
+    for clip, events in zip(clips, loud_events(spans, PEAKS_PER_SECOND, above_db), strict=True):
+        for seconds, above in events:
+            for start, _end in on_timeline(clip, [(seconds, seconds + 0.01)], rate.as_float()):
+                frame = int(start + 1e-6)
+                if _clip_at(project, video_track_id, frame) is not None:
+                    moments[frame] = max(above, moments.get(frame, 0.0))
+    gap = max(1, round(interval_ms / 1000 * rate.as_float()))
+    kept: list[tuple[int, float]] = []
+    for frame, above in sorted(moments.items(), key=lambda item: (-item[1], item[0])):
+        if all(abs(frame - other) >= gap for other, _db in kept):
+            kept.append((frame, above))
+        if len(kept) == MAX_IMPACTS:
+            break
+    return tuple(sorted(kept))
+
+
+def impact_window(project: AceClipProject, track_id: str, frame: int) -> FrameWindow | None:
+    """Em volta do momento, dentro do clipe; ``None`` numa foto."""
+    clip = _clip_at(project, track_id, frame)
+    if clip is None or _still(project, clip):
+        return None
+    reach = round(AROUND_SECONDS * project.frame_rate.as_float())
+    return _window(project, clip, max(clip.start, frame - reach), min(clip.end, frame + reach))
+
+
+def find_impacts(
+    project: AceClipProject,
+    track_id: str,
+    moments: Sequence[tuple[int, float]],
+    above_db: int,
+    frames: Frames,
+) -> tuple[Impact, ...]:
+    result = []
+    for frame, above in moments:
+        window = impact_window(project, track_id, frame)
+        visual = window is not None and sudden_change(frames[window])
+        result.append(Impact(frame, round(above, 1), visual or above >= above_db + STRONG_DB,
+                             visual))  # fmt: skip
+    return tuple(result)
+
+
+def impact_motion(impact: Impact, force: int) -> MotionSettings:
+    """``force`` em %: 100 = zoom de 25% com tremida no forte e zoom de 12% no leve."""
+    if impact.strong:
+        shake = max(1, min(10, round(5 * force / 100)))
+        return MotionSettings(min(100, round(25 * force / 100)), shake, 600)
+    return MotionSettings(max(1, min(100, round(12 * force / 100))), 0, 400)
+
+
+# --- interno ---
+def _choose(before: Movement | None, after: Movement | None) -> tuple[CutReason, Movement] | None:
+    if before is not None and after is not None:
+        if before.direction is not after.direction:
+            return None  # um lado desfaz o outro
+        return CutReason.BOTH, replace(before, speed=(before.speed + after.speed) / 2)
+    if before is not None:
+        return CutReason.ENDING, before
+    return (CutReason.STARTING, after) if after is not None else None
+
+
+def _clips(project: AceClipProject, track_id: str) -> tuple[Clip, ...]:
+    return next((t.clips for t in project.timeline.tracks if t.track_id == track_id), ())
+
+
+def _clip_at(project: AceClipProject, track_id: str, frame: int) -> Clip | None:
+    return next((c for c in _clips(project, track_id) if c.start <= frame < c.end), None)
+
+
+def _cuts(project: AceClipProject, track_id: str) -> list[tuple[Clip, Clip]]:
+    clips = _clips(project, track_id)
+    return [(a, b) for a, b in itertools.pairwise(clips) if a.end == b.start]
+
+
+def _continues(project: AceClipProject, left: Clip, right: Clip) -> bool:
+    if left.media_id != right.media_id or left.speed != right.speed:
+        return False
+    gap = right.source_in - left.source_at(left.end, project.frame_rate)
+    return abs(gap) * project.frame_rate.as_fraction() < 2
+
+
+def _still(project: AceClipProject, clip: Clip) -> bool:
+    video = project.media_by_id[clip.media_id].info.video
+    return video is None or video.still
+
+
+def _moves(project: AceClipProject, left: Clip, right: Clip) -> bool:
+    return not _still(project, left) and not _still(project, right)
+
+
+def _ending(project: AceClipProject, clip: Clip) -> FrameWindow:
+    length = round(EDGE_SECONDS * project.frame_rate.as_float())
+    return _window(project, clip, max(clip.start, clip.end - length), clip.end)
+
+
+def _starting(project: AceClipProject, clip: Clip) -> FrameWindow:
+    length = round(EDGE_SECONDS * project.frame_rate.as_float())
+    return _window(project, clip, clip.start, min(clip.end, clip.start + length))
+
+
+def _window(project: AceClipProject, clip: Clip, start: int, end: int) -> FrameWindow:
+    """Quadros da timeline → trecho do arquivo. A taxa segue a velocidade do clipe: os quadros
+    lidos ficam sempre a 1/``RATE`` s um do outro na tela."""
+    first = clip.source_at(start, project.frame_rate)
+    seconds = clip.source_seconds(end - start, project.frame_rate)
+    return FrameWindow(
+        clip.media_id, round(first * 1000), max(1, round(seconds * 1000)),
+        round(RATE * 1000 / clip.speed),
+    )  # fmt: skip

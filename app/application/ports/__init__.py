@@ -2,6 +2,7 @@
 (ou da interface, no caso de ``UserPrompts``) e são ligadas em ``app/core/bootstrap.py``."""
 
 from app.application.ports.cache_store import CacheStore, CacheUsage
+from app.application.ports.frame_reader import FrameReader
 from app.application.ports.media_analysis import MediaAnalyzer
 from app.application.ports.media_prober import MediaProber
 from app.application.ports.model_store import ModelStore
@@ -21,6 +22,7 @@ __all__ = [
     "CacheStore",
     "CacheUsage",
     "CloseDecision",
+    "FrameReader",
     "LoadedProjectFile",
     "MediaAnalyzer",
     "MediaProber",

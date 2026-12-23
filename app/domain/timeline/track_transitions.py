@@ -1,7 +1,7 @@
 """A mesma transição em todos os cortes de uma trilha de vídeo (ou nenhuma), num passo só.
 Cortes sem espaço nos clipes ou sem sobra do arquivo além da borda ficam como estavam."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from app.domain.frame_rate import FrameRate
@@ -75,13 +75,61 @@ def set_track_transitions(
     return TrackTransitions(rebuilt, len(cuts), changed, skipped, dropped)
 
 
+@dataclass(frozen=True)
+class CutTransitions:
+    timeline: Timeline
+    placed: dict[str, Transition]  # por clipe da esquerda
+    refused: tuple[str, ...]  # cortes em que nenhuma coube
+
+
+def set_cut_transitions(
+    timeline: Timeline,
+    track_id: str,
+    wanted: Mapping[str, Sequence[Transition]],
+    media: Mapping[str, MediaSource],
+    frame_rate: FrameRate,
+) -> CutTransitions:
+    """Uma transição própria em cada corte (pelo clipe da esquerda): a primeira das opções que
+    couber sem tirar as dos outros cortes. Onde nenhuma cabe, o corte fica como estava."""
+    track = next((t for t in timeline.tracks if t.track_id == track_id), None)
+    if track is None or not wanted:
+        return CutTransitions(timeline, {}, ())
+    if track.locked:
+        raise TimelineError(LOCKED)
+    clips = list(track.clips)
+    placed: dict[str, Transition] = {}
+    refused = []
+    for index, clip in enumerate(clips[:-1]):
+        for transition in wanted.get(clip.clip_id, ()):
+            trial = [*clips[:index], replace(clip, transition_out=transition), *clips[index + 1 :]]
+            near = tuple(trial[max(0, index - 1) : index + 3])
+            # a janela não vê o clipe depois do último: a saída dele não entra na comparação
+            if drop_invalid_transitions(near)[:-1] == near[:-1] and _has_handles(
+                clip, clips[index + 1], transition, media, frame_rate
+            ):
+                clips = trial
+                placed[clip.clip_id] = transition
+                break
+        else:
+            if clip.clip_id in wanted:
+                refused.append(clip.clip_id)
+    rebuilt = Timeline(
+        tuple(replace(t, clips=tuple(clips)) if t is track else t for t in timeline.tracks)
+    )
+    return CutTransitions(rebuilt, placed, tuple(refused))
+
+
+def _has_handles(left, right, transition, media, rate) -> bool:
+    try:
+        _check_handles(replace(left, transition_out=transition), right, media, rate)
+    except TimelineError:
+        return False
+    return True
+
+
 def _fits(clips: tuple[Clip, ...], media: Mapping[str, MediaSource], rate: FrameRate) -> bool:
     # só o corte em teste: uma antiga mais atrás que deixou de caber sai no fim, sem
     # impedir este
     if drop_invalid_transitions(clips)[-2] != clips[-2]:
         return False
-    try:
-        _check_handles(clips[-2], clips[-1], media, rate)
-    except TimelineError:
-        return False
-    return True
+    return _has_handles(clips[-2], clips[-1], clips[-2].transition_out, media, rate)

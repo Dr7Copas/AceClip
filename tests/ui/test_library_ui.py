@@ -2,6 +2,7 @@
 os seus sons. Nada acontece sem clique."""
 
 import pytest
+from PySide6.QtGui import QImage
 from tests.conftest import FakeProber
 from tests.ui.test_main_window import (
     WAIT_MS,
@@ -15,10 +16,9 @@ from tests.ui.test_main_window import (
 from app.application.use_cases import LibraryUseCases
 from app.core.bootstrap import library_folder
 from app.domain.library import BUILTIN_SOUNDS
-from app.domain.overlays import OverlayPosition
 from app.domain.timeline import TrackKind
 from app.infrastructure.library import JsonLibraryStore, ManifestPacks
-from app.ui.library.controller import NO_PROJECT
+from app.ui.library.controller import EMPTY, NO_PROJECT
 
 pytestmark = pytest.mark.ui
 __all__ = ["new_requests", "services", "settings_choices", "window"]  # fixtures reaproveitadas
@@ -203,15 +203,19 @@ def test_bundled_fonts_show_a_sample_and_reach_captions_and_texts(window, packed
     assert all(path.is_file() for path in fonts.values())
 
 
-def test_bundled_images_show_a_sample_and_start_centered_for_one_second(
+def test_own_images_show_a_sample_and_an_empty_list_explains_itself(
     window, new_requests, packed, prompts, tmp_path
 ):
     create_project(window, new_requests)
     panel = panel_of(window)
     panel.kind_combo.setCurrentIndex(panel.kind_combo.findData("imagem"))
-    assert panel.list.count() == 66
-    panel.search.setText("relampago")  # palavra de busca, sem acento
-    assert rows(window)[0] == "Raio elétrico 1  ·  Raios e magia"
+    assert panel.list.count() == 0 and panel.empty_label.text() == EMPTY
+    logo = QImage(300, 300, QImage.Format.Format_ARGB32)
+    logo.fill(0x80FF0000)
+    assert logo.save(str(tmp_path / "Meu logo.png"))
+    prompts.media_paths.append([tmp_path / "Meu logo.png"])
+    panel.add_button.click()
+    assert panel.list.count() == 1 and panel.empty_label.isHidden()
     assert not panel.sample_label.isHidden()
     assert panel.sample_label.pixmap().height() == 120
     panel.resize(380, 720)
@@ -220,10 +224,7 @@ def test_bundled_images_show_a_sample_and_start_centered_for_one_second(
     window.overlays._ask = lambda overlay, rate, fonts, parent: overlay
     panel.place_button.click()
     (overlay,) = window.workspace.document.project.overlays
-    assert overlay.position is OverlayPosition.CENTER and overlay.size == 45
-    rate = window.workspace.document.project.frame_rate.as_fraction()
-    assert overlay.end - overlay.start == round(rate)
-    assert tmp_path / "biblioteca" in overlay.image.parents  # cópia fora do programa
+    assert overlay.image == tmp_path / "Meu logo.png"
     window.workspace.undo()
     assert not window.workspace.document.project.overlays
 
@@ -236,27 +237,6 @@ def test_bundled_images_show_a_sample_and_start_centered_for_one_second(
     panel.search.clear()
     panel.kind_combo.setCurrentIndex(panel.kind_combo.findData("fonte"))
     assert panel.sample_label.text() == "Ação, já! 123"  # volta a ser texto
-
-
-def test_bundled_animations_show_a_sample_and_go_over_the_video(
-    qtbot, window, new_requests, packed, tmp_path
-):
-    create_project(window, new_requests)
-    panel = panel_of(window)
-    panel.kind_combo.setCurrentIndex(panel.kind_combo.findData("video"))
-    assert panel.list.count() == 11 and not panel.listen_button.isVisibleTo(panel)
-    panel.search.setText("explosao")
-    assert rows(window) == ["Explosão  ·  Impactos"]
-    assert panel.sample_label.pixmap().height() == 120
-    assert "crédito obrigatório" in panel.credit_label.text()
-    window.overlays._ask_video = lambda overlay, rate, source, end, parent: overlay
-    panel.place_button.click()
-    project = window.workspace.document.project
-    qtbot.waitUntil(lambda: len(project.overlays) == 1, timeout=5000)
-    (overlay,), (source,) = project.overlays, project.media
-    assert not overlay.fill and overlay.position is OverlayPosition.CENTER
-    assert overlay.media_id == source.media_id
-    assert tmp_path / "biblioteca" in source.path.parents  # cópia fora do programa
 
 
 def test_bundled_fonts_have_every_portuguese_letter(qapp):

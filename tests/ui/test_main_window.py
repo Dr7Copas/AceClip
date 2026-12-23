@@ -823,7 +823,7 @@ def test_preview_follows_timeline_and_is_released(
     view.setFocus()
     qtbot.keyClick(view, Qt.Key.Key_Space)
     assert window.preview.playing
-    assert window.editor_screen.preview_panel.play_button.text().startswith("Pause")
+    assert window.editor_screen.preview_panel.play_button.accessibleName() == "Pausar"
 
     prompts.unsaved_answers.append(CloseDecision.DISCARD)
     checks = window._media_check_request

@@ -48,10 +48,9 @@ def test_every_bundled_file_is_registered_approved_and_unchanged(assets):
         for p in (folder / name).rglob("*")
         if p.is_file()
     }
-    samples = {asset["sample"] for asset in assets if "sample" in asset}
-    assert on_disk == {asset["file"] for asset in assets} | samples  # nada sem registro
-    videos = [asset for asset in assets if asset["kind"] == "video"]
-    assert len(videos) == len(samples) == 11
+    assert on_disk == {asset["file"] for asset in assets}  # nada sem registro
+    # imagens e animações de efeito saíram a pedido do usuário (2026-12-23): só sons e fontes
+    assert {asset["kind"] for asset in assets} == {"som", "fonte"}
 
 
 def test_fonts_are_named_by_family_and_bring_their_licence(assets):
@@ -144,4 +143,4 @@ def test_search_ignores_accents_and_combines_with_category_and_favorites():
     assert filter_items(items, "explosao", "Interface") == []
     assert filter_items(items, "", None, frozenset({found[0].item_id})) == [found[0]]
     assert {i.author for i in filter_items(items, "wyzowl whoosh")} == {"Wyzowl"}
-    assert {i.kind for i in items} == set(LibraryKind)
+    assert {i.kind for i in items} == {LibraryKind.SOUND, LibraryKind.FONT}

@@ -178,3 +178,6 @@
 - **Som da rampa em blocos cruzados** (2026-12-23, Etapa 9.21): mudar o `atempo` no caminho ou usar `rubberband` solto atrasou o som em 50 a 200 ms; blocos só encostados estalavam.
 - **Empurrar o que vem depois vem marcado** (2026-12-23, Etapa 9.21): sem isso, a câmera lenta quase sempre perderia o fim. É a única edição de velocidade que move outros clipes, e a opção está na janela.
 - **Campo `speed_ramp` dentro da v10** (2026-12-23, Etapa 9.21): nenhum instalador saiu com ela.
+- **Q divide; apagar à esquerda em Shift+Q** (2026-12-23, Etapa 9.22): pedido do usuário no primeiro teste. W ficou como estava, porque só a Q foi citada.
+- **Ouvir de novo com começos diferentes, não VAD** (2026-12-23, Etapa 9.22): o VAD do filtro é 30 a 100× mais lento e pediria outro modelo. Só os trechos duvidosos usados na timeline são refeitos, e só para legendas: os Destaques não mudam.
+- **Soltar em cima de um clipe põe depois dele** (2026-12-23, Etapa 9.22): recusar obrigaria a mirar no quadro exato, e abrir espaço empurraria o que o usuário já montou.

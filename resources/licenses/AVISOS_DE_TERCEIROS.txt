@@ -71,16 +71,11 @@ Os quatro efeitos da categoria "AceClip" são gerados pelo próprio programa, e 
 desenho próprio: não usam material de terceiros. Os outros estão no item 8.
 
 
-8. Sons, imagens, vídeos e fontes da Biblioteca
------------------------------------------------
+8. Sons e fontes da Biblioteca
+------------------------------
 Sons em domínio público pela CC0 1.0: SFX Kit (Wyzowl), Interface Sounds e UI Audio (Kenney,
 kenney.nl), Game Jam Audio Kit (HandPress) e uma seleção de autores do Freesound reunida
 por Barty-Bart (motion-graphics).
-Imagens em domínio público pela CC0 1.0: texturas de Kenney e Picster (Raffaele Picca),
-reunidas por Brackeys no Brackeys VFX Bundle.
-Animações sob a Creative Commons Atribuição 4.0 (CC BY 4.0,
-https://creativecommons.org/licenses/by/4.0/), com crédito obrigatório: VFX Free Pack, de
-CodeManu (https://codemanu.itch.io/vfx-free-pack), convertidas de folhas de quadros em vídeo.
 Fontes sob a SIL Open Font License 1.1: Bebas Neue, Bangers, Poppins, Creepster e
 Press Start 2P. Fontes sob a Apache License 2.0: Luckiest Guy (Astigmatic) e Permanent
 Marker (Font Diner). As fontes vão sem alteração. Autor, licença, origem e mudanças de cada

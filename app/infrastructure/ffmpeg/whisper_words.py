@@ -53,7 +53,7 @@ def merge_punctuation(words: list[TranscriptWord]) -> list[TranscriptWord]:
     """Pontuação solta (",", "?") vai para a palavra anterior."""
     result: list[TranscriptWord] = []
     for word in words:
-        if not _key(word.text):
+        if not word_key(word.text):
             if result:
                 last = result[-1]
                 result[-1] = TranscriptWord(last.start, max(last.end, word.end),
@@ -65,7 +65,7 @@ def merge_punctuation(words: list[TranscriptWord]) -> list[TranscriptWord]:
 
 def drop_repeats(words: list[TranscriptWord]) -> list[TranscriptWord]:
     """Mantém só a primeira vez de uma sequência de 1 a 4 palavras repetida 5+ vezes seguidas."""
-    keys = [_key(w.text) for w in words]
+    keys = [word_key(w.text) for w in words]
     keep: list[int] = []
     index = 0
     while index < len(words):
@@ -88,10 +88,14 @@ def drop_repeats(words: list[TranscriptWord]) -> list[TranscriptWord]:
     return [words[i] for i in keep]
 
 
+def longest_word(text: str) -> float:
+    """Segundos que uma palavra com essas letras pode durar."""
+    return min(_MAX_WORD_SECONDS, 0.2 + _SECONDS_PER_LETTER * len(word_key(text)))
+
+
 def tighten_start(word: TranscriptWord) -> TranscriptWord:
     """Limita a duração pela quantidade de letras, medindo a partir do fim."""
-    longest = min(_MAX_WORD_SECONDS, 0.2 + _SECONDS_PER_LETTER * len(_key(word.text)))
-    start = max(word.start, word.end - longest)
+    start = max(word.start, word.end - longest_word(word.text))
     return word if start == word.start else TranscriptWord(start, word.end, word.text)
 
 
@@ -101,6 +105,6 @@ def without_hallucinations(
     return tuple(s for s in segments if not HALLUCINATIONS.match(s.text.strip()))
 
 
-def _key(text: str) -> str:
+def word_key(text: str) -> str:
     decomposed = unicodedata.normalize("NFD", text.lower())
     return "".join(c for c in decomposed if c.isalnum())

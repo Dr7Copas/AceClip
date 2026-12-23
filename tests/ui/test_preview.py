@@ -240,7 +240,7 @@ def test_panel_messages_and_button(qtbot):
     assert panel.stack.currentWidget() is panel.message_label
     assert panel.message_label.text() == MISSING
     panel.set_playing(True)
-    assert panel.play_button.text().startswith("Pause")
+    assert panel.play_button.accessibleName() == "Pausar" and not panel.play_button.text()
 
 
 def test_nothing_reloads_after_clear(controller, player):

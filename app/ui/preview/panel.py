@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -19,6 +19,7 @@ from app.domain.frame_rate import FrameRate
 from app.domain.timing import frames_to_seconds
 from app.ui.formatting import format_clock
 from app.ui.preview.controller import AUDIO_ONLY, FAILED, NOTHING, PHOTO
+from app.ui.preview.icons import play_icon
 from app.ui.style import ACCENT, HEADING_STYLE, MUTED, MUTED_STYLE
 
 PREVIEW_NOTE = (
@@ -111,10 +112,11 @@ class PreviewPanel(QWidget):
         bar.addStretch()
         self.start_button = QPushButton("|◀")
         self.start_button.setToolTip("Ir para o início (Home)")
-        self.play_button = QPushButton("Play")
+        self.play_button = QPushButton()
         self.play_button.setObjectName("primary")
-        self.play_button.setMinimumWidth(96)
-        self.play_button.setToolTip("Ou Espaço. " + PREVIEW_NOTE)
+        self.play_button.setMinimumWidth(56)
+        self.play_button.setIconSize(QSize(16, 16))
+        self.set_playing(False)
         self.end_button = QPushButton("▶|")
         self.end_button.setToolTip("Ir para o fim (End)")
         self.play_button.clicked.connect(self.play_toggled)
@@ -215,7 +217,10 @@ class PreviewPanel(QWidget):
         self._fit_still()
 
     def set_playing(self, playing: bool) -> None:
-        self.play_button.setText("Pause" if playing else "Play")
+        name = "Pausar" if playing else "Tocar"
+        self.play_button.setIcon(play_icon(playing))
+        self.play_button.setAccessibleName(name)  # sem texto, o leitor de tela usa isto
+        self.play_button.setToolTip(f"{name} (Espaço). {PREVIEW_NOTE}")
 
     def set_time(self, frame: int, duration: int, frame_rate: FrameRate) -> None:
         self.time_label.setText(format_clock(frames_to_seconds(frame, frame_rate)))

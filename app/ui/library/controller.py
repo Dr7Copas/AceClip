@@ -22,6 +22,8 @@ PLACED = (
     "“{name}” no cursor. No preview, ele toca só onde não houver música junto (o preview "
     "toca no máximo dois sons); na exportação, sempre."
 )
+Place = tuple[int, str | None]  # quadro e trilha onde o item foi soltado
+EMPTY = "Nada aqui ainda. Use “Adicionar…” para pôr os seus arquivos."
 NO_PROJECT = "Abra ou crie um projeto para usar a biblioteca nele."
 PROMPT = {
     LibraryKind.SOUND: ("Adicionar sons à biblioteca", "media", "som(ns)"),
@@ -94,6 +96,7 @@ class LibraryController(QObject):
         self._workspace = workspace
         self._import_paths = import_paths
         self._place = place
+        self._place_at: Callable[[str, Place], None] = lambda media_id, _where: place(media_id)
         self._place_image = place_image
         self._place_video = place_video
         self._kind = LibraryKind.SOUND
@@ -119,6 +122,9 @@ class LibraryController(QObject):
         self.refresh()
         self._on_document(workspace.document)
 
+    def set_place_at(self, place_at: Callable[[str, Place], None]) -> None:
+        self._place_at = place_at
+
     def set_place_over(self, place_image, place_video) -> None:
         self._place_image, self._place_video = place_image, place_video
 
@@ -137,6 +143,7 @@ class LibraryController(QObject):
     def refresh(self) -> None:
         self._panel.set_available(self._library.unavailable_reason)
         items = self._library.items(self._kind)
+        self._panel.set_empty_hint("" if items else EMPTY)
         self._panel.set_categories(sorted({i.category for i in items if i.category}))
         self._favorites = self._library.favorites()
         items = filter_items(
@@ -214,8 +221,9 @@ class LibraryController(QObject):
             self._audition.stop()
         self._panel.set_listening(False)
 
-    def place(self, item_id: str) -> bool:
-        """Devolve se o efeito foi posto (ou se a importação dele começou)."""
+    def place(self, item_id: str, where: Place | None = None) -> bool:
+        """No cursor, ou em ``where`` quando arrastado. Devolve se o efeito foi posto (ou se a
+        importação dele começou)."""
         document = self._workspace.document
         if document is None:
             self._panel.set_status(NO_PROJECT)
@@ -232,12 +240,12 @@ class LibraryController(QObject):
             return False
         source = media_at(document.project, path)
         if source is not None:
-            return self._put(document, source.media_id, name)
+            return self._put(document, source.media_id, name, where)
 
         def imported(_batch: ImportBatch) -> None:
             found = media_at(document.project, path)
             if found is not None and self._workspace.document is document:
-                self._put(document, found.media_id, name)
+                self._put(document, found.media_id, name, where)
 
         if not self._import_paths([path], imported):
             self._panel.set_status("A importação não está disponível agora.")
@@ -304,10 +312,15 @@ class LibraryController(QObject):
             text = f"{len(items)} itens saíram da biblioteca (os arquivos continuam onde estão)."
         self._panel.set_status(text)
 
-    def _put(self, document: ProjectDocument, media_id: str, name: str) -> bool:
+    def _put(
+        self, document: ProjectDocument, media_id: str, name: str, where: Place | None
+    ) -> bool:
         if self._workspace.document is not document:
             return False
-        self._place(media_id)
+        if where is None:
+            self._place(media_id)
+        else:
+            self._place_at(media_id, where)
         self._panel.set_status(PLACED.format(name=name))
         return True
 

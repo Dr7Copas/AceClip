@@ -4,7 +4,7 @@ A pontuação por volume (``score_highlights``) foi reprovada nas lives do usuá
 supressão de áudio; fica no domínio, sem uso no app, para gravações sem esse efeito.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from fractions import Fraction
 from math import floor
 
@@ -73,6 +73,20 @@ class HighlightFinder:
         if transcriber is None:
             raise AnalysisError(self._reason)
         return transcriber.transcribe(source, on_progress, check_cancelled)
+
+    def align(
+        self,
+        source: MediaSource,
+        transcript: Transcript,
+        ranges: Sequence[tuple[float, float]],
+        on_progress: Callable[[float], None] = lambda fraction: None,
+        check_cancelled: Callable[[], None] = lambda: None,
+    ) -> Transcript:
+        """Tempos acertados nos trechos usados: só as legendas precisam dessa precisão."""
+        transcriber = self._transcriber
+        if transcriber is None:
+            raise AnalysisError(self._reason)
+        return transcriber.align(source, transcript, ranges, on_progress, check_cancelled)
 
     def find(
         self,

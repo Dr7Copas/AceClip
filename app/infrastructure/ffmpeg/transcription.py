@@ -15,8 +15,9 @@ import json
 import logging
 import os
 import tempfile
+import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from app.domain.highlights import AnalysisError
@@ -40,9 +41,21 @@ from app.infrastructure.ffmpeg.whisper_words import (
     tighten_start,
     without_hallucinations,
 )
+from app.infrastructure.ffmpeg.word_timing import (
+    heard,
+    later_starts_graph,
+    offsets,
+    retimed,
+    stretched_chunks,
+    with_times,
+    words_between,
+)
 
 GROUP_CHUNKS = 40  # trechos (≤ 30 s cada) por chamada do FFmpeg
-_CACHE_VERSION = 2  # 2: trechos cortados nos pontos baixos, tempos por palavra
+# 2: trechos cortados nos pontos baixos, tempos por palavra; 3: trechos de tempo duvidoso
+_CACHE_VERSION = 3
+SPANS_PER_CALL = 3  # trechos (≤ 28 escutas cada) por chamada ao acertar tempos
+SLOW_SPAN = 45.0  # segundos por trecho: sem placa de vídeo, acertar levaria horas
 _LEVELS_SHARE = 0.05  # parte da barra de progresso da medição de nível
 
 _logger = logging.getLogger(__name__)
@@ -74,6 +87,96 @@ class FFmpegTranscriber:
         check_cancelled: CancelCheck | None = None,
     ) -> Transcript:
         """Bloqueia: chamar em background. Levanta ``AnalysisError`` com mensagem pronta."""
+        target = self._cache_file(source)
+        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+            return _from_json(json.loads(target.read_text(encoding="utf-8")))
+        transcript = self._run(source, on_progress, check_cancelled)
+        self._store(target, _to_json(transcript))
+        return transcript
+
+    def align(
+        self,
+        source: MediaSource,
+        transcript: Transcript,
+        ranges: Sequence[tuple[float, float]],
+        on_progress: Callable[[float], None] = lambda fraction: None,
+        check_cancelled: CancelCheck | None = None,
+    ) -> Transcript:
+        """Acerta as palavras dos trechos duvidosos que passam por ``ranges`` (segundos da
+        gravação). Fica em cache por trecho. Se falhar, ou se for lento demais neste
+        computador, devolve o que deu: legenda adiantada é melhor que nenhuma."""
+        wanted = [
+            span for span in transcript.doubtful
+            if any(span[0] < end and span[1] > start for start, end in ranges)
+        ]  # fmt: skip
+        if not wanted:
+            return transcript
+        target = self._cache_file(source)
+        target = target.with_name(f"{target.stem}-tempos.json")
+        changed: dict[tuple[float, float], list[TranscriptWord]] = {}
+        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+            for start, end, words in json.loads(target.read_text(encoding="utf-8")):
+                changed[(float(start), float(end))] = [
+                    TranscriptWord(float(a), float(b), str(t)) for a, b, t in words
+                ]
+        missing = [span for span in wanted if span not in changed]
+        before = len(changed)
+        done = 0
+        with tempfile.TemporaryDirectory(prefix="aceclip-transcribe-") as name:
+            while done < len(missing):
+                # o primeiro sozinho, para medir a velocidade
+                spans = missing[done : done + (SPANS_PER_CALL if done else 1)]
+
+                def report(fraction: float, done: int = done, size: int = len(spans)) -> None:
+                    on_progress(min(1.0, (done + fraction * size) / len(missing)))
+
+                began = time.monotonic()
+                try:
+                    lines = self._later_starts(source, spans, Path(name) / "tempos.json",
+                                               report, check_cancelled)  # fmt: skip
+                except AnalysisError as error:
+                    _logger.warning("Tempo das palavras não acertado: %s", error)
+                    break
+                for span, runs in zip(spans, heard(parse_word_lines(lines), spans), strict=True):
+                    changed[span] = retimed(words_between(transcript, *span), runs)
+                done += len(spans)
+                if check_cancelled is not None:
+                    check_cancelled()
+                if (time.monotonic() - began) / len(spans) > SLOW_SPAN and done < len(missing):
+                    _logger.warning("Tempo das palavras: %d de %d trechos (lento demais)",
+                                    done, len(missing))  # fmt: skip
+                    break
+        if len(changed) > before:
+            self._store(target, [[*span, [[w.start, w.end, w.text] for w in words]]
+                                 for span, words in changed.items()])  # fmt: skip
+        on_progress(1.0)
+        return with_times(transcript, {s: changed[s] for s in wanted if s in changed})
+
+    def _later_starts(self, source, spans, output, report, check_cancelled) -> list[str]:
+        whisper = self._whisper_filter(model_argument(self._model), output, self.use_gpu)
+        inputs: list[str] = []
+        for start, end in spans:
+            inputs += ["-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(source.path)]
+        mixed = [_mixed_input(source, number) for number in range(len(spans))]
+        args = [str(self._ffmpeg), "-v", "error", "-nostdin", "-nostats", "-progress", "pipe:1",
+                *inputs, "-filter_complex", later_starts_graph(mixed, spans, whisper), "-vn",
+                "-f", "null", "-"]  # fmt: skip
+        length = WINDOW * sum(len(offsets(end - start)) for start, end in spans)
+        with contextlib.suppress(OSError):
+            output.unlink()
+        try:
+            result = self._streamer(args, _progress(length, report), check_cancelled, 300.0,
+                                    cwd=self._model.parent)  # fmt: skip
+        except CommandError as error:
+            raise AnalysisError(str(error)) from error
+        if result.returncode != 0:
+            raise AnalysisError(result.stderr[-500:])
+        try:
+            return output.read_text(encoding="utf-8", errors="replace").splitlines()
+        except FileNotFoundError:
+            return []
+
+    def _cache_file(self, source: MediaSource) -> Path:
         if not source.info.audio:
             raise AnalysisError("A mídia não tem áudio para transcrever.")
         try:
@@ -85,23 +188,22 @@ class FFmpegTranscriber:
             [str(_CACHE_VERSION), path_key(source.path), str(stat.st_size), str(stat.st_mtime_ns),
              self._model.name, str(model_size), self._language, str(self._group)]
         )  # fmt: skip
-        target = self._folder / f"{hashlib.sha256(identity.encode()).hexdigest()[:32]}.json"
-        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
-            return _from_json(json.loads(target.read_text(encoding="utf-8")))
-        transcript = self._run(source, on_progress, check_cancelled)
+        return self._folder / f"{hashlib.sha256(identity.encode()).hexdigest()[:32]}.json"
+
+    def _store(self, target: Path, data: object) -> None:
         try:
             self._folder.mkdir(parents=True, exist_ok=True)
             temporary = target.with_name(f".{target.stem}.{uuid.uuid4().hex}.tmp")
-            temporary.write_text(json.dumps(_to_json(transcript)), encoding="utf-8")
+            temporary.write_text(json.dumps(data), encoding="utf-8")
             os.replace(temporary, target)
         except OSError as error:
             _logger.warning("Transcrição não guardada em cache: %s", error)
-        return transcript
 
     def _run(self, source, on_progress, check_cancelled) -> Transcript:
         duration = float(source.info.duration)
         model = model_argument(self._model)
         words: list[TranscriptWord] = []
+        doubtful: list[tuple[float, float]] = []
         with tempfile.TemporaryDirectory(prefix="aceclip-transcribe-") as name:
             folder = Path(name)
             levels = self._levels(source, duration, folder, on_progress, check_cancelled)
@@ -116,12 +218,14 @@ class FFmpegTranscriber:
 
                 output = folder / f"grupo{number}.json"
                 lines = self._group_lines(source, group, model, output, report, check_cancelled)
-                words += _words(parse_word_lines(lines), group)
+                raw = parse_word_lines(lines)
+                words += _words(raw, group)
+                doubtful += stretched_chunks(raw, group)
                 done += len(group)
                 if check_cancelled is not None:
                     check_cancelled()
         on_progress(1.0)
-        return Transcript(self._language, build_segments(words))
+        return Transcript(self._language, build_segments(words), tuple(doubtful))
 
     def _levels(self, source, duration, folder, on_progress, check_cancelled) -> list[float]:
         destination = folder / "niveis.txt"
@@ -166,15 +270,18 @@ class FFmpegTranscriber:
 
     def _arguments(self, source, group: list[Chunk], model, output, gpu: bool) -> list[str]:
         start, end = group[0].start, group[-1].end
-        whisper = (
-            f"whisper=model={filter_value(model)}:language={self._language}"
-            f":use_gpu={int(gpu)}:queue={WINDOW}:max_len=1:format=json"
-            f":destination={filter_value(str(output))}"
-        )
+        whisper = self._whisper_filter(model, output, gpu)
         graph = whisper_graph(_mixed_input(source), group, start, whisper)
         return [str(self._ffmpeg), "-v", "error", "-nostdin", "-nostats", "-progress", "pipe:1",
                 "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(source.path),
                 "-filter_complex", graph, "-vn", "-f", "null", "-"]  # fmt: skip
+
+    def _whisper_filter(self, model: str, output: Path, gpu: bool) -> str:
+        return (
+            f"whisper=model={filter_value(model)}:language={self._language}"
+            f":use_gpu={int(gpu)}:queue={WINDOW}:max_len=1:format=json"
+            f":destination={filter_value(str(output))}"
+        )
 
 
 def build_segments(words: list[TranscriptWord]) -> tuple[TranscriptSegment, ...]:
@@ -202,8 +309,8 @@ def _words(raw: list[tuple[int, int, str]], group: list[Chunk]) -> list[Transcri
     return result
 
 
-def _mixed_input(source: MediaSource) -> str:
-    inputs = "".join(f"[0:{audio.index}]" for audio in source.info.audio)
+def _mixed_input(source: MediaSource, number: int = 0) -> str:
+    inputs = "".join(f"[{number}:{audio.index}]" for audio in source.info.audio)
     if len(source.info.audio) > 1:
         return f"{inputs}amix=inputs={len(source.info.audio)}:normalize=0,"
     return inputs
@@ -251,6 +358,7 @@ def _to_json(transcript: Transcript) -> dict:
             [s.start, s.end, s.text, [[w.start, w.end, w.text] for w in s.words]]
             for s in transcript.segments
         ],
+        "doubtful": [list(span) for span in transcript.doubtful],
     }
 
 
@@ -264,4 +372,5 @@ def _from_json(data: dict) -> Transcript:
             )
             for a, b, t, words in data["segments"]
         ),
+        tuple((float(a), float(b)) for a, b in data["doubtful"]),
     )  # fmt: skip

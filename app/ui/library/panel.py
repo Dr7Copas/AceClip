@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.ui.drag_items import LIBRARY_MIME, DragList
 from app.ui.library.describe import font_style
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
@@ -30,7 +31,10 @@ NOTE = (
 )
 KINDS = (("Sons", "som"), ("Imagens", "imagem"), ("Vídeos", "video"), ("Fontes", "fonte"))
 PLACE = {
-    "som": ("Pôr na timeline", "Coloca o efeito no cursor, numa trilha de áudio livre"),
+    "som": (
+        "Pôr na timeline",
+        "Coloca o efeito no cursor, numa trilha de áudio livre (ou arraste da lista)",
+    ),
     "imagem": ("Pôr por cima do vídeo", "Abre a janela da imagem, do cursor até o fim do vídeo"),
     "video": ("Pôr por cima do vídeo", "Abre a janela do vídeo por cima, a partir do cursor"),
     "fonte": ("", ""),
@@ -88,10 +92,16 @@ class LibraryPanel(QWidget):
         row.addWidget(self.category_combo, 1)
         row.addWidget(self.favorites_check)
         layout.addLayout(row)
-        self.list = QListWidget()
+        self.empty_label = QLabel()
+        self.empty_label.setStyleSheet(MUTED_STYLE)
+        self.empty_label.setWordWrap(True)
+        self.empty_label.hide()
+        layout.addWidget(self.empty_label)
+        self.list = DragList(LIBRARY_MIME, self._dragged)
         self.list.setUniformItemSizes(True)
         self.list.setMinimumHeight(LIST_HEIGHT)
         self.list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
+        self.list.allow_drag()
         layout.addWidget(self.list, 1)
         # numa janela baixa, só os detalhes rolam: a lista e os botões continuam à vista
         scroll = QScrollArea()
@@ -262,6 +272,10 @@ class LibraryPanel(QWidget):
         self.sample_label.setPixmap(image)
         self.sample_label.show()
 
+    def set_empty_hint(self, text: str) -> None:
+        self.empty_label.setText(text)
+        self.empty_label.setVisible(bool(text))
+
     def set_status(self, message: str) -> None:
         self.status_label.setText(message)
         self.status_label.setVisible(bool(message))
@@ -301,6 +315,11 @@ class LibraryPanel(QWidget):
             self._emit(self.listen_requested)
         else:
             self.stop_requested.emit()
+
+    def _dragged(self) -> list[str]:
+        """O item atual, se for do tipo que vai para o vídeo (uma fonte não vai)."""
+        item_id = self.selected_id()
+        return [item_id] if item_id and self._can_place and PLACE[self.kind()][0] else []
 
     def _emit(self, signal) -> None:
         item_id = self.selected_id()

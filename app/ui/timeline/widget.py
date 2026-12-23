@@ -386,6 +386,36 @@ class TimelineWidget(QWidget):
         self._snap_point = None
         self.update()
 
+    # --- soltar de fora (``timeline/drops.py``) ---
+    @property
+    def project(self) -> AceClipProject | None:
+        return self._project
+
+    def drop_frame(self, x: int, modifiers) -> int:
+        """O quadro sob o mouse, encaixado em bordas, cursor e marcadores (Alt: não)."""
+        frame = self.geometry_model.frame_at(x)
+        if (
+            self._project is None
+            or not self.snapping_enabled
+            or modifiers & Qt.KeyboardModifier.AltModifier
+        ):
+            return frame
+        points = [marker.frame for marker in self._project.markers]
+        candidates = snap_candidates(self._project.timeline, set(), self.playhead, points)
+        near = snap(frame, candidates, int(SNAP_PIXELS / self.geometry_model.pixels_per_frame))
+        return frame if near is None else near
+
+    def track_id_at(self, y: int) -> str | None:
+        track = self._track_at(y)
+        return None if track is None else track.track_id
+
+    def show_drop(self, preview: Timeline | None, frame: int) -> None:
+        self._preview, self._snap_point = preview, frame
+        self.update()
+
+    def clear_drop(self) -> None:
+        self._cancel_drag()
+
     def wheelEvent(self, event: QWheelEvent) -> None:
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             self.zoom_requested.emit(1 if event.angleDelta().y() > 0 else -1)

@@ -11,7 +11,7 @@ from fractions import Fraction
 
 import pytest
 
-from app.core.bootstrap import model_manager
+from app.core.bootstrap import library_folder, model_manager
 from app.domain.highlights import normalize_text, score_speech
 from app.domain.models import WHISPER_TURBO
 from app.infrastructure.ffmpeg import (
@@ -117,6 +117,35 @@ def test_speech_after_long_silence_and_across_cuts_keeps_words_and_times(binarie
         assert abs(first.start - (offset + onsets[0])) < 0.6, (offset, first)
         assert all(a.start <= b.start for a, b in itertools.pairwise(copy))
     assert not any(25 < w.start < 49 for w in words)  # nada inventado no silêncio
+
+
+MUSIC = "handpress/lobby_music.ogg"
+
+
+def test_speech_after_background_sound_is_not_early_in_the_captions(binaries, tmp_path):
+    """12 s de música antes da fala: sem o acerto, a primeira palavra sai no começo."""
+    model = model_manager(os.environ, paths_under(tmp_path / "home")).path(WHISPER_TURBO)
+    if model is None:
+        pytest.skip("modelo do Whisper não instalado")
+    wav = speech(tmp_path, FRASES)
+    media = tmp_path / "som antes.m4a"
+    subprocess.run([str(binaries.ffmpeg), "-v", "error", "-y", "-i", str(wav),
+                    "-stream_loop", "-1", "-i", str(library_folder() / "sounds" / MUSIC),
+                    "-filter_complex",
+                    "[1]aformat=sample_rates=48000:channel_layouts=mono,volume=0.5,atrim=0:20[n];"
+                    "[0]aresample=48000,adelay=12000:all=1[v];"
+                    "[n][v]amix=inputs=2:normalize=0:duration=longest",
+                    "-c:a", "aac", str(media)],
+                   check=True, capture_output=True, timeout=60)  # fmt: skip
+    source = FFprobeMediaProber(binaries.ffprobe).probe(media)
+    transcriber = FFmpegTranscriber(binaries.ffmpeg, model, tmp_path / "cache")
+    before = transcriber.transcribe(source)
+    after = transcriber.align(source, before, [(0.0, 60.0)])
+    old, new = ([w for s in t.segments for w in s.words] for t in (before, after))
+    truth = 12 + sound_onsets(binaries, wav)[0]
+    assert before.doubtful and truth - old[0].start > 3  # o defeito existe neste som
+    assert abs(new[0].start - truth) < 0.6
+    assert [w.text for w in new] == [w.text for w in old]
 
 
 def sound_onsets(binaries, wav):

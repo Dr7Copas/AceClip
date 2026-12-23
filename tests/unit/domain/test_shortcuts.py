@@ -31,14 +31,14 @@ def test_the_same_key_always_has_the_same_text(text, expected):
 def test_changing_replaces_all_the_keys_and_the_default_brings_them_back():
     custom = with_shortcut((), "split", "k")
     assert effective_shortcuts(custom)["split"] == ("K",)
-    custom = with_shortcut(custom, "marker", "S")  # ficou livre
+    custom = with_shortcut(custom, "marker", "Q")  # ficou livre
     with pytest.raises(DomainValidationError, match="Pôr marcador"):
-        with_shortcut(custom, "split", "S")
+        with_shortcut(custom, "split", "Q")
     custom = with_shortcut(custom, "marker", None)
     assert effective_shortcuts(custom)["marker"] == ()
-    custom = with_shortcut(custom, "split", "S")
+    custom = with_shortcut(custom, "split", "Q")
     assert custom == (("marker", ()),)
-    assert effective_shortcuts(custom)["split"] == ("S", "Ctrl+B")
+    assert effective_shortcuts(custom)["split"] == ("Q", "S", "Ctrl+B")
 
 
 @pytest.mark.parametrize(
@@ -53,7 +53,7 @@ def test_reading_never_fails_and_the_user_key_beats_a_default():
     custom = cleaned_shortcuts({"play": ("Q", "Esc"), "nova": ("J",), "quit": ("Q",)})
     assert custom == (("play", ("Q",)),)
     effective = effective_shortcuts(custom)
-    assert effective["play"] == ("Q",) and effective["cut_left"] == ()
+    assert effective["play"] == ("Q",) and "Q" not in effective["split"]
     keys = [key for group in effective.values() for key in group]
     assert len(set(keys)) == len(keys)
 

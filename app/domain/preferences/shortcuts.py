@@ -20,8 +20,8 @@ class ShortcutAction:
 
 SHORTCUT_ACTIONS = (
     ShortcutAction("play", "Play/Pause", ("Space",)),
-    ShortcutAction("split", "Dividir no cursor", ("S", "Ctrl+B")),
-    ShortcutAction("cut_left", "Apagar à esquerda do cursor", ("Q",)),
+    ShortcutAction("split", "Dividir no cursor", ("Q", "S", "Ctrl+B")),
+    ShortcutAction("cut_left", "Apagar à esquerda do cursor", ("Shift+Q",)),
     ShortcutAction("cut_right", "Apagar à direita do cursor", ("W",)),
     ShortcutAction("delete", "Apagar clipe", ("Del", "Backspace")),
     ShortcutAction("delete_close", "Apagar clipe e juntar", ("Shift+Del",)),

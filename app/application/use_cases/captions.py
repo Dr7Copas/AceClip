@@ -5,7 +5,7 @@ nova, transcreve o arquivo inteiro antes (minutos na placa de vídeo, mais de um
 Só os trechos usados pelos clipes viram legendas, para o projeto não guardar a conversa toda.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -38,6 +38,18 @@ class SpeechSource(Protocol):
         on_progress: Callable[[float], None] = ...,
         check_cancelled: Callable[[], None] = ...,
     ) -> Transcript: ...
+
+    def align(
+        self,
+        source: MediaSource,
+        transcript: Transcript,
+        ranges: Sequence[tuple[float, float]],
+        on_progress: Callable[[float], None] = ...,
+        check_cancelled: Callable[[], None] = ...,
+    ) -> Transcript: ...
+
+
+ALIGN_SHARE = 0.2  # parte da barra para acertar o tempo das palavras
 
 
 @dataclass(frozen=True)
@@ -100,8 +112,19 @@ class CaptionGenerator:
             def report(fraction: float, done: float = done, length: float = length) -> None:
                 on_progress(min(1.0, (done + fraction * length) / total))
 
-            transcript = self._speech.transcribe(request.source, report, check_cancelled)
+            def transcribing(fraction: float, report=report) -> None:
+                report(fraction * (1 - ALIGN_SHARE))
+
+            def aligning(fraction: float, report=report) -> None:
+                report(1 - ALIGN_SHARE + fraction * ALIGN_SHARE)
+
+            transcript = self._speech.transcribe(request.source, transcribing, check_cancelled)
             check_cancelled()
+            if transcript.doubtful:
+                transcript = self._speech.align(
+                    request.source, transcript, request.ranges, aligning, check_cancelled
+                )
+                check_cancelled()
             captions += captions_from_transcript(
                 request.source.media_id, transcript, list(request.ranges), self._params
             )

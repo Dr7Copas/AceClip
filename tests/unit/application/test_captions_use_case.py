@@ -28,6 +28,7 @@ class FakeSpeech:
         self.unavailable_reason = None if available else "Destaques desabilitados. Sem modelo."
         self.needs_model = not available
         self.calls = []
+        self.doubtful, self.aligned = (), []
 
     def transcribe(self, source, on_progress=lambda f: None, check_cancelled=lambda: None):
         self.calls.append(source.path.name)
@@ -40,7 +41,15 @@ class FakeSpeech:
             TranscriptSegment(20.0, 21.0, "Nossa, pessoal!", nossa),
             TranscriptSegment(60.0, 60.5, "Longe.", (longe,)),
         )
-        return Transcript("pt", segments)
+        return Transcript("pt", segments, self.doubtful)
+
+    def align(self, source, transcript, ranges, on_progress=None, check_cancelled=None):
+        self.aligned.append(tuple(ranges))
+        first = TranscriptWord(6.0, 6.4, "Boa!")
+        on_progress(1.0)
+        return Transcript(
+            "pt", (TranscriptSegment(6.0, 6.4, "Boa!", (first,)), *transcript.segments[1:])
+        )
 
 
 @pytest.fixture
@@ -138,3 +147,16 @@ def test_generator_messages():
     assert generator.unavailable_reason.startswith("Legendas da fala indisponíveis")
     with pytest.raises(AnalysisError, match="Coloque na timeline"):
         CaptionGenerator(FakeSpeech()).generate(())
+
+
+def test_doubtful_times_are_fixed_only_where_the_timeline_uses_them(workspace):
+    live = project(workspace).media[0].media_id
+    workspace.run_timeline(AddMediaToTimeline(live, duration=30 * 15))
+    requests = caption_requests(project(workspace))
+    speech, progress = FakeSpeech(), []
+    assert CaptionGenerator(speech).generate(requests)[0].start_ms == 2000
+    assert speech.aligned == []  # sem trecho duvidoso não se ouve de novo
+    speech.doubtful = ((0.0, 15.0),)
+    captions = CaptionGenerator(speech).generate(requests, progress.append)
+    assert captions[0].start_ms == 6000 and speech.aligned == [requests[0].ranges]
+    assert progress == sorted(progress) and progress[-1] == 1.0

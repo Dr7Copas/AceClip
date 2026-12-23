@@ -108,7 +108,7 @@ def test_quick_cut_keys_close_the_gap_in_one_undo_step(qtbot, editing):
     media_list = editing.editor_screen.media_panel.media_list
     media_list.setFocus()
     view.set_playhead(20)
-    qtbot.keyClick(media_list, Qt.Key.Key_Q)
+    qtbot.keyClick(media_list, Qt.Key.Key_Q, Qt.KeyboardModifier.ShiftModifier)
     assert clips_of(editing) == [(0, end - 20)] and view.playhead == 0
     editing.workspace.undo()
     assert clips_of(editing) == [(0, end)]
@@ -130,6 +130,16 @@ def test_quick_cut_keys_close_the_gap_in_one_undo_step(qtbot, editing):
     view.select(first.clip_id)
     qtbot.keyClick(view, Qt.Key.Key_Delete)  # sem Shift: o espaço fica
     assert clips_of(editing) == [(20, end)]
+
+
+def test_q_only_splits_and_keeps_both_sides(qtbot, editing):
+    view = editing.editor_screen.timeline_panel.view
+    ((_, end),) = clips_of(editing)
+    view.set_playhead(20)
+    qtbot.keyClick(editing.editor_screen.media_panel.media_list, Qt.Key.Key_Q)
+    assert clips_of(editing) == [(0, 20), (20, end)] and view.playhead == 20
+    editing.workspace.undo()
+    assert clips_of(editing) == [(0, end)]
 
 
 def test_quick_cut_buttons_and_reasons(qtbot, editing):

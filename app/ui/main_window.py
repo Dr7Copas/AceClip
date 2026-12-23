@@ -70,6 +70,7 @@ from app.ui.dialogs import (
 )
 from app.ui.dialogs.about_dialog import ShowAbout, show_about_dialog
 from app.ui.dialogs.format_dialog import FormatChoice, FormatDialog
+from app.ui.drops import DropController
 from app.ui.editing_actions import EditingActions
 from app.ui.effects.controller import connect_effects
 from app.ui.export_controller import ExportController
@@ -97,6 +98,7 @@ from app.ui.tasks import TaskRunner
 from app.ui.timeline.visuals import ClipVisuals
 from app.ui.track_transitions import connect_track_transitions
 from app.ui.transitions.controller import TransitionSamples
+from app.ui.transitions.finder import connect_transitions_button
 
 APP_TITLE = "AceClip"
 
@@ -294,6 +296,11 @@ class MainWindow(QMainWindow):
             library, self.library, self._prompts, self, importer=media_import,
             thumbnails=thumbnails, runner=self._runner, sample_runner=self._thumbnail_runner,
         )  # fmt: skip
+        self.drops = DropController(
+            self, self.workspace, self.importing, self.library,
+            self.editor_screen.timeline_panel, self._prompts,
+            open_project=lambda path: self.io.open(path), photo_frames=self._photo_frames,
+        )  # fmt: skip
         self.overlays = build_overlays(
             self.editor_screen,
             self.workspace,
@@ -443,6 +450,12 @@ class MainWindow(QMainWindow):
             self.editor_screen.inspector.transition, self.workspace, self._export,
             self._thumbnail_runner, folder.with_name("preview_transitions"), self,
         )  # fmt: skip
+
+        def open_samples(clip_id: str) -> None:
+            self.preview.pause()
+            self.transition_samples.open(clip_id)
+
+        connect_transitions_button(self.editor_screen.timeline_panel, self.workspace, open_samples)
 
     # --- propriedades e marcadores ---
     def _connect_properties(self) -> None:

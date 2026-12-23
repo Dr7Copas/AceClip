@@ -233,3 +233,42 @@ def test_runs_in_the_model_folder_so_accented_folders_work(tmp_path):
     assert fake.cwd == folder and "whisper=model=modelo.bin:" in fake.calls[0][3]
     with pytest.raises(AnalysisError, match="sem acentos"):
         model_argument(folder / "modelo é.bin")
+
+
+def test_stretched_words_are_heard_again_and_kept(tmp_path, media):
+    """Som de jogo por 10 s e depois a fala: o modelo estica "Fala" desde o começo do trecho.
+    Ouvindo a partir de cada segundo, vale a última vez antes de a palavra sumir."""
+    path, model = media
+    fake = FakeWhisper([[line(0, 10400, " Fala"), line(10400, 11000, " pessoal.")]])
+    subject = make(tmp_path, model, fake)
+    recording = source(path, seconds=20)
+    before = subject.transcribe(recording)
+    assert before.doubtful == ((0.0, 20.0),)
+    assert subject.align(recording, before, [(30.0, 40.0)]) is before  # fora da timeline
+    # escuta n: começa em n s; a fala está aos 10 s. Aos 16 s o modelo inventa a frase de novo
+    again = []
+    for n in range(11):
+        again += [line(n * 30000, n * 30000 + (10 - n) * 1000 + 400, " Fala"),
+                  line(n * 30000 + (10 - n) * 1000 + 400, n * 30000 + (10 - n) * 1000 + 1000,
+                       " pessoal.")]  # fmt: skip
+    again += [line(16 * 30000, 16 * 30000 + 300, " Fala"),
+              line(16 * 30000 + 300, 16 * 30000 + 900, " pessoal.")]  # fmt: skip
+    fake.groups = [again]
+    after = subject.align(recording, before, [(0.0, 15.0)])
+    words = [w for s in after.segments for w in s.words]
+    assert [w.text for w in words] == ["Fala", "pessoal."]
+    assert [w.start for w in words] == [pytest.approx(10.0), pytest.approx(10.4)]
+    assert after.doubtful == ()
+    calls = len(fake.calls)
+    assert make(tmp_path, model, fake).align(recording, before, [(0.0, 15.0)]) == after
+    assert len(fake.calls) == calls  # guardado em cache
+
+
+def test_failure_to_fix_the_times_keeps_the_captions(tmp_path, media):
+    path, model = media
+    fake = FakeWhisper([[line(0, 10400, " Fala"), line(10400, 11000, " pessoal.")]])
+    subject = make(tmp_path, model, fake)
+    before = subject.transcribe(source(path, seconds=20))
+    fake.fail_gpu = True
+    after = subject.align(source(path, seconds=20), before, [(0.0, 15.0)])
+    assert after == before

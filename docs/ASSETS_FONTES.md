@@ -58,7 +58,7 @@ Origem: [google/fonts](https://github.com/google/fonts). A OFL permite vender de
 - Os sites da pesquisa anterior estão em `EXPANSAO_1.1.md`. Nenhum pacote pago é recomendado agora.
 
 ## Integrado (Etapa 9.17, 2026-12-22)
-606 recursos em `resources/library/` (19 MB): 522 sons em OGG, 66 imagens PNG transparentes, 11 animações e 7 fontes. Registro de cada um, com hash, em `asset_manifest.json`.
+529 recursos em `resources/library/`: 522 sons em OGG e 7 fontes. As 66 imagens e as 11 animações do Brackeys VFX Bundle, descritas abaixo, **saíram na Etapa 9.22 (2026-12-23), a pedido do usuário**; o ZIP original continua em `assets/`, fora do Git. Registro de cada um, com hash, em `asset_manifest.json`.
 
 | Pacote | Entrou | Ficou de fora |
 |---|---|---|
@@ -79,4 +79,4 @@ Origem: [google/fonts](https://github.com/google/fonts). A OFL permite vender de
 - **Animações realistas (`flipbooks`, 14, Thomas Iché): APPROVED, não integradas.** Cada quadro tem só 128 px (as chamas, 128 × 256), pouco para 1080p. A página da Unity oferece as sequências originais, também CC0: conferir o tamanho e pedir autorização antes de baixar.
 - **Animações em pixel art (`predrawn`, 14, CodeManu): APPROVED_WITH_ATTRIBUTION, 11 integradas (9.13).** Quadros de 173 a 557 px, os menores ampliados por um fator inteiro, em MOV (PNG com transparência) a 30 quadros/s. Pela dúvida acima, levam o crédito da CC BY 4.0, mostrado na Biblioteca.
 
-Para refazer: `scripts/import_asset_packs.py PASTA` (nomes e categorias em `scripts/asset_names.py`). Ele apaga e refaz a pasta toda: rode depois `scripts/import_visual_pack.py PASTA`, que põe as imagens da Brackeys sem mexer no resto, e `scripts/import_animated_pack.py PASTA`, que faz o mesmo com as animações. Um pacote novo precisa de uma função nesse script, da licença lida e de um registro `APPROVED` ou `APPROVED_WITH_ATTRIBUTION`; os outros estados não aparecem na biblioteca.
+Para refazer: `scripts/import_asset_packs.py PASTA` (nomes e categorias em `scripts/asset_names.py`). Ele apaga e refaz a pasta toda. Os scripts das imagens e animações da Brackeys saíram com elas (estão no histórico do Git, até `b48a50c`). Um pacote novo precisa de uma função nesse script, da licença lida e de um registro `APPROVED` ou `APPROVED_WITH_ATTRIBUTION`; os outros estados não aparecem na biblioteca.

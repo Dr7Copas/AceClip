@@ -114,7 +114,6 @@ def test_bundled_fonts_draw_different_captions(binaries, make, tmp_path):
     from tests.integration.test_caption_style_real import captioned, still
 
     from app.domain.captions import CaptionStyle
-    from app.domain.library import LibraryKind
 
     library = LibraryUseCases(
         JsonLibraryStore(tmp_path / "biblioteca"), packs=ManifestPacks(library_folder())
@@ -132,21 +131,6 @@ def test_bundled_fonts_draw_different_captions(binaries, make, tmp_path):
         project.set_caption_style(style)
         drawings.add(drawn(f"f{number}"))
     assert len(drawings) == len(fonts) + 1
-
-
-def test_every_bundled_animation_opens_and_keeps_its_transparency(binaries):
-    videos = [i for i in ManifestPacks(library_folder()).items() if i.kind is LibraryKind.VIDEO]
-    assert len(videos) == 11
-    for item in videos:
-        info = FFprobeMediaProber(binaries.ffprobe).probe(item.path).info
-        assert info.audio == () or not info.audio
-        assert 0.3 <= info.duration <= 1.5 and info.video.height >= 246, item.item_id
-        alpha = subprocess.run(
-            [str(binaries.ffmpeg), "-v", "error", "-i", str(item.path), "-vf",
-             "alphaextract,scale=16:16", "-pix_fmt", "gray", "-f", "rawvideo", "-"],
-            check=True, capture_output=True, timeout=60,
-        ).stdout  # fmt: skip
-        assert min(alpha) < 40 and max(alpha) > 60, item.item_id
 
 
 @pytest.mark.parametrize("fps", [24, 30, 60])

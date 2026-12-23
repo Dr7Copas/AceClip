@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from app.application.commands.timeline import PHOTO_SECONDS
 from app.domain.media import MediaSource
+from app.ui.drag_items import MEDIA_MIME, DragList
 from app.ui.formatting import describe_media, format_duration
 from app.ui.style import BACKGROUND, HEADING_STYLE, MUTED, MUTED_STYLE, RAISED
 
@@ -100,11 +101,12 @@ class MediaPanel(QWidget):
         self._thumbnails: dict[str, QIcon] = {}
         self._missing: set[str] = set()
         self._shown: tuple | None = None  # evita reconstruir a lista a cada edição
-        self.media_list = QListWidget()
+        self.media_list = DragList(MEDIA_MIME, self.selected_media_ids)
         self.media_list.setViewMode(QListWidget.ViewMode.IconMode)
         self.media_list.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.media_list.setMovement(QListWidget.Movement.Static)
         self.media_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
+        self.media_list.allow_drag()
         self.media_list.setIconSize(THUMBNAIL_SIZE)
         self.media_list.setGridSize(CELL_SIZE)
         self.media_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)

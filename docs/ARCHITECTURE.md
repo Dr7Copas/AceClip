@@ -477,3 +477,9 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - `ui/quick_cuts.py` escolhe o clipe (o selecionado sob o cursor, senão o vídeo principal), aplica num passo de desfazer e leva o cursor ao ponto do corte.
 - `domain/preferences/shortcuts.py`: ações, teclas padrão, reservadas e conflitos, sem Qt. O arquivo guarda só as trocas. Na janela, uma tecla já usada é recusada; na leitura, ação ou tecla desconhecida fica de fora sem perder as outras configurações, e a escolha do usuário vence um padrão igual.
 - `ui/shortcuts.py::ShortcutsController` põe as teclas nas ações e nas dicas dos botões. O `TimelineWidget` não trata mais S, M, Del e Espaço: a tecla antiga continuaria valendo depois da troca.
+
+## Arrastar e soltar, transições à mão e tempo das legendas (Fase 9.22)
+- `commands/drop.py` (`DropOnTimeline`) decide trilha e instante; a UI só desenha a prévia, que é o próprio comando calculado. `ui/drag_items.py` diz o que sai das listas, `ui/timeline/drops.py` recebe na timeline e `ui/drops.py` liga tudo (e recebe arquivos na janela). O que foi soltado é tratado depois do gesto, para uma janela não travar o Explorador.
+- `use_cases/nearest_cut.py` escolhe o corte do botão **Transições…**; as amostras e a edição são as mesmas do painel do clipe.
+- `Transcriber.align` (ver `AI_SYSTEM.md`) é chamado só por `CaptionGenerator`, depois da transcrição, e guarda o resultado por trecho em `cache/transcripts/*-tempos.json`. Se falhar, as legendas saem com os tempos de antes.
+- `resources/library` só tem sons e fontes; `LibraryKind.IMAGE` e `VIDEO` ficam para os arquivos do usuário.

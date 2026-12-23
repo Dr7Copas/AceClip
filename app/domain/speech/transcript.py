@@ -39,6 +39,8 @@ class TranscriptSegment:
 class Transcript:
     language: str
     segments: tuple[TranscriptSegment, ...]
+    # trechos (início, fim) em que as palavras podem estar adiantadas
+    doubtful: tuple[tuple[float, float], ...] = ()
 
     def __post_init__(self) -> None:
         if any(b.start < a.start for a, b in zip(self.segments, self.segments[1:], strict=False)):

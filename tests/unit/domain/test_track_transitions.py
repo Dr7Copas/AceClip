@@ -74,7 +74,7 @@ def test_refuses_locked_tracks_and_tracks_without_cuts():
 
 def test_kinds_know_whether_they_use_a_direction():
     assert {kind.value for kind in TransitionKind if kind.directional} == {
-        "wipe", "slide", "whip", "spin", "light",
+        "wipe", "slide", "whip", "spin", "light", "smooth", "cover", "reveal", "wind", "blinds", "liquid",
     }  # fmt: skip
 
 

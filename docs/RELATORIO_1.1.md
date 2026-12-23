@@ -1,6 +1,8 @@
 # Relatório final da expansão (rumo à 1.1.0)
 
-Escrito em 2026-12-23, no fim da Etapa 9.20. Responde ao pedido de expansão de efeitos, biblioteca e automações, item por item. **Atualização da Etapa 9.24 (2026-12-23):** fundo borrado em Cheia; o formato do projeto passou à versão 12.
+Escrito em 2026-12-23, no fim da Etapa 9.20. Responde ao pedido de expansão de efeitos, biblioteca e automações, item por item. **Atualização da Etapa 9.25 (2026-12-23):** 28 transições novas (43 no total). Por decisão do usuário, os efeitos realistas que faltavam (fogo, fumaça, explosão, sangue) saíram da lista de pendências, e o instalador 1.1.0 fica por último.
+
+**Atualização da Etapa 9.24 (2026-12-23):** fundo borrado em Cheia; o formato do projeto passou à versão 12.
 
 **Atualização da Etapa 9.23 (2026-12-23):** o Gameplay Clips ganhou a tela de enquadramento (Cheia ou Empilhado); o formato do projeto passou à versão 11.
 
@@ -67,7 +69,7 @@ Se um dia faltar fogo ou explosão realista, o que procurar é vídeo com **tran
 |---|---|---|
 | VFX | 🟡 | Feitos: tremida, glitch, VHS, desfoque, vinheta, tabela de cores e vídeo por cima. **Só como imagem parada:** fumaça, chama, raio, magia, partículas, clarão de tiro, anel de luz e um reflexo de lente. **Só em pixel art:** explosão, impacto, linhas de velocidade e fogo em movimento. **Faltam** os realistas em movimento, sangue, HUD, queima de filme, ondas de choque que distorcem a imagem e vazamento de luz como efeito (há a transição de luz): dependem de vídeos do usuário |
 | SFX | ✅ | 522 sons mais 7 gerados pelo app. Pouco ambiente (3) e combate (10) |
-| Transições | 🟡 | 15 tipos. **Faltam** líquida, por máscara desenhada, queima de filme e de velocidade |
+| Transições | ✅ | 43 tipos, com líquida, formas por máscara e queima de filme. A de velocidade é imitada pelo Zoom rápido; não acelera os clipes |
 | Legendas | 🟡 | 6 animações e 11 modelos. **Faltam** glitch na letra, animação de saída, tipografia livre e modelos com nome de podcast ou cinema (há Discreta e Mínima). O estilo vale para o projeto inteiro |
 
 ### Automações

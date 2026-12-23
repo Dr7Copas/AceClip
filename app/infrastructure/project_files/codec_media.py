@@ -33,9 +33,9 @@ from app.domain.timeline import (
 from app.infrastructure.project_files.file_refs import file_ref, relative_path, resolve_file
 from app.infrastructure.project_files.schema_v2 import FractionV2
 from app.infrastructure.project_files.schema_v3 import AnimatedValueV3
-from app.infrastructure.project_files.schema_v10 import MediaV10, TransitionV10
+from app.infrastructure.project_files.schema_v10 import MediaV10
 from app.infrastructure.project_files.schema_v11 import CropV11, StackV11
-from app.infrastructure.project_files.schema_v12 import TimelineV12
+from app.infrastructure.project_files.schema_v12 import TimelineV12, TransitionV12
 
 
 def media_to_document(source: MediaSource, base_dir: Path | None) -> dict[str, Any]:
@@ -250,7 +250,7 @@ def _to_animated(value: AnimatedValueV3) -> AnimatedValue:
     )
 
 
-def _to_transition(value: TransitionV10 | None) -> Transition | None:
+def _to_transition(value: TransitionV12 | None) -> Transition | None:
     if value is None:
         return None
     return Transition(TransitionKind(value.kind), value.duration, Direction(value.direction))

@@ -56,6 +56,10 @@ class TransitionV1(_Strict):
     kind: Literal[
         "fade", "wipe", "slide", "fade_black", "flash", "zoom", "pixelate", "circle", "blur",
         "whip", "spin", "glitch", "rgb_split", "light", "distort",
+        "gray", "dissolve", "circle_close", "clock", "diagonal", "doors_open", "doors_close",
+        "squeeze", "window", "smooth", "cover", "reveal", "wind", "blinds", "punch", "shake",
+        "flip", "tv_off", "split", "film_burn", "diamond", "heart", "star", "checker", "dots",
+        "spiral", "liquid", "ink",
     ]  # fmt: skip
     duration_ms: StrictInt
     direction: Literal["left", "right", "up", "down"]

@@ -7,9 +7,12 @@ import pytest
 
 from app.domain.export.plan import RenderError
 from app.domain.timeline import TransitionKind
-from app.infrastructure.ffmpeg.transition_graph import _levels, transition_chain
+from app.infrastructure.ffmpeg.transition_graph import transition_chain
+from app.infrastructure.ffmpeg.transition_moves import MOVES
+from app.infrastructure.ffmpeg.transition_parts import levels
+from app.infrastructure.ffmpeg.transition_shapes import SHAPES
 
-OWN = ("whip", "spin", "glitch", "rgb_split", "light", "distort")
+OWN = ("whip", "spin", "glitch", "rgb_split", "light", "distort", *MOVES, *SHAPES)
 
 
 def chain(kind, direction="left", frames=15, size=(1280, 720)):
@@ -20,7 +23,7 @@ def chain(kind, direction="left", frames=15, size=(1280, 720)):
 @pytest.mark.parametrize("frames", [1, 2, 15])
 def test_every_kind_has_a_chain_with_the_exact_length(kind, frames):
     text = chain(kind.value, frames=frames)
-    assert "[v3a][v3b]" in text or "[v3a]split" in text
+    assert text.count("[v3a]") == text.count("[v3b]") == 1
     assert text.endswith(f"trim=end_frame={frames},setpts=PTS-STARTPTS[v3]")
     made = re.findall(r"\[(v3\w*)\](?=;|$)", text)
     assert len(made) == len(set(made))  # nenhum nome repetido
@@ -38,7 +41,7 @@ def test_own_kinds_are_the_same_every_time(kind):
 
 def test_the_first_frame_has_no_effect_and_the_strongest_is_in_the_middle():
     seen = {}
-    text = _levels(16, lambda force: f"x={force}")
+    text = levels(16, lambda force: f"x={force}")
     for force, when in re.findall(r"x=([\d.]+):enable='([^']+)'", text):
         for start, end in re.findall(r"between\(n,(\d+),(\d+)\)", when):
             for n in range(int(start), int(end) + 1):

@@ -2,6 +2,19 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.25 (Mais transições: de 15 para 43)
+- 28 transições novas, em grupos no painel do clipe e na janela de amostras (que agora rola):
+  - **Básicas:** Preto e branco, Granulado.
+  - **Movimento:** Cobrir, Revelar, Zoom rápido, Tremida, Virar, Espremer, Partir ao meio.
+  - **Cortinas:** Limpar suave, Diagonal, Ponteiro, Portas abrindo, Portas fechando, Persiana, Vento.
+  - **Formas:** Círculo fechando, Janela, Losango, Coração, Estrela, Xadrez, Bolinhas, Espiral.
+  - **Luz, líquido e falhas:** Queima de filme, Líquida, Tinta, TV desligando.
+- Têm direção: Cobrir, Revelar, Limpar suave, Persiana, Vento e Líquida (além das cinco de antes).
+- Tudo desenhado pelo próprio AceClip; nenhum arquivo foi baixado.
+- **Formato:** continua a versão 12, que passou a aceitar os tipos novos. Projetos existentes não mudam.
+- Conferido na exportação real, deitado e em pé: começo e fim limpos, vizinhos intactos, preview igual ao vídeo final, cor e brilho no lugar.
+- Limites: a primeira abertura das amostras de um corte leva cerca de 25 s para gerar todas (aparecem aos poucos; depois ficam no cache). "Zoom rápido" imita a aceleração com movimento e desfoque; não muda a velocidade dos clipes.
+
 ### Fase 9 — Etapa 9.24 (Cheia com fundo borrado)
 - Na tela de enquadramento, a caixa de **Cheia** passa do que cabe na tela: ao chegar na altura da gravação, continua alargando até mostrar a imagem inteira. O que sobra em cima e embaixo (ou dos lados, num projeto deitado) recebe a própria imagem **borrada**, tirada do meio da parte escolhida.
 - Voltando a caixa para perto do tamanho que cobre a tela, ela encaixa e o fundo sai.

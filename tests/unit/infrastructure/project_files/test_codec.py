@@ -1,8 +1,11 @@
 from datetime import UTC, datetime, timedelta, timezone
+from typing import get_args
 
 import pytest
 
 from app.domain.project import AceClipProject
+from app.domain.timeline import TransitionKind
+from app.infrastructure.presets.codec import TransitionV1
 from app.infrastructure.project_files import (
     CURRENT_FORMAT_VERSION,
     ProjectFormatError,
@@ -11,6 +14,7 @@ from app.infrastructure.project_files import (
     project_to_document,
     read_format_version,
 )
+from app.infrastructure.project_files.schema_v12 import TransitionV12
 
 
 def _attrs(project):
@@ -112,3 +116,9 @@ def test_many_errors_are_summarized(valid_document):
         del valid_document[key]
     with pytest.raises(ProjectFormatError, match=r"\(\+1 outros\)"):
         document_to_project(valid_document)
+
+
+@pytest.mark.parametrize("schema", [TransitionV12, TransitionV1])
+def test_projects_and_presets_accept_every_transition(schema):
+    accepted = get_args(schema.model_fields["kind"].annotation)
+    assert set(accepted) == {kind.value for kind in TransitionKind}

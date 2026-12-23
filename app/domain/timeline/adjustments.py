@@ -49,13 +49,44 @@ class TransitionKind(StrEnum):
     RGB_SPLIT = "rgb_split"
     LIGHT = "light"  # faixa de luz que atravessa a tela
     DISTORT = "distort"
+    # Etapa 9.25 (formato v12)
+    GRAY = "gray"  # passa pelo preto e branco
+    DISSOLVE = "dissolve"  # troca ponto a ponto
+    CIRCLE_CLOSE = "circle_close"
+    CLOCK = "clock"  # varre como um ponteiro
+    DIAGONAL = "diagonal"
+    DOORS_OPEN = "doors_open"
+    DOORS_CLOSE = "doors_close"
+    SQUEEZE = "squeeze"
+    WINDOW = "window"  # um retângulo fecha e abre
+    SMOOTH = "smooth"  # como "wipe", com a borda suave
+    COVER = "cover"  # o segundo entra por cima
+    REVEAL = "reveal"  # o primeiro sai de cima
+    WIND = "wind"
+    BLINDS = "blinds"
+    PUNCH = "punch"  # zoom rápido
+    SHAKE = "shake"
+    FLIP = "flip"
+    TV_OFF = "tv_off"
+    SPLIT = "split"
+    FILM_BURN = "film_burn"
+    DIAMOND = "diamond"
+    HEART = "heart"
+    STAR = "star"
+    CHECKER = "checker"
+    DOTS = "dots"
+    SPIRAL = "spiral"
+    LIQUID = "liquid"
+    INK = "ink"
 
     @property
     def directional(self) -> bool:
         """Os outros gravam ``LEFT`` e a ignoram."""
         return self in (
             TransitionKind.WIPE, TransitionKind.SLIDE, TransitionKind.WHIP,
-            TransitionKind.SPIN, TransitionKind.LIGHT,
+            TransitionKind.SPIN, TransitionKind.LIGHT, TransitionKind.SMOOTH,
+            TransitionKind.COVER, TransitionKind.REVEAL, TransitionKind.WIND,
+            TransitionKind.BLINDS, TransitionKind.LIQUID,
         )  # fmt: skip
 
 

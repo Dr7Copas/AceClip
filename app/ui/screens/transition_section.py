@@ -22,23 +22,65 @@ from app.domain.timeline import Clip, Direction, TrackKind, Transition, Transiti
 from app.domain.timing import Rounding, frames_to_seconds, seconds_to_frames
 from app.ui.style import MUTED_STYLE
 
+_K = TransitionKind
+TRANSITION_GROUPS = (
+    ("Básicas", (
+        ("Esmaecer", _K.FADE),
+        ("Escurecer (passa pelo preto)", _K.FADE_BLACK),
+        ("Clarão (passa pelo branco)", _K.FLASH),
+        ("Preto e branco", _K.GRAY),
+        ("Desfoque", _K.BLUR),
+        ("Granulado", _K.DISSOLVE),
+        ("Pixelizar", _K.PIXELATE),
+    )),
+    ("Movimento", (
+        ("Deslizar", _K.SLIDE),
+        ("Cobrir (o próximo entra por cima)", _K.COVER),
+        ("Revelar (este sai de cima)", _K.REVEAL),
+        ("Chicote", _K.WHIP),
+        ("Giro", _K.SPIN),
+        ("Zoom", _K.ZOOM),
+        ("Zoom rápido", _K.PUNCH),
+        ("Tremida", _K.SHAKE),
+        ("Virar (como uma carta)", _K.FLIP),
+        ("Espremer", _K.SQUEEZE),
+        ("Partir ao meio", _K.SPLIT),
+    )),
+    ("Cortinas", (
+        ("Limpar", _K.WIPE),
+        ("Limpar suave", _K.SMOOTH),
+        ("Diagonal", _K.DIAGONAL),
+        ("Ponteiro (de relógio)", _K.CLOCK),
+        ("Portas abrindo", _K.DOORS_OPEN),
+        ("Portas fechando", _K.DOORS_CLOSE),
+        ("Persiana", _K.BLINDS),
+        ("Vento", _K.WIND),
+    )),
+    ("Formas", (
+        ("Círculo", _K.CIRCLE),
+        ("Círculo fechando", _K.CIRCLE_CLOSE),
+        ("Janela (fecha e abre)", _K.WINDOW),
+        ("Losango", _K.DIAMOND),
+        ("Coração", _K.HEART),
+        ("Estrela", _K.STAR),
+        ("Xadrez", _K.CHECKER),
+        ("Bolinhas", _K.DOTS),
+        ("Espiral", _K.SPIRAL),
+    )),
+    ("Luz, líquido e falhas", (
+        ("Luz", _K.LIGHT),
+        ("Queima de filme", _K.FILM_BURN),
+        ("Líquida", _K.LIQUID),
+        ("Tinta (manchas)", _K.INK),
+        ("Distorção (ondas)", _K.DISTORT),
+        ("Glitch (falha digital)", _K.GLITCH),
+        ("Cores separadas (RGB)", _K.RGB_SPLIT),
+        ("TV desligando", _K.TV_OFF),
+    )),
+)  # fmt: skip
 TRANSITION_CHOICES = (
     ("Nenhuma", None),
-    ("Esmaecer", TransitionKind.FADE),
-    ("Escurecer (passa pelo preto)", TransitionKind.FADE_BLACK),
-    ("Clarão (passa pelo branco)", TransitionKind.FLASH),
-    ("Zoom", TransitionKind.ZOOM),
-    ("Desfoque", TransitionKind.BLUR),
-    ("Pixelizar", TransitionKind.PIXELATE),
-    ("Círculo", TransitionKind.CIRCLE),
-    ("Limpar", TransitionKind.WIPE),
-    ("Deslizar", TransitionKind.SLIDE),
-    ("Chicote", TransitionKind.WHIP),
-    ("Giro", TransitionKind.SPIN),
-    ("Glitch (falha digital)", TransitionKind.GLITCH),
-    ("Cores separadas (RGB)", TransitionKind.RGB_SPLIT),
-    ("Luz", TransitionKind.LIGHT),
-    ("Distorção (ondas)", TransitionKind.DISTORT),
+    *(choice for _title, choices in TRANSITION_GROUPS for choice in choices),
 )
 DIRECTION_CHOICES = (
     ("Para a esquerda", Direction.LEFT),
@@ -66,6 +108,7 @@ class TransitionSection(QWidget):
         self.kind = QComboBox()
         for text, kind in TRANSITION_CHOICES:
             self.kind.addItem(text, kind)
+        self.kind.setMaxVisibleItems(18)
         self.direction = QComboBox()
         for text, direction in DIRECTION_CHOICES:
             self.direction.addItem(text, direction)

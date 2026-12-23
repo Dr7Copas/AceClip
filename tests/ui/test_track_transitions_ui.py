@@ -18,6 +18,7 @@ from app.application.commands.timeline import SetTransition, SplitClip
 from app.domain.timeline import Direction, TrackKind, Transition, TransitionKind
 
 __all__ = ["new_requests", "services", "settings_choices", "window"]  # fixtures reaproveitadas
+KINDS = len(TransitionKind)
 pytestmark = pytest.mark.ui
 
 
@@ -72,7 +73,7 @@ def test_every_kind_is_offered(qtbot, window, new_requests, prompts, tmp_path):
     inspector, _view = clip_on_timeline(qtbot, window, new_requests, prompts, tmp_path)
     kind = inspector.transition_kind
     texts = [kind.itemText(i) for i in range(kind.count())]
-    assert len(texts) == 16 and texts[0] == "Nenhuma"
+    assert len(texts) == KINDS + 1 and texts[0] == "Nenhuma"
     assert {"Zoom", "Desfoque", "Pixelizar", "Círculo", "Chicote", "Giro", "Luz"} <= set(texts)
 
 
@@ -114,14 +115,14 @@ def test_samples_show_every_kind_and_only_apply_when_asked(
     before = window.workspace.document.project.state()
     section.samples_button.click()
     gallery = samples.gallery
-    qtbot.waitUntil(lambda: len(gallery._frames) == 15, timeout=10_000)
+    qtbot.waitUntil(lambda: len(gallery._frames) == KINDS, timeout=10_000)
     assert gallery.status_label.text() == "" and not gallery.use_button.isEnabled()
     assert {plan.video[0].kind for plan in services.engine.strips} == set(TransitionKind)
     gallery.advance()
     gallery.buttons[TransitionKind.WHIP].click()
     gallery.direction_combo.setCurrentIndex(gallery.direction_combo.findText("Para cima"))
-    qtbot.waitUntil(lambda: len(gallery._frames) == 15, timeout=10_000)
-    redone = [p.video[0] for p in services.engine.strips[15:]]
+    qtbot.waitUntil(lambda: len(gallery._frames) == KINDS, timeout=10_000)
+    redone = [p.video[0] for p in services.engine.strips[KINDS:]]
     assert {s.kind for s in redone} == {k for k in TransitionKind if k.directional}
     assert {s.direction for s in redone} == {"up"}
     assert window.workspace.document.project.state() == before  # marcar não muda nada
@@ -164,12 +165,17 @@ def test_a_failed_sample_is_reported_and_recovers(
     inspector.transition.samples_button.click()
     gallery = window.transition_samples.gallery
     whip, fade = gallery.buttons[TransitionKind.WHIP], gallery.buttons[TransitionKind.FADE]
-    qtbot.waitUntil(lambda: "gerar 15 amostra(s)" in gallery.status_label.text(), timeout=10_000)
+    qtbot.waitUntil(
+        lambda: f"gerar {KINDS} amostra(s)" in gallery.status_label.text(), timeout=10_000
+    )
     assert whip.toolTip().endswith("sem amostra") and prompts.errors == []
 
     services.engine.strip_error = None
-    gallery.direction_combo.setCurrentIndex(1)  # refaz as cinco que têm direção
-    qtbot.waitUntil(lambda: "gerar 10 amostra(s)" in gallery.status_label.text(), timeout=10_000)
+    gallery.direction_combo.setCurrentIndex(1)  # refaz as que têm direção
+    left = KINDS - sum(kind.directional for kind in TransitionKind)
+    qtbot.waitUntil(
+        lambda: f"gerar {left} amostra(s)" in gallery.status_label.text(), timeout=10_000
+    )
     assert whip.toolTip() == "Chicote" and fade.toolTip().endswith("sem amostra")
     gallery.reject()
 

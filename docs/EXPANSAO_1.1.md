@@ -10,7 +10,7 @@ Feito em 2026-12-22, a partir do pedido do usuário. **Nada daqui está pronto p
 |---|---|---|
 | Efeitos visuais (VFX) | Brilho, contraste, saturação, zoom e foco com keyframes | Feitos: tremida, glitch, VHS, desfoque, vinheta, LUT e vídeos por cima. Falta: fogo e fumaça realistas |
 | Efeitos sonoros (SFX) | 4 sons gerados pelo app; o usuário soma os seus arquivos; ouvir antes de usar; 522 sons de licença permissiva; categorias, busca, favoritos e importar pasta | — |
-| Transições | 15 tipos, duração, direção em 5 deles, amostra visual, aplicar em todos os cortes | — |
+| Transições | 43 tipos, duração, direção em 11 deles, amostra visual, aplicar em todos os cortes | — |
 | Legendas animadas | Transcrição local com tempo por palavra, correção manual, palavra falada em destaque; fonte, tamanho, posição, cores, contorno ou caixa, 6 animações, brilho, sombra, espaçamento e 11 modelos prontos; estilos próprios guardados em presets | — |
 | Importar recursos | Mídia em lote; pastas inteiras na Biblioteca, com repetidos, transparência, origem e licença | — |
 | Presets `.acepreset` | 6 prontos; salvar, editar, duplicar, importar e exportar; aplicar por partes no clipe ou na trilha | — |
@@ -105,6 +105,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | 9.22 ✅ | Ajustes do primeiro teste do usuário (ver `CHANGELOG.md`); as imagens e animações de efeito saíram da Biblioteca |
 | 9.23 ✅ | Tela de enquadramento no estilo da Twitch: Cheia ou Empilhado, com caixas arrastáveis; formato v11 |
 | 9.24 ✅ | Cheia mostra mais dos lados, com fundo borrado em cima e embaixo; formato v12 |
+| 9.25 ✅ | 28 transições novas (43 no total): formas, cortinas, movimento, queima de filme, líquida e tinta |
 
 ### Decidido pelo usuário
 - **Sincronização com a música volta como botão opcional** (2026-12-22): marcar as batidas de uma música e, por escolha, encaixar cortes, zoom e sons nelas (etapa 9.19). O Music Edits, a montagem automática e os modelos prontos continuam fora. O código antigo de análise está no Git antes de `fad41da`.

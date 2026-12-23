@@ -22,6 +22,8 @@ Documento JSON UTF-8 com extensão `.aceclip`. Campos obrigatórios: `format_nam
 
 Exemplo completo: `tests/fixtures/projects/v12_reference.aceclip`. Acrescenta à v11, em cada clipe, `blur_background` (obrigatório): `true` ou `false`. Ligado, a área que a imagem não cobre mostra ela mesma borrada em vez de preto. Só em clipes de vídeo e fotos (em áudio, `false`); com `stack`, não tem efeito.
 
+`transition_out.kind` aceita também (Etapa 9.25, acrescentados à v12 antes de sair um instalador com ela): `gray`, `dissolve`, `circle_close`, `clock`, `diagonal`, `doors_open`, `doors_close`, `squeeze`, `window`, `smooth`, `cover`, `reveal`, `wind`, `blinds`, `punch`, `shake`, `flip`, `tv_off`, `split`, `film_burn`, `diamond`, `heart`, `star`, `checker`, `dots`, `spiral`, `liquid`, `ink`. `direction` vale também em `smooth`, `cover`, `reveal`, `wind`, `blinds` e `liquid`.
+
 Migração v11→v12: acrescenta `false`; um v11 que já tenha o campo é recusado. O original é copiado para `<nome>.v11-backup.aceclip` antes de regravar.
 
 ## Versão 11 (antiga, só leitura)

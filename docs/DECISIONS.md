@@ -185,3 +185,5 @@
 - **Empilhado montado antes do zoom, num campo próprio** (2026-12-23, Etapa 9.23): duas trilhas de vídeo com o mesmo arquivo dobrariam a edição (cortar, mover e mudar a velocidade em par) e não cortam a imagem.
 - **Recorte guardado como retângulo, não zoom e foco** (2026-12-23, Etapa 9.23): uma webcam pequena passaria do limite de 400% de zoom.
 - **Fundo borrado como opção do clipe, ligada ao alargar a caixa** (2026-12-23, Etapa 9.24): puxar a caixa é a escolha do usuário; quem quiser bordas pretas desmarca no painel do clipe. Mover a caixa respeita isso; puxar um canto liga o fundo de novo, porque um clipe posto pela aba Mídia começa com bordas pretas sem ninguém ter escolhido. O fundo vem do meio da parte escolhida, para não trazer a webcam que ficou de fora.
+- **Tipos novos de transição na própria v12** (2026-12-23, Etapa 9.25): só ampliam os valores aceitos, nenhum projeto v12 existente muda, e nenhum instalador saiu com a v12.
+- **Efeitos realistas fora das pendências e instalador por último** (2026-12-23): decisão do usuário. Os efeitos por clipe que já existem continuam.

@@ -56,3 +56,9 @@ def test_a_transition_missing_from_the_list_is_left_alone(qtbot, monkeypatch):
     assert not section.length.isEnabled() and not section.apply_all_button.isEnabled()
     section.show_clip(project, second)  # o seguinte não herda nada
     assert section.kind.currentIndex() == 0 and sent == []
+
+
+def test_every_transition_is_offered_once_with_its_own_name():
+    kinds = [kind for _text, kind in TRANSITION_CHOICES if kind is not None]
+    assert sorted(kinds) == sorted(TransitionKind) and len(kinds) == 43
+    assert len({text for text, _kind in TRANSITION_CHOICES}) == len(TRANSITION_CHOICES)

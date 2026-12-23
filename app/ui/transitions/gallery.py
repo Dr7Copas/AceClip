@@ -13,16 +13,18 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QScrollArea,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from app.domain.timeline import Direction, TransitionKind
-from app.ui.screens.transition_section import DIRECTION_CHOICES, TRANSITION_CHOICES
-from app.ui.style import MUTED_STYLE
+from app.ui.screens.transition_section import DIRECTION_CHOICES, TRANSITION_GROUPS
+from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
 COLUMNS = 5
+VISIBLE_HEIGHT = 540  # numa tela baixa, a janela encolhe e a lista rola
 PICTURE = QSize(168, 128)
 TICK_MS = 70
 REST_TICKS = 6  # parada no clipe que entra, antes de repetir
@@ -69,25 +71,28 @@ class TransitionGallery(QDialog):
         self.status_label.setStyleSheet(MUTED_STYLE)
         top.addWidget(self.status_label)
         layout.addLayout(top)
-        grid = QGridLayout()
-        layout.addLayout(grid)
+        holder = QWidget()
+        rows = QVBoxLayout(holder)
+        rows.setContentsMargins(0, 0, 0, 0)
+        self.area = QScrollArea()
+        self.area.setWidgetResizable(True)
+        self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        layout.addWidget(self.area, 1)
         self._group = QButtonGroup(self)
         self.buttons: dict[TransitionKind, QToolButton] = {}
         self._names: dict[TransitionKind, str] = {}  # texto inteiro, para a dica
-        offered = [(text, value) for text, value in TRANSITION_CHOICES if value is not None]
-        for index, (text, value) in enumerate(offered):
-            button = QToolButton()
-            button.setText(text.split(" (")[0])
-            button.setToolTip(text)
-            self._names[value] = text
-            button.setCheckable(True)
-            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-            button.setIconSize(PICTURE)
-            button.setFixedSize(PICTURE.width() + 16, PICTURE.height() + 34)
-            button.setChecked(value == kind)
-            self._group.addButton(button)
-            self.buttons[value] = button
-            grid.addWidget(button, index // COLUMNS, index % COLUMNS)
+        for title, choices in TRANSITION_GROUPS:
+            heading = QLabel(title)
+            heading.setStyleSheet(HEADING_STYLE)
+            rows.addWidget(heading)
+            grid = QGridLayout()
+            grid.setColumnStretch(COLUMNS, 1)
+            rows.addLayout(grid)
+            self._fill(grid, choices, kind)
+        self.area.setWidget(holder)
+        bar = self.area.verticalScrollBar().sizeHint().width()
+        self.area.setMinimumWidth(holder.sizeHint().width() + bar + 4)
+        self.resize(self.sizeHint().width(), VISIBLE_HEIGHT + 130)
         note = QLabel(NOTE)
         note.setStyleSheet(MUTED_STYLE)
         note.setWordWrap(True)
@@ -115,6 +120,28 @@ class TransitionGallery(QDialog):
         self._timer.timeout.connect(self.advance)
         self._timer.start()
         self._sync()
+
+    def _fill(self, grid: QGridLayout, choices, kind: TransitionKind | None) -> None:
+        for index, (text, value) in enumerate(choices):
+            button = QToolButton()
+            button.setText(text.split(" (")[0])
+            button.setToolTip(text)
+            self._names[value] = text
+            button.setCheckable(True)
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            button.setIconSize(PICTURE)
+            button.setFixedSize(PICTURE.width() + 16, PICTURE.height() + 34)
+            button.setChecked(value == kind)
+            self._group.addButton(button)
+            self.buttons[value] = button
+            grid.addWidget(button, index // COLUMNS, index % COLUMNS)
+
+    def show_chosen(self) -> None:
+        """Rola até a transição que o corte já tem."""
+        kind = self.chosen()
+        if kind is not None:
+            self.area.widget().adjustSize()
+            self.area.ensureWidgetVisible(self.buttons[kind])
 
     def direction(self) -> Direction:
         return Direction(self.direction_combo.currentData())

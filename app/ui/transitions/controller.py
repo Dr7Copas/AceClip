@@ -66,6 +66,7 @@ class TransitionSamples(QObject):
             )
         )
         gallery.finished.connect(self._closed)
+        gallery.show_chosen()
         gallery.open()  # trava a janela principal: o corte não muda com as amostras abertas
         self._prepare(project, clip_id, list(gallery.buttons))
 

@@ -1,6 +1,8 @@
 """Aba Biblioteca: sons, imagens, vídeos e fontes que vêm com o AceClip, e os seus arquivos,
 com busca, categorias e favoritos. Só mostra e emite pedidos."""
 
+from html import escape
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
@@ -12,10 +14,13 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
+from app.ui.library.describe import font_style
 from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
 NOTE = (
@@ -40,6 +45,8 @@ ADD_TIP = {
 
 SAMPLE = "Ação, já! 123"
 IMAGE_SAMPLE_HEIGHT = 120
+LIST_HEIGHT = 80
+DETAILS_HEIGHT = 20
 
 
 class LibraryPanel(QWidget):
@@ -47,7 +54,9 @@ class LibraryPanel(QWidget):
     stop_requested = Signal()
     place_requested = Signal(str)  # item_id
     add_requested = Signal()
-    remove_requested = Signal(str)  # item_id
+    remove_requested = Signal(object)  # lista de item_id
+    edit_requested = Signal(object)  # lista de item_id
+    folder_requested = Signal()
     kind_changed = Signal(str)  # valor de LibraryKind
     filter_changed = Signal()
     favorite_requested = Signal(str)  # item_id
@@ -81,18 +90,40 @@ class LibraryPanel(QWidget):
         layout.addLayout(row)
         self.list = QListWidget()
         self.list.setUniformItemSizes(True)
+        self.list.setMinimumHeight(LIST_HEIGHT)
+        self.list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         layout.addWidget(self.list, 1)
-        self.credit_label = QLabel()
+        # numa janela baixa, só os detalhes rolam: a lista e os botões continuam à vista
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setMinimumHeight(DETAILS_HEIGHT)
+        content = QWidget()
+        scroll.setWidget(content)
+        details = QVBoxLayout(content)
+        details.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(scroll, 1)
+        self.credit_label = QLabel()  # fora da rolagem: a licença pode exigir o crédito
         self.credit_label.setStyleSheet(MUTED_STYLE)
         self.credit_label.setWordWrap(True)
         self.credit_label.setTextFormat(Qt.TextFormat.PlainText)
         self.credit_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(self.credit_label)
+        self.details_label = QLabel()
+        self.details_label.setStyleSheet(MUTED_STYLE)
+        self.details_label.setWordWrap(True)
+        self.details_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.details_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.details_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.sample_label = QLabel(SAMPLE)
         self.sample_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.sample_label.setWordWrap(True)
+        # a largura da imagem não pode empurrar o painel
+        self.sample_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.sample_label.hide()
-        layout.addWidget(self.sample_label)
+        details.addWidget(self.sample_label)  # antes do texto: aparece sem rolar
+        details.addWidget(self.details_label)
 
         row = QHBoxLayout()
         self.listen_button = QPushButton("Ouvir")
@@ -109,11 +140,22 @@ class LibraryPanel(QWidget):
         self.add_button = QPushButton("Adicionar…")
         self.add_button.setToolTip("Adicionar seus arquivos de som (eles ficam onde estão)")
         self.remove_button = QPushButton("Tirar")
-        self.remove_button.setToolTip("Tirar o som da lista (o arquivo não é apagado)")
+        self.remove_button.setToolTip(
+            "Tira da lista os seus itens marcados (Ctrl, Shift ou Ctrl+A); não apaga os arquivos"
+        )
+        self.folder_button = QPushButton("Pasta…")
+        self.folder_button.setToolTip("Lê uma pasta inteira e mostra o que dá para adicionar")
+        self.edit_button = QPushButton("Dados…")
+        self.edit_button.setToolTip("Categoria, autor e licença dos seus itens marcados")
         self.favorite_button = QPushButton("☆ Favorito")
         self.favorite_button.setToolTip("Marca ou desmarca o item como favorito")
         row.addWidget(self.favorite_button)
+        row.addWidget(self.edit_button)
+        row.addStretch()
+        layout.addLayout(row)
+        row = QHBoxLayout()
         row.addWidget(self.add_button)
+        row.addWidget(self.folder_button)
         row.addWidget(self.remove_button)
         row.addStretch()
         layout.addLayout(row)
@@ -125,7 +167,9 @@ class LibraryPanel(QWidget):
         note = QLabel(NOTE)
         note.setStyleSheet(MUTED_STYLE)
         note.setWordWrap(True)
-        layout.addWidget(note)
+        details.addWidget(note)
+        details.addStretch()
+        self.status_label.hide()
 
         self._can_place = False
         self._place_reason = ""
@@ -141,7 +185,10 @@ class LibraryPanel(QWidget):
         self.listen_button.toggled.connect(self._on_listen)
         self.place_button.clicked.connect(lambda: self._emit(self.place_requested))
         self.add_button.clicked.connect(self.add_requested)
-        self.remove_button.clicked.connect(lambda: self._emit(self.remove_requested))
+        self.list.itemSelectionChanged.connect(self._update)
+        self.folder_button.clicked.connect(self.folder_requested)
+        self.edit_button.clicked.connect(lambda: self.edit_requested.emit(self.selected_own()))
+        self.remove_button.clicked.connect(lambda: self.remove_requested.emit(self.selected_own()))
         self._update()
 
     def show_items(self, rows: list[tuple[str, str, bool]]) -> None:
@@ -165,6 +212,11 @@ class LibraryPanel(QWidget):
         item = self.list.currentItem()
         return None if item is None else item.data(Qt.ItemDataRole.UserRole)
 
+    def selected_own(self) -> list[str]:
+        """Os marcados que são do usuário (os outros não mudam nem saem)."""
+        marked = (i.data(Qt.ItemDataRole.UserRole) for i in self.list.selectedItems())
+        return [item_id for item_id in marked if item_id in self._removable]
+
     def set_categories(self, categories: list[str]) -> None:
         """Categorias do tipo mostrado, mantendo a escolhida se ainda existir."""
         current = self.category()
@@ -180,8 +232,11 @@ class LibraryPanel(QWidget):
     def category(self) -> str | None:
         return self.category_combo.currentData()
 
-    def show_details(self, credit: str, favorite: bool) -> None:
+    def show_details(self, credit: str, details: str, favorite: bool) -> None:
         self.credit_label.setText(credit)
+        self.details_label.setText(details)
+        self.details_label.setVisible(bool(details))
+        self.details_label.setToolTip(escape(details).replace("\n", "<br>"))  # um caminho longo
         self.favorite_button.setText("★ Favorito" if favorite else "☆ Favorito")
 
     def clear_filters(self) -> None:
@@ -197,7 +252,7 @@ class LibraryPanel(QWidget):
             self.sample_label.setWordWrap(True)
             self.sample_label.setText(SAMPLE)  # no lugar da imagem de antes
             # o tema define a fonte por folha de estilo, que vence o ``setFont``
-            self.sample_label.setStyleSheet(f"font-family: '{family}'; font-size: 22px;")
+            self.sample_label.setStyleSheet(font_style(family, 22))
 
     def show_image_sample(self, image: QPixmap) -> None:
         """A imagem escolhida, num fundo escuro (as que vêm com o AceClip são brancas)."""
@@ -209,6 +264,7 @@ class LibraryPanel(QWidget):
 
     def set_status(self, message: str) -> None:
         self.status_label.setText(message)
+        self.status_label.setVisible(bool(message))
 
     def kind(self) -> str:
         return self.kind_combo.currentData()
@@ -228,6 +284,7 @@ class LibraryPanel(QWidget):
         self._available = reason
         self.add_button.setEnabled(reason is None)
         self.add_button.setToolTip(reason or ADD_TIP[self.kind()])
+        self.folder_button.setEnabled(reason is None)
 
     def _on_selection(self) -> None:
         self._update()
@@ -261,4 +318,6 @@ class LibraryPanel(QWidget):
         self.listen_button.setEnabled(selected is not None)
         self.favorite_button.setEnabled(selected is not None)
         self.place_button.setEnabled(selected is not None and self._can_place)
-        self.remove_button.setEnabled(selected in self._removable)
+        own = bool(self.selected_own())
+        self.remove_button.setEnabled(own)
+        self.edit_button.setEnabled(own)

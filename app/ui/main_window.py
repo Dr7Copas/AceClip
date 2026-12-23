@@ -73,6 +73,7 @@ from app.ui.effects.controller import connect_effects
 from app.ui.export_controller import ExportController
 from app.ui.gameplay.wiring import build_gameplay_tools
 from app.ui.library import LibraryController
+from app.ui.library.folder_controller import connect_folder_import
 from app.ui.media_import import MediaImportController
 from app.ui.media_thumbnails import MediaThumbnails
 from app.ui.models import ModelsController, ModelsDialog
@@ -283,6 +284,10 @@ class MainWindow(QMainWindow):
             library, self.editor_screen.library_panel, self._prompts,
             self.workspace, import_paths=self.import_paths, place=self.add_to_timeline,
             parent=self,
+        )  # fmt: skip
+        self.folder_import = connect_folder_import(
+            library, self.library, self._prompts, self, importer=media_import,
+            thumbnails=thumbnails, runner=self._runner, sample_runner=self._thumbnail_runner,
         )  # fmt: skip
         self.overlays = build_overlays(
             self.editor_screen,

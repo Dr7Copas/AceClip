@@ -29,6 +29,7 @@ from app.domain.media import (
     new_media_id,
 )
 from app.domain.project import FrameRate
+from app.infrastructure.ffmpeg.alpha import has_alpha
 from app.infrastructure.ffmpeg.photos import photo_reader
 from app.infrastructure.ffmpeg.process import (
     CancelCheck,
@@ -61,6 +62,18 @@ class FFprobeMediaProber:
         self._timeout = timeout
 
     def probe(self, path: Path, check_cancelled: CancelCheck | None = None) -> MediaSource:
+        return self._probe(path, check_cancelled)[0]
+
+    def probe_asset(
+        self, path: Path, check_cancelled: CancelCheck | None = None
+    ) -> tuple[MediaSource, bool]:
+        """Também diz se há canal de transparência, na mesma leitura."""
+        source, document = self._probe(path, check_cancelled)
+        return source, has_alpha(source, document)
+
+    def _probe(
+        self, path: Path, check_cancelled: CancelCheck | None
+    ) -> tuple[MediaSource, Mapping[str, Any]]:
         path = Path(os.path.abspath(path))
         fingerprint = _fingerprint(path)
         try:
@@ -72,7 +85,7 @@ class FFprobeMediaProber:
         document = self._run(path, check_cancelled, reader)
         try:
             info = (parse_photo_info if reader else parse_media_info)(document, path)
-            return MediaSource(new_media_id(), path, fingerprint, info)
+            return MediaSource(new_media_id(), path, fingerprint, info), document
         except DomainValidationError as error:
             _logger.warning("Metadados inválidos em %s: %s", path, error)
             raise MediaProbeError(_INVALID, path) from error

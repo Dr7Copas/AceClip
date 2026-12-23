@@ -1,9 +1,11 @@
 """Porta da biblioteca (implementada por ``JsonLibraryStore``)."""
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
 from app.domain.library import BuiltinSound, LibraryItem
+from app.domain.media import MediaSource
 
 
 class LibraryStore(Protocol):
@@ -38,6 +40,14 @@ class LibraryStore(Protocol):
     def pack_copy(self, item: LibraryItem) -> Path:
         """Cópia de um recurso que vem com o AceClip, num lugar que não muda quando o
         programa é atualizado. Levanta ``LibraryError``."""
+        ...
+
+
+class AssetProber(Protocol):
+    def probe_asset(
+        self, path: Path, check_cancelled: Callable[[], None] | None = None
+    ) -> tuple[MediaSource, bool]:
+        """Como ``MediaProber.probe``, e se há canal de transparência, numa leitura só."""
         ...
 
 

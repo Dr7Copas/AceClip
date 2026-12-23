@@ -101,3 +101,73 @@ def test_user_images_and_fonts(tmp_path):
     other.write_bytes(font.read_bytes())
     added, refused = reopened.add([other], LibraryKind.FONT)  # sem leitor de fontes
     assert added == [] and "não dá para ler fontes" in refused[0]
+
+
+def test_details_survive_favorites_removal_and_reopening(tmp_path):
+    from app.domain.library import AssetDetails, AssetFacts, FoundAsset, LibraryKind
+
+    folder = tmp_path / "lib"
+    library = LibraryUseCases(JsonLibraryStore(folder))
+    facts = AssetFacts(1.5, 640, 360, True)
+    found = [
+        FoundAsset(sound(tmp_path, f"{n}.webm"), LibraryKind.VIDEO, n, "Fogo", facts) for n in "ab"
+    ]
+    details = AssetDetails("", "Autora", "CC BY 4.0", "https://exemplo.org", True)
+    first, second = library.add_found(found, details)[0]
+    library.toggle_favorite(first.item_id)
+    library.remove(second.item_id)
+    library.add([sound(tmp_path)])
+    (kept,) = LibraryUseCases(JsonLibraryStore(folder)).items(LibraryKind.VIDEO)
+    assert kept == first and kept.category == "Fogo" and kept.facts == facts
+    assert kept.matches("transparente autora") and not kept.matches("opaco")
+
+
+def test_old_index_and_bad_optional_fields_keep_the_item(tmp_path):
+    import json
+
+    old = {"id": "seu-1", "kind": "som", "name": "Antigo", "path": str(tmp_path / "a.wav")}
+    bad = {**old, "id": "seu-2", "duration": "x", "width": None, "license": 3, "category": "Tiros"}
+    folder = tmp_path / "lib"
+    folder.mkdir()
+    index = folder / "index.json"
+    index.write_text(json.dumps({"version": 1, "items": [old, bad]}), encoding="utf-8")
+    items = JsonLibraryStore(folder).user_items()
+    assert [(i.item_id, i.category, i.license) for i in items] == [
+        ("seu-1", "", ""), ("seu-2", "Tiros", ""),
+    ]  # fmt: skip
+
+
+def test_a_broken_index_is_set_aside_not_erased(tmp_path):
+    folder = tmp_path / "lib"
+    folder.mkdir()
+    (folder / "index.json").write_text("{quebrado", encoding="utf-8")
+    LibraryUseCases(JsonLibraryStore(folder)).add([sound(tmp_path)])
+    (kept,) = folder.glob("index.ilegivel-*.json")
+    assert kept.read_text(encoding="utf-8") == "{quebrado"
+    assert len(JsonLibraryStore(folder).user_items()) == 1
+
+
+def test_an_index_in_use_is_never_overwritten(tmp_path, monkeypatch):
+    folder = tmp_path / "lib"
+    LibraryUseCases(JsonLibraryStore(folder)).add([sound(tmp_path)])
+    before = (folder / "index.json").read_bytes()
+    library = LibraryUseCases(JsonLibraryStore(folder))
+    read = Path.read_text
+    failures = [PermissionError("preso")]
+
+    def busy_once(self, *args, **kwargs):
+        if self.name == "index.json" and failures:
+            raise failures.pop()
+        return read(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", busy_once)
+    other = sound(tmp_path, "outro.wav")
+    with pytest.raises(LibraryError, match="tente de novo"):
+        library.add([other])
+    assert (folder / "index.json").read_bytes() == before
+    failures.append(PermissionError("preso"))
+    with pytest.raises(LibraryError, match="tente de novo"):
+        library.toggle_favorite("aceclip-x")
+    assert (folder / "index.json").read_bytes() == before
+    library.add([other])  # já livre
+    assert len(JsonLibraryStore(folder).user_items()) == 2

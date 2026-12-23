@@ -86,6 +86,7 @@ class _MediaServices:
     export: ExportService
     waveforms: WaveformProvider | None
     highlights: HighlightFinder
+    prober: FFprobeMediaProber | None = None
 
 
 _SOURCE_ROOT = Path(__file__).resolve().parents[2]  # rodando do código-fonte
@@ -188,8 +189,9 @@ def _media_services(
             HighlightFinder(None, f"Destaques desabilitados: {error}"),
         )
     _logger.info("FFmpeg: %s (origem: %s)", binaries.ffmpeg, binaries.source)
+    prober = FFprobeMediaProber(binaries.ffprobe)
     return _MediaServices(
-        MediaImporter(FFprobeMediaProber(binaries.ffprobe)),
+        MediaImporter(prober),
         FFmpegThumbnailer(binaries.ffmpeg, paths.cache_dir),
         ExportService(
             FFmpegRenderer(
@@ -202,6 +204,7 @@ def _media_services(
         ),
         FFmpegWaveforms(binaries.ffmpeg, paths.cache_dir),
         _highlights(binaries, models, paths),
+        prober,
     )
 
 
@@ -255,6 +258,7 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
             JsonLibraryStore(paths.data_dir / "library"),
             font_family=font_family,
             packs=ManifestPacks(library_folder()),
+            prober=media.prober,
         ),
         presets=PresetUseCases(
             JsonPresetStore(paths.data_dir / "presets"), font_family=font_family

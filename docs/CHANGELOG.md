@@ -2,6 +2,17 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.16 (Importar pastas na Biblioteca)
+- Botão **Pasta…** na Biblioteca: lê uma pasta inteira, com as subpastas, e mostra sons, imagens, vídeos e fontes com duração, resolução e canal de transparência, com amostra ou "Ouvir". Nada entra sem clicar em Adicionar. Fechar a janela cancela a leitura.
+- **Repetidos** vêm sem marca, com o motivo: conteúdo igual ao de um item da Biblioteca ou da mesma pasta, ou outra fonte da mesma família.
+- **Categoria** pelo nome da subpasta ou uma só para todos; **autor, licença, link e crédito** informados por você. O AceClip não adivinha a licença: só avisa se há um arquivo que parece falar dela.
+- **Dados…** corrige categoria, autor e licença de um ou mais itens seus. **Tirar** aceita vários (Ctrl, Shift ou Ctrl+A), com confirmação.
+- Os seus vídeos ganharam amostra na Biblioteca. A busca também acha pela licença e pela palavra "transparente".
+- No painel, a lista e os botões ficam sempre à vista em janelas baixas; só os detalhes rolam.
+- Um índice estragado da Biblioteca não é mais apagado pela gravação seguinte: fica guardado ao lado.
+- Medido: 617 arquivos pequenos em cerca de 11 s, sem travar a janela.
+- Limites: 3.000 arquivos novos por leitura; depois de adicionar, ler a pasta de novo traz os seguintes. "Canal de transparência" quer dizer que o arquivo tem o canal, não que haja algo transparente. Os arquivos ficam onde estão; se a pasta mudar de lugar, aparecem como não encontrados. Atalhos de pasta e itens ocultos são pulados.
+
 ### Fase 9 — Etapa 9.15 (Presets)
 - Botão **Presets…** na barra da timeline: aplica de uma vez cor, efeitos, zoom e tremida, transição e estilo das legendas. Cada parte tem uma caixa para desmarcar, e vale para o clipe selecionado ou para todos os clipes de uma trilha. Antes de aplicar, a janela diz o que vai mudar e o que não cabe. Um desfazer volta tudo.
 - Seis prontos: **Gaming Impact**, **Cinematic Hit**, **Glitch**, **Viral Captions**, **Fita antiga** e **Vlog suave**. Usam só ajustes do AceClip, sem sons nem arquivos.

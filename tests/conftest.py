@@ -115,6 +115,7 @@ class FakePrompts:
         self.save_paths = []
         self.confirm_answers = []
         self.preset_paths = []
+        self.folders = []
         self.errors = []
         self.asked_unsaved = []
         self.suggested_save_paths = []
@@ -144,6 +145,9 @@ class FakePrompts:
     def choose_save_path(self, suggested):
         self.suggested_save_paths.append(suggested)
         return self.save_paths.pop(0)
+
+    def choose_folder(self, start_dir, title):
+        return self.folders.pop(0)
 
     def choose_preset_path(self, suggested):
         self.suggested_save_paths.append(suggested)

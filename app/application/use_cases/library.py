@@ -3,16 +3,18 @@ do usuário), imagens e vídeos para pôr por cima. Nada é gerado, importado ou
 sozinho: cada ação vem de um clique do usuário."""
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from app.application.ports.library_store import AssetPacks, LibraryStore
+from app.application.ports.library_store import AssetPacks, AssetProber, LibraryStore
 from app.domain.library import (
     AUDIO_EXTENSIONS,
     BUILTIN_SOUNDS,
     FONT_EXTENSIONS,
     VIDEO_EXTENSIONS,
+    AssetDetails,
+    FoundAsset,
     LibraryError,
     LibraryItem,
     LibraryKind,
@@ -56,11 +58,13 @@ class LibraryUseCases:
         *,
         font_family: Callable[[Path], str] | None = None,  # levanta LibraryError
         packs: AssetPacks | None = None,
+        prober: AssetProber | None = None,
     ):
         self._store = store
         self._packs = packs
         self._reason = unavailable_reason or "Biblioteca indisponível."
         self._font_family = font_family
+        self.prober = prober
 
     @property
     def available(self) -> bool:
@@ -83,7 +87,10 @@ class LibraryUseCases:
             for s in BUILTIN_SOUNDS
         ]  # fmt: skip
         packs = self._packs.items() if self._packs is not None else []
-        mine = [replace(i, category=USER_CATEGORY) for i in self._store.user_items()]
+        mine = [
+            i if i.category else replace(i, category=USER_CATEGORY)
+            for i in self._store.user_items()
+        ]
         return builtin + mine + packs
 
     def favorites(self) -> frozenset[str]:
@@ -118,7 +125,7 @@ class LibraryUseCases:
                 refused.append(f"{path.name}: {ALREADY}")
             else:
                 try:
-                    name = self._name(path, kind)
+                    name = self.name_of(path, kind)
                 except LibraryError as error:
                     refused.append(str(error))
                     continue
@@ -130,15 +137,54 @@ class LibraryUseCases:
         return added, refused
 
     def remove(self, item_id: str) -> bool:
-        """Tira um som do usuário da lista; o arquivo dele não é apagado."""
+        """Tira um item do usuário da lista; o arquivo dele não é apagado."""
+        return self.remove_many({item_id}) == 1
+
+    def remove_many(self, item_ids: Collection[str]) -> int:
         store = self._require()
         current = store.user_items()
-        kept = [i for i in current if i.item_id != item_id]
-        if len(kept) == len(current):
-            return False
-        store.save_user_items(kept)
-        store.save_favorites(store.favorites() - {item_id})
-        return True
+        gone = {i.item_id for i in current if i.item_id in item_ids}
+        if gone:
+            store.save_user_items([i for i in current if i.item_id not in gone])
+            favorites = store.favorites()
+            if favorites & gone:
+                store.save_favorites(favorites - gone)
+        return len(gone)
+
+    def add_found(
+        self, files: Sequence[FoundAsset], details: AssetDetails
+    ) -> tuple[list[LibraryItem], list[str]]:
+        """Os arquivos escolhidos de uma pasta, numa gravação só. Sem categoria informada, vale
+        o nome da subpasta de cada um. Devolve (adicionados, recusados com o motivo)."""
+        store = self._require()
+        current = store.user_items()
+        known = {path_key(i.path) for i in current}
+        added, refused = [], []
+        for asset in files:
+            if not asset.path.is_file():  # mudou depois da leitura
+                refused.append(f"{asset.path.name}: arquivo não encontrado")
+                continue
+            if path_key(asset.path) in known:
+                refused.append(f"{asset.path.name}: {ALREADY}")
+                continue
+            known.add(path_key(asset.path))
+            values = replace(details, category=details.category or asset.folder)
+            added.append(
+                LibraryItem(f"seu-{uuid.uuid4().hex[:12]}", asset.kind, asset.name, asset.path,
+                            Origin.USER, facts=asset.facts, **vars(values))
+            )  # fmt: skip
+        if added:
+            store.save_user_items(current + added)
+        return added, refused
+
+    def edit(self, item_ids: Collection[str], changes: Mapping[str, object]) -> int:
+        """Troca só os campos de ``AssetDetails`` que vierem, nos itens do usuário."""
+        store = self._require()
+        current = store.user_items()
+        edited = [replace(i, **changes) if i.item_id in item_ids else i for i in current]
+        if edited != current:
+            store.save_user_items(edited)
+        return sum(new != old for new, old in zip(edited, current, strict=True))
 
     def file_for(self, item: LibraryItem) -> Path:
         """O arquivo para ouvir ou usar no projeto (gera o efeito do AceClip na primeira vez).
@@ -161,7 +207,7 @@ class LibraryUseCases:
             return None
         return self._store.pack_path(item) if item.origin is Origin.PACK else item.path
 
-    def _name(self, path: Path, kind: LibraryKind) -> str:
+    def name_of(self, path: Path, kind: LibraryKind) -> str:
         """Fonte: a família lida do arquivo (é o nome que o libass procura)."""
         if kind is not LibraryKind.FONT:
             return path.stem

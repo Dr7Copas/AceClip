@@ -1,9 +1,12 @@
 """Biblioteca de recursos reutilizáveis entre projetos (sem interface nem arquivos)."""
 
+from app.domain.library.folder import FolderContents, FoundAsset, preferred_font_order
 from app.domain.library.items import (
     AUDIO_EXTENSIONS,
     FONT_EXTENSIONS,
     VIDEO_EXTENSIONS,
+    AssetDetails,
+    AssetFacts,
     LibraryError,
     LibraryItem,
     LibraryKind,
@@ -18,10 +21,15 @@ __all__ = [
     "FONT_EXTENSIONS",
     "SAMPLE_RATE",
     "VIDEO_EXTENSIONS",
+    "AssetDetails",
+    "AssetFacts",
     "BuiltinSound",
+    "FolderContents",
+    "FoundAsset",
     "LibraryError",
     "LibraryItem",
     "LibraryKind",
     "Origin",
     "filter_items",
+    "preferred_font_order",
 ]

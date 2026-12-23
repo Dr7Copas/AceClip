@@ -403,6 +403,12 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - Conferido quadro a quadro contra a exportação (cor, fade entre pedaços, zoom animado, transição, texto, velocidade, 30 e 29,97). Num vídeo de taxa variável, um pedaço que começa no meio do clipe conta os tempos do seu primeiro quadro: a imagem pode sair deslocada em até um intervalo entre quadros da gravação (maior onde a captura engasgou).
 - Limites: imagem menos nítida que o original; logo depois de uma edição aparece o vídeo sem efeitos; os sons continuam no máximo dois; a caixa "Efeitos ao tocar" volta ligada ao abrir o app.
 
+## Importar pastas na Biblioteca (Fase 9.16)
+- Domínio: `library/folder.py` (`FoundAsset`, `FolderContents`); `AssetFacts` (duração, tamanho, transparência) e `AssetDetails` (categoria, autor, licença, link, crédito) em `items.py`.
+- Aplicação: `use_cases/library_folder.py::read_folder` percorre, lê (4 processos por vez) e marca repetidos; só lê. Arquivos do mesmo tamanho são comparados por SHA-256. `LibraryUseCases.add_found`, `edit` e `remove_many` gravam uma vez só.
+- Infraestrutura: porta `AssetProber`, em `FFprobeMediaProber.probe_asset`; `ffmpeg/alpha.py` lê a transparência do próprio PNG ou WebP e, nos vídeos, do formato de cor ou da marca `alpha_mode`. Os campos novos do `index.json` são opcionais (a versão continua 1; a 1.0.0 os ignora e os perde se gravar).
+- UI: `ui/library/folder_dialog.py`, `folder_controller.py` (leitura no `TaskManager`), `details_form.py` e `video_samples.py`.
+
 ## Presets (Fase 9.15)
 - Domínio: `domain/presets/` (`Preset`, com cinco partes opcionais em que `None` é "não mexe"; `BUILTIN_PRESETS` em código).
 - Aplicação: `use_cases/presets.py`. `plan_preset` monta timeline e estilo das legendas e conta o que não coube; `AppliedPreset.applied_to` vai para `Workspace.apply_edit`, um só passo de desfazer. Movimento reaproveita `auto_motion` (`punch_clip` é o efeito num clipe só). `PresetUseCases` guarda, importa, exporta e acha os arquivos que faltam.

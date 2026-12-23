@@ -6,14 +6,17 @@ import contextlib
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QSize, Qt
+from PySide6.QtCore import QObject, QSize, Qt, Signal
 from PySide6.QtGui import QFontDatabase, QImageReader, QPixmap
 
 from app.application.ports import UserPrompts
 from app.application.use_cases import ImportBatch, LibraryUseCases, ProjectDocument, Workspace
 from app.application.use_cases.library import media_at
 from app.domain.library import LibraryError, LibraryItem, LibraryKind, Origin, filter_items
+from app.ui.library.describe import describe, details, duty
+from app.ui.library.details_form import ask_details_with_dialog
 from app.ui.library.panel import IMAGE_SAMPLE_HEIGHT, LibraryPanel
+from app.ui.library.video_samples import VideoSamples
 
 PLACED = (
     "“{name}” no cursor. No preview, ele toca só onde não houver música junto (o preview "
@@ -26,21 +29,6 @@ PROMPT = {
     LibraryKind.VIDEO: ("Adicionar vídeos à biblioteca", "video", "vídeo(s)"),
     LibraryKind.FONT: ("Adicionar fontes à biblioteca", "font", "fonte(s)"),
 }
-
-
-def describe(item: LibraryItem, missing: bool) -> str:
-    if item.origin is Origin.PACK:
-        return f"{item.name}  ·  {item.category}"
-    origin = "AceClip" if item.origin is Origin.ACECLIP else "seu"
-    text = f"{item.name}  ·  {origin}"
-    return f"{text}  ·  arquivo não encontrado" if missing else text
-
-
-def credit(item: LibraryItem) -> str:
-    if item.origin is Origin.PACK:
-        duty = "crédito obrigatório" if item.attribution_required else "crédito opcional"
-        return f"{item.author}  ·  {item.license}  ·  {duty}\n{item.source_url}"
-    return "Gerado pelo AceClip" if item.origin is Origin.ACECLIP else str(item.path)
 
 
 def image_sample(path: Path) -> QPixmap | None:
@@ -82,6 +70,8 @@ class Audition:
 
 
 class LibraryController(QObject):
+    folder_requested = Signal()
+
     def __init__(
         self,
         library: LibraryUseCases,
@@ -112,6 +102,10 @@ class LibraryController(QObject):
         self._items: dict[str, LibraryItem] = {}
         self._favorites: frozenset[str] = frozenset()
         self._shown_fonts: dict[Path, str | None] = {}
+        self.video_samples: VideoSamples | None = None
+        self.ask_details = ask_details_with_dialog
+        panel.edit_requested.connect(self.edit)
+        panel.folder_requested.connect(self.folder_requested)
         panel.listen_requested.connect(self.listen)
         panel.stop_requested.connect(self.stop)
         panel.place_requested.connect(self.place)
@@ -174,16 +168,30 @@ class LibraryController(QObject):
 
     def _show_details(self, item_id: str | None) -> None:
         item = self._items.get(item_id) if item_id else None
-        self._panel.show_details(credit(item) if item else "", item_id in self._favorites)
+        self._panel.show_details(
+            duty(item) if item else "", details(item) if item else "", item_id in self._favorites
+        )
         is_font = item is not None and item.kind is LibraryKind.FONT
-        self._panel.show_font_sample(self._font_for_display(item.path) if is_font else None)
+        self._panel.show_font_sample(self.font_for_display(item.path) if is_font else None)
         picture = item.path if item and item.kind is LibraryKind.IMAGE else item and item.sample
         if picture:
             image = image_sample(picture)
             if image is not None:
                 self._panel.show_image_sample(image)
+        if self.video_samples is not None:
+            self.video_samples.cancel()
+            if item and item.kind is LibraryKind.VIDEO and not picture and item.path.is_file():
+                self.video_samples.request(item.path, lambda path: self._video_shown(item_id, path))
 
-    def _font_for_display(self, path: Path) -> str | None:
+    def _video_shown(self, item_id: str, picture: Path) -> None:
+        image = image_sample(picture)
+        if image is not None and self._panel.selected_id() == item_id:
+            self._panel.show_image_sample(image)
+
+    def new_audition(self, on_stopped: Callable[[], None], parent: QObject):
+        return self._make_audition(on_stopped, parent)
+
+    def font_for_display(self, path: Path) -> str | None:
         """Carrega a fonte no Qt uma vez, só para mostrar a amostra."""
         if path not in self._shown_fonts:
             number = QFontDatabase.addApplicationFont(str(path))
@@ -256,17 +264,45 @@ class LibraryController(QObject):
             message += " Recusados: " + "; ".join(refused)
         self._panel.set_status(message)
 
-    def remove(self, item_id: str) -> None:
-        item = self._items.get(item_id)
-        if item is None or not item.removable:
+    def show_added(self, kinds: list[LibraryKind], message: str) -> None:
+        """Mostra o que acabou de entrar, trocando de tipo se nada for do atual."""
+        self._panel.clear_filters()
+        if kinds and self._kind not in kinds:
+            self._panel.kind_combo.setCurrentIndex(self._panel.kind_combo.findData(str(kinds[0])))
+        self.refresh()
+        self._panel.set_status(message)
+
+    def edit(self, item_ids: list[str]) -> None:
+        items = [self._items[i] for i in item_ids if i in self._items and self._items[i].removable]
+        changes = self.ask_details(items, self._panel.window()) if items else None
+        if not changes:
             return
         try:
-            self._library.remove(item_id)
+            count = self._library.edit(item_ids, changes)
         except LibraryError as error:
             self._panel.set_status(str(error))
             return
         self.refresh()
-        self._panel.set_status(f"“{item.name}” saiu da biblioteca (o arquivo continua onde está).")
+        self._panel.set_status(f"Dados gravados em {count} {'item' if count == 1 else 'itens'}.")
+
+    def remove(self, item_ids: list[str]) -> None:
+        items = [self._items[i] for i in item_ids if i in self._items and self._items[i].removable]
+        if not items:
+            return
+        question = f"Tirar {len(items)} itens da Biblioteca? Os arquivos não são apagados."
+        if len(items) > 1 and not self._prompts.confirm("Biblioteca", question):
+            return
+        try:
+            self._library.remove_many({item.item_id for item in items})
+        except LibraryError as error:
+            self._panel.set_status(str(error))
+            return
+        self.refresh()
+        if len(items) == 1:
+            text = f"“{items[0].name}” saiu da biblioteca (o arquivo continua onde está)."
+        else:
+            text = f"{len(items)} itens saíram da biblioteca (os arquivos continuam onde estão)."
+        self._panel.set_status(text)
 
     def _put(self, document: ProjectDocument, media_id: str, name: str) -> bool:
         if self._workspace.document is not document:

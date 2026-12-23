@@ -31,6 +31,30 @@ class Origin(StrEnum):
 
 
 @dataclass(frozen=True)
+class AssetFacts:
+    """O que se sabe do arquivo; 0 e ``False`` também valem por "não foi lido"."""
+
+    duration: float = 0.0  # segundos (sons e vídeos)
+    width: int = 0
+    height: int = 0
+    has_alpha: bool = False  # tem canal de transparência (pode estar todo opaco)
+
+
+NO_FACTS = AssetFacts()
+
+
+@dataclass(frozen=True)
+class AssetDetails:
+    """O que o usuário informa sobre os arquivos dele."""
+
+    category: str = ""
+    author: str = ""
+    license: str = ""
+    source_url: str = ""
+    attribution_required: bool = False
+
+
+@dataclass(frozen=True)
 class LibraryItem:
     item_id: str
     kind: LibraryKind
@@ -45,6 +69,7 @@ class LibraryItem:
     keywords: tuple[str, ...] = ()
     sync_seconds: float = 0.0  # ponto forte do som (0 = começo, ou não informado)
     sample: Path | None = None  # imagem que mostra o vídeo na lista
+    facts: AssetFacts = NO_FACTS
 
     @property
     def removable(self) -> bool:
@@ -53,7 +78,10 @@ class LibraryItem:
 
     def matches(self, query: str) -> bool:
         """Todas as palavras de ``query`` aparecem no item, sem diferenciar acentos."""
-        text = _plain(" ".join((self.name, self.category, self.author, *self.keywords)))
+        words = [self.name, self.category, self.author, self.license, *self.keywords]
+        if self.facts.has_alpha:
+            words.append("transparente")
+        text = _plain(" ".join(words))
         return all(word in text for word in _plain(query).split())
 
 

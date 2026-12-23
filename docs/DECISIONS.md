@@ -164,3 +164,6 @@
 - **Presets numa janela da timeline, não em mais uma aba** (2026-12-22, Etapa 9.15): as abas da esquerda já não cabem em telas menores, e o preset age sobre o clipe ou a trilha.
 - **O preset exportado não leva caminhos, e os de fora são ignorados** (2026-12-22, Etapa 9.15): o caminho mostra o nome da conta do Windows, e um caminho de rede faria o PC procurar o servidor de quem escreveu o arquivo. Tabelas e fontes não são embutidas por causa das licenças delas.
 - **Preset sem keyframes** (2026-12-22, Etapa 9.15): eles marcam instantes de uma gravação. O zoom e a tremida entram como receita (força e duração) e são calculados nos cortes de cada projeto.
+- **Origem e licença dos arquivos do usuário no `index.json`, não no `asset_manifest.json`** (2026-12-22, Etapa 9.16): o manifesto é do programa e é trocado a cada atualização. O plano dizia manifesto; o registro por recurso é o mesmo, em outro lugar.
+- **Repetidos aparecem desmarcados, não escondidos** (2026-12-22, Etapa 9.16): o usuário vê por que ficaram de fora e pode marcar mesmo assim.
+- **Uma fonte por família ao importar pasta** (2026-12-22, Etapa 9.16): as legendas procuram a fonte pela família, e dois pesos teriam o mesmo nome. Vem marcado o Regular, se houver.

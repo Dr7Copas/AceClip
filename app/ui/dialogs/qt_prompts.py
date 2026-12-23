@@ -69,6 +69,10 @@ class QtUserPrompts:
         )
         return [Path(path) for path in paths]
 
+    def choose_folder(self, start_dir: Path | None, title: str) -> Path | None:
+        path = QFileDialog.getExistingDirectory(self._parent, title, str(start_dir or Path.home()))
+        return Path(path) if path else None
+
     def ask_text(self, title: str, label: str, current: str) -> str | None:
         text, accepted = QInputDialog.getText(
             self._parent, title, label, QLineEdit.EchoMode.Normal, current

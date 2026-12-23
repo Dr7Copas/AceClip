@@ -7,13 +7,13 @@ Feito em 2026-12-22, a partir do pedido do usuário. **Nada daqui está pronto p
 | Resultado pedido | Hoje | O que falta |
 |---|---|---|
 | Efeitos visuais (VFX) | Brilho, contraste, saturação, zoom e foco com keyframes | Tremida, giro, glitch, VHS, desfoque, LUT, vídeos por cima (fogo, fumaça, luz) |
-| Efeitos sonoros (SFX) | 4 sons gerados pelo app; o usuário soma os seus arquivos; ouvir antes de usar | Categorias, busca, favoritos, importar pasta, mais sons |
+| Efeitos sonoros (SFX) | 4 sons gerados pelo app; o usuário soma os seus arquivos; ouvir antes de usar; 522 sons de licença permissiva; categorias, busca, favoritos e importar pasta | — |
 | Transições | 15 tipos, duração, direção em 5 deles, amostra visual, aplicar em todos os cortes | — |
 | Legendas animadas | Transcrição local com tempo por palavra, correção manual, palavra falada em destaque; fonte, tamanho, posição, cores, contorno ou caixa, 6 animações, brilho, sombra, espaçamento e 11 modelos prontos; estilos próprios guardados em presets | — |
-| Importar recursos | Mídia em lote; sons, imagens e fontes na biblioteca | Pastas inteiras, duplicados, transparência, licença e origem |
+| Importar recursos | Mídia em lote; pastas inteiras na Biblioteca, com repetidos, transparência, origem e licença | — |
 | Presets `.acepreset` | 6 prontos; salvar, editar, duplicar, importar e exportar; aplicar por partes no clipe ou na trilha | — |
 | Automações | Destaques de gameplay, legendas pela fala, transição em todos os cortes | Silêncios, volume da música, zoom, sons nos cortes, sugestões |
-| Registro de licenças | Avisos de terceiros do programa; catálogo de modelos com licença e SHA-256 | Registro por recurso importado |
+| Registro de licenças | Avisos de terceiros do programa; catálogo de modelos com licença e SHA-256; autor, licença e link por item da Biblioteca | — |
 
 ### Limites encontrados no código
 - **O preview tocando é aproximado:** transições aparecem como corte seco, e cor, zoom, enquadramento, fades de imagem, textos e imagens por cima só aparecem com o vídeo pausado ou na exportação. É a maior diferença para o CapCut e fica pior a cada efeito novo; por isso há uma etapa só para isso antes dos efeitos visuais (resolvido na 9.9).
@@ -94,7 +94,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | Etapa | Entrega |
 |---|---|
 | 9.15 ✅ | Presets `.acepreset`: salvar, editar, exportar e importar; combinações como Gaming Impact, Cinematic Hit, Glitch e Viral Captions |
-| 9.16 | Importador de pastas: tipo, duração, resolução, transparência, duplicados, categoria, amostra; origem e licença em `asset_manifest.json`; busca, filtros e favoritos |
+| 9.16 ✅ | Importador de pastas: tipo, duração, resolução, transparência, duplicados, categoria, amostra; origem e licença por item no índice da Biblioteca; busca, filtros e favoritos |
 | 9.17 | Pacotes conferidos, baixados só com autorização. **Sons, fontes, imagens paradas e 11 animações em pixel art feitos** (com busca, filtros e favoritos) |
 | 9.18 | Conversor de `.prfpset` simples, se houver arquivos do usuário para medir |
 | 9.19 | **Batidas da música** por botão: analisar, mostrar na timeline e encaixar cortes, zoom e sons nelas |

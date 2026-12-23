@@ -187,6 +187,13 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 - Exportação: `setpts` antes do `fps` no vídeo; `atempo` (encadeado abaixo de 0,5) no áudio, mantendo o tom, com a contagem de amostras completada e cortada no tamanho da timeline.
 - Preview: `setPlaybackRate` com compensação de tom quando disponível. O clipe na timeline mostra a velocidade. Medido em gravação 1080p HEVC de taxa variável: de 0,25× a 4× sem reposicionamentos. A roda do mouse sobre um controle do painel sem foco rola o painel em vez de alterar o clipe.
 
+## Rampa de velocidade (Fase 9.21)
+- `domain/timeline/speed.py`: `SpeedPoint` no tempo do **arquivo** e `SpeedMap`, a curva em 32 degraus entre dois pontos, com as divisas em microssegundos inteiros. Ir do arquivo para a tela e voltar é exato, e cortes repetidos não aumentam os números. `Clip.source_at`, `frame_at`, `source_seconds` e `speed_at` usam o mapa; quem precisa do tempo do arquivo passa por eles, nunca por `clip.speed`. `source_seconds` vale só a partir do começo do clipe.
+- `operations.py::set_ramp`: mantém o trecho do arquivo e muda a duração; com `push`, move o que vem depois nas mesmas trilhas e o que está vinculado. `use_cases/speed_ramp.py`: modelos, curva da janela (posições de 0 a 1) e `plan_ramp`, que também leva marcadores e sobreposições.
+- `ui/speed`: `CurveView` (desenho e arraste), `RampDialog` e `SpeedRampController` (um `apply_edit`, um Desfazer).
+- Preview: a imagem vem dos trechos preparados (9.9). O player original dá o som, com o ritmo em passos de 5% e sem reposicionar a cada passo. Medido com o player real numa rampa de 18 s, de 0,3x a 4x: nenhum reposicionamento depois do início e desvio de até 0,16 s, sem acumular.
+- `ui/timeline/source_map.py`: ondas, miniaturas e keyframes desenhados com a mesma curva.
+
 ## Cor e quadro exato (implementado na Fase 3.7)
 - Painel do clipe de vídeo: brilho, contraste e saturação (-100 a 100) e “Redefinir cor”; um passo de desfazer por ajuste. Selecionar o áudio não mostra cor (o comando `SetColor` sempre age nos clipes de vídeo do grupo).
 - Com o vídeo pausado, se o quadro tem cor ou está num fade, `ui/preview/exact.py` pede ao motor de exportação (`render_still`, mesmo grafo de filtros) a imagem e a mostra sobre o vídeo. Roda em background, com atraso de 150 ms, cache em `cache_dir/preview_frames` (100 imagens). Medido em 1080p: cerca de 0,4–0,5 s.

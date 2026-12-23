@@ -56,6 +56,7 @@ from app.ui.timeline.geometry import (
     TimelineGeometry,
 )
 from app.ui.timeline.snapping import SNAP_PIXELS, snap, snap_candidates, snap_move
+from app.ui.timeline.source_map import SourceMap
 from app.ui.timeline.visuals import ClipVisuals
 
 _COLORS = {TrackKind.VIDEO: QColor(VIDEO_CLIP), TrackKind.AUDIO: QColor(AUDIO_CLIP)}
@@ -445,11 +446,8 @@ class TimelineWidget(QWidget):
         self._paint_markers(painter)
         self._paint_headers(painter)
 
-    def _source_map(self, clip: Clip) -> tuple[float, float]:
-        """(segundo da origem na borda esquerda do clipe, segundos por pixel), em float:
-        aproximação só para desenho, recalculada a cada pintura."""
-        per_frame = float(self._project.frame_rate.frame_duration * clip.speed)
-        return float(clip.source_in), per_frame / self.geometry_model.pixels_per_frame
+    def _source_map(self, clip: Clip) -> SourceMap:
+        return SourceMap(clip, self._project.frame_rate, self.geometry_model.pixels_per_frame)
 
     def _paint_contents(self, painter: QPainter, clip: Clip, rect: QRect, area: QRect) -> None:
         if self.visuals is None:
@@ -472,7 +470,7 @@ class TimelineWidget(QWidget):
             return
         painter.setPen(QPen(QColor(_WAVE), 1))
         middle, half = rect.center().y(), rect.height() / 2 - 3
-        origin, per_pixel = self._source_map(clip)
+        times = self._source_map(clip)
         left = rect.left()
         step = 2
         shift = _db_shift(float(clip.volume.base))
@@ -481,9 +479,9 @@ class TimelineWidget(QWidget):
         )
         lines = []
         for x in range(visible.left(), visible.right() + 1, step):
-            start = origin + (x - left) * per_pixel
+            start = times.seconds(x - left)
             first = max(0, int(start * PEAKS_PER_SECOND))
-            last = max(first + 1, int((start + step * per_pixel) * PEAKS_PER_SECOND))
+            last = max(first + 1, int(times.seconds(x - left + step) * PEAKS_PER_SECOND))
             if first >= len(peaks):
                 break
             # a onda acompanha o volume (e os keyframes) que vai para a exportação
@@ -503,14 +501,14 @@ class TimelineWidget(QWidget):
         count = max(1, min(MAX_STRIP_FRAMES, rect.width() // width))
         spacing = rect.width() / count
         last_second = max(0, int(source.info.duration) - 1)
-        origin, per_pixel = self._source_map(clip)
+        times = self._source_map(clip)
         for index in range(count):
             left = rect.left() + round(index * spacing)
             tile = QRect(left, rect.top() + 1, width, height)
             if not tile.intersects(visible):
                 continue
             # segundos inteiros: o mesmo quadro serve em vários zooms (cache)
-            second = min(last_second, round(origin + (left + width / 2 - rect.left()) * per_pixel))
+            second = min(last_second, round(times.seconds(left + width / 2 - rect.left())))
             pixmap = self.visuals.frame(source, 0 if photo else max(0, second))
             if pixmap is not None:
                 painter.drawPixmap(tile, pixmap)
@@ -522,11 +520,11 @@ class TimelineWidget(QWidget):
             if clip.kind is TrackKind.AUDIO
             else ("brightness", "contrast", "saturation", "zoom", "focus_x", "focus_y")
         )
-        origin, per_pixel = self._source_map(clip)
+        source_map = self._source_map(clip)
         # o trecho do clipe que está na tela, com a folga de meio losango
         first = max(rect.left(), area.left() - 5) - rect.left()
         last = min(rect.right() + 1, area.right() + 5) - rect.left()
-        start, end = origin + first * per_pixel, origin + last * per_pixel
+        start, end = source_map.seconds(first), source_map.seconds(last)
         times: set[float] = set()
         for name in names:
             value = getattr(clip, name)
@@ -539,7 +537,7 @@ class TimelineWidget(QWidget):
         y = rect.bottom() - 8
         previous = None
         for time in sorted(times):
-            x = rect.left() + int((time - origin) / per_pixel)
+            x = rect.left() + int(source_map.pixel(time))
             if previous is not None and x - previous < 4:
                 continue  # amontoado com o anterior
             previous = x
@@ -738,7 +736,9 @@ class TimelineWidget(QWidget):
                 )
                 if clip.kind is TrackKind.AUDIO and title:
                     text = f"{title} — {text}"
-                if clip.speed != 1:
+                if clip.ramp:
+                    text = f"Rampa · {text}"
+                elif clip.speed != 1:
                     text = f"{format_speed(clip.speed)} · {text}"
                 label = rect.adjusted(4, 3, -4, 0)
                 label.setHeight(self.fontMetrics().height() + 2)

@@ -174,3 +174,7 @@
 - **Palavra marcada pela posição no texto, não na palavra com tempo** (2026-12-23, Etapa 9.20): corrigir o texto apaga os tempos, e a marca se perderia junto.
 - **Campos `emphasis` dentro da v10 e do `.acepreset` 1** (2026-12-23, Etapa 9.20): nenhum instalador saiu com esses formatos, então não há arquivos de usuários para migrar.
 - **Nenhuma compra recomendada** (2026-12-23, Etapa 9.20): os pacotes pagos são feitos sobretudo para programas da Adobe, e nenhum foi testado aqui. Preços e datas em `RELATORIO_1.1.md`.
+- **Rampa como campo do clipe, não como vários clipes** (2026-12-23, Etapa 9.21): dividir em pedaços de velocidade fixa cortaria legendas, criaria cortes falsos para as sugestões e os sons, e não poderia mais ser editado. Substitui o "velocidade constante (sem rampas)" da Fase 3.
+- **Som da rampa em blocos cruzados** (2026-12-23, Etapa 9.21): mudar o `atempo` no caminho ou usar `rubberband` solto atrasou o som em 50 a 200 ms; blocos só encostados estalavam.
+- **Empurrar o que vem depois vem marcado** (2026-12-23, Etapa 9.21): sem isso, a câmera lenta quase sempre perderia o fim. É a única edição de velocidade que move outros clipes, e a opção está na janela.
+- **Campo `speed_ramp` dentro da v10** (2026-12-23, Etapa 9.21): nenhum instalador saiu com ela.

@@ -2,6 +2,17 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.21 (Rampas de velocidade)
+- Botão **Rampa…** ao lado da Velocidade, no painel do clipe: a velocidade muda de forma suave dentro do próprio clipe, de 0,25x a 4x, na imagem e no som vinculado. O tom da voz não muda.
+- **Modelos:** Acelerar, Frear, Lento no meio, Rápido no meio e Lento no cursor. Você define quanto é "lento" e quanto é "rápido".
+- **Curva editável:** arraste os pontos, clique duas vezes para criar (até 10), Delete para apagar, ou digite posição e velocidade. Os modelos ocupam uma parte proporcional do clipe: num clipe longo, divida antes o trecho. A janela mostra a duração antes e depois. Nada muda até **Aplicar**, e um Desfazer volta tudo.
+- **O que vem depois anda junto** (opção marcada na janela): clipes seguintes das mesmas trilhas, sobreposições e marcadores depois do clipe. Desmarcada, a câmera lenta é cortada onde começa o clipe seguinte, e a janela diz quanto fica de fora. Clipes soltos em outras trilhas não se movem: música, Sons nos cortes, vídeo numa trilha de cima. Faça a rampa antes de pôr os sons.
+- Dividir e aparar mantêm a curva. Legendas, batidas, silêncios, sugestões, keyframes, ondas e miniaturas acompanham. Escolher uma velocidade fixa ou **Remover rampa** tira a curva.
+- Conferido na exportação real, quadro a quadro, também em partes, com cortes no meio, no preview e no quadro pausado. O som ficou a até 40 ms do lugar, sem atraso acumulado nem buracos nos cortes.
+- Limites: ao tocar no preview, o som acompanha em pequenos degraus e pode ficar até cerca de 0,16 s fora da imagem (a exportação não tem isso). Em trechos muito rápidos, sons de poucos milésimos podem sumir, como já acontecia em 4x fixo. Tons puros e longos podem oscilar um pouco de volume nas mudanças de ritmo. A câmera lenta repete quadros: grave em 60 fps para ficar lisa. Mudar a rampa tira as transições ligadas ao clipe. Fotos não têm rampa, e os presets não a guardam. Projetos da versão 10 salvos em versões de desenvolvimento antes desta etapa não abrem (nenhum instalador saiu com ela).
+- Ao testar com a 1.0.0 ainda instalada: as duas usam os mesmos dados. Se a 1.0.0 alterar a Biblioteca, ela regrava a lista sem os vídeos, favoritos e licenças postos pela versão nova.
+- Visto de passagem, **não corrigido**: na velocidade **fixa**, o som exportado sai um pouco adiantado (cerca de 40 ms em 0,5x e 100 ms em 0,25x). Já era assim na 1.0.0.
+
 ### Fase 9 — Etapa 9.20 (Sugestões e relatório final)
 - Botão **Sugestões…** na timeline, com três tipos. Cada um mostra uma lista com o motivo; você marca o que quer, vê antes e aplica num só Desfazer. Nada entra sozinho.
   - **Transições conforme o movimento:** olha a imagem perto de cada corte. Os dois lados correndo para o mesmo lado viram Chicote; só um, Deslizar. Sem movimento claro, a sugestão é o corte seco.

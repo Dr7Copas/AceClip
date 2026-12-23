@@ -91,6 +91,7 @@ from app.ui.quick_cuts import QuickCuts
 from app.ui.recovery_controller import AskRecovery, RecoveryController, ask_recovery_with_dialog
 from app.ui.screens import EditorScreen, StartScreen
 from app.ui.shortcuts import ShortcutsController
+from app.ui.speed import SpeedRampController
 from app.ui.style import WINDOW_STYLESHEET
 from app.ui.tasks import TaskRunner
 from app.ui.timeline.visuals import ClipVisuals
@@ -449,6 +450,11 @@ class MainWindow(QMainWindow):
         inspector.speed_changed.connect(
             lambda clip_id, speed: self.workspace.run_timeline(SetSpeed(clip_id, speed))
         )
+        self.speed_ramp = SpeedRampController(
+            self.workspace, self, lambda: self.editor_screen.timeline_panel.view.playhead,
+            self._prompts.show_error, self.preview.pause,
+        )  # fmt: skip
+        inspector.ramp_requested.connect(self.speed_ramp.open)
 
         def change_transition(clip_id: str, transition: object) -> None:
             if not self.workspace.run_timeline(SetTransition(clip_id, transition)):

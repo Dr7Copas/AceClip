@@ -24,6 +24,7 @@ Exemplo completo: `tests/fixtures/projects/v10_reference.aceclip`. **Pode ser aj
 |---|---|---|---|
 | mídia, `video` | `still` | foto: `duration` da mídia é a combinada, não a do arquivo | `false` |
 | clipe (vídeo) | `effects` | lista em ordem, no máximo um de cada `kind`: `shake`, `glitch`, `vhs`, `blur`, `vignette`, `lut`. `amount`: valor animável, 0 a 100. `speed`: 10 a 400 (%). `file`: `{"path", "relative_path"}` de um `.cube`, só em `lut` (`null` nos outros) | `[]` |
+| clipe | `speed_ramp` | velocidade variável: 2 a 10 pontos `{"time", "percent"}`, em ordem. `time`: fração, segundos do arquivo (como nos keyframes; pode ficar fora do trecho usado). `percent`: 25 a 400. Com pontos, `speed` é 1. Igual em todos os clipes vinculados; nunca em fotos | `[]` |
 | `transition_out.kind` | | aceita também `whip`, `spin`, `glitch`, `rgb_split`, `light`, `distort`. `direction` vale em `wipe`, `slide`, `whip`, `spin` e `light`; os outros gravam `left` | |
 | `caption_style` | `animation` | `none`, `word_by_word`, `bounce`, `beat`, `shake`, `zoom`, `typewriter` | `none` |
 | | `animation_speed`, `animation_intensity` | 25 a 400 (%); 0 a 100 | 100; 50 |

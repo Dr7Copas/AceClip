@@ -31,6 +31,7 @@ from app.infrastructure.ffmpeg.photos import (
     photo_input,
 )
 from app.infrastructure.ffmpeg.ramp_graph import (
+    LEAD_IN,
     SOURCE_TIME,
     audio_chain,
     picture_time,
@@ -381,7 +382,8 @@ def _audio_chain(piece: AudioPiece, add_input: Callable, window_start: int = 0) 
     """``window_start``: amostra (absoluta) em que começa a janela; um pedaço que começa
     antes dela é cortado no começo em vez de atrasado."""
     source_length = piece.source_length
-    index = add_input(piece.media.path, piece.source_start, source_length)
+    lead_in = min(piece.source_start, LEAD_IN) if piece.ramp else Fraction(0)
+    index = add_input(piece.media.path, piece.source_start - lead_in, source_length + lead_in)
     delay = _samples(piece.timeline_start) - window_start
     cut = ""
     if delay < 0:
@@ -402,7 +404,13 @@ def _audio_chain(piece: AudioPiece, add_input: Callable, window_start: int = 0) 
         effects += f"afade=t=out:st={_seconds(start)}:d={_seconds(piece.fade_out)},"
     if piece.ramp:
         paced = audio_chain(
-            piece.ramp, piece.source_start, piece.duration, AUDIO_RATE, f"r{index}", _tempo
+            piece.ramp,
+            piece.source_start,
+            piece.duration,
+            AUDIO_RATE,
+            f"r{index}",
+            _tempo,
+            lead_in,
         )
     else:
         paced = _tempo(piece.speed)
@@ -411,7 +419,7 @@ def _audio_chain(piece: AudioPiece, add_input: Callable, window_start: int = 0) 
     return (
         f"[{index}:{piece.stream_index}]"
         f"aresample={AUDIO_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo,"
-        f"atrim=end_sample={_samples(source_length)},asetpts=PTS-STARTPTS,"
+        f"atrim=end_sample={_samples(source_length + lead_in)},asetpts=PTS-STARTPTS,"
         # atempo não entrega a contagem exata: completar e cortar no tamanho da timeline.
         f"{paced}"
         f"{exact}"

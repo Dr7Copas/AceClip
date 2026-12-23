@@ -60,7 +60,7 @@ def test_several_photos_enter_in_order_with_the_chosen_duration(
     assert [(c.start, c.duration) for c in track.clips] == [(0, 2 * rate), (2 * rate, 2 * rate)]
     inspector = window.editor_screen.inspector
     inspector.show_clip(project, track.clips[0])
-    assert inspector.clip_kind_label.text() == "Foto" and inspector.speed_combo.isHidden()
+    assert inspector.clip_kind_label.text() == "Foto" and inspector.speed_row.isHidden()
     window.workspace.undo()
     assert not project.timeline.has_clips and len(project.media) == 2
 

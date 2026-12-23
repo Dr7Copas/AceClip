@@ -70,6 +70,7 @@ class PreviewController(QObject):
         self.playing = False
         self._source: PreviewSource | None = None
         self._level = 1.0
+        self._rate = 1.0
         self._loaded_path = None
         self._now_ms = now_ms
         self._start_ms = 0
@@ -168,7 +169,9 @@ class PreviewController(QObject):
         if not self._player.is_ready():
             return self._clock_extra_ms
         expected = float(source.seconds_at(self.frame, self._project.frame_rate)) * 1000
-        offset = (self._player.position() - expected) / float(source.speed)
+        offset = (self._player.position() - expected) / source.speed_at(
+            self.frame, self._project.frame_rate
+        )
         # longe disso o player ainda está trocando de trecho: a posição não quer dizer nada
         return offset if abs(offset) <= DRIFT_LIMIT_MS else self._clock_extra_ms
 
@@ -257,7 +260,10 @@ class PreviewController(QObject):
         self._loaded_path = source.media.path
         if changed:
             self._player.set_audio_track(source.audio_track)
-            self._player.set_rate(float(source.speed))
+        rate = source.speed_at(frame, self._project.frame_rate)
+        if changed or rate != self._rate:  # numa rampa o ritmo muda no meio, sem reposicionar
+            self._rate = rate
+            self._player.set_rate(rate)
         level = min(1.0, source.gain_at(frame, self._project.frame_rate))
         if changed or level != self._level:
             self._level = level
@@ -277,8 +283,7 @@ class PreviewController(QObject):
             or (
                 self._player.is_ready()
                 # o limite é em tempo de tela: a posição do arquivo anda ``speed`` vezes mais
-                and abs(self._player.position() - target)
-                > DRIFT_LIMIT_MS * max(1.0, float(source.speed))
+                and abs(self._player.position() - target) > DRIFT_LIMIT_MS * max(1.0, rate)
                 and self._now_ms() - self._corrected_ms > CORRECTION_COOLDOWN_MS
             )
         ):
@@ -322,7 +327,8 @@ class PreviewController(QObject):
         if upcoming.media.path == current.media.path and abs(target - continuing) < CONTINUOUS_MS:
             lane.drop_preload()  # o player ativo só segue tocando
             return
-        lane.preload(upcoming.media.path, target, upcoming.audio_track, float(upcoming.speed))
+        pace = upcoming.speed_at(boundary, rate)
+        lane.preload(upcoming.media.path, target, upcoming.audio_track, pace)
 
     def _on_boundary(self) -> None:
         if not self.playing or self._project is None:
@@ -344,4 +350,5 @@ def _segment(source: PreviewSource) -> tuple:
         source.source_in,
         source.audio_track,
         source.speed,
+        source.ramp,
     )

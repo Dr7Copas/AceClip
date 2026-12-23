@@ -26,7 +26,7 @@ _logger = logging.getLogger(__name__)
 
 def segment(source: PreviewSource) -> tuple:
     return (source.media.path, source.clip_start, source.source_in, source.audio_track,
-            source.speed)  # fmt: skip
+            source.speed, source.ramp)  # fmt: skip
 
 
 class AudioLane:
@@ -43,6 +43,7 @@ class AudioLane:
         self._failed: Path | None = None
         self._segment: tuple | None = None
         self._level: float | None = None
+        self._rate = 1.0
         self._drift: deque[int] = deque(maxlen=DRIFT_SAMPLES)
         self._corrected_ms = 0
         self._unsettled = False
@@ -71,7 +72,8 @@ class AudioLane:
             if self._loaded is not None:
                 self._player.pause()
             return False
-        seconds = source.seconds_at(frame, frame_rate) + Fraction(extra_ms) / 1000 * source.speed
+        rate = source.speed_at(frame, frame_rate)
+        seconds = source.seconds_at(frame, frame_rate) + Fraction(extra_ms) / 1000 * Fraction(rate)
         target = int(seconds * 1000)
         new_file = source.media.path != self._loaded
         if new_file:
@@ -81,8 +83,10 @@ class AudioLane:
         if changed:
             self._segment = segment(source)
             self._player.set_audio_track(source.audio_track)
-            self._player.set_rate(float(source.speed))
             self._drift.clear()
+        if changed or rate != self._rate:  # numa rampa o ritmo muda no meio, sem reposicionar
+            self._rate = rate
+            self._player.set_rate(rate)
         level = min(1.0, source.gain_at(frame, frame_rate))
         if level != self._level:
             self._level = level
@@ -100,7 +104,7 @@ class AudioLane:
         if len(self._drift) < DRIFT_SAMPLES:
             return True
         median = sorted(self._drift)[DRIFT_SAMPLES // 2]
-        limit = DRIFT_LIMIT_MS * max(1.0, float(source.speed))
+        limit = DRIFT_LIMIT_MS * max(1.0, rate)
         # Se o arquivo ainda abria no último reposicionamento, a posição antiga foi aplicada
         # atrasada: a primeira correção não espera o intervalo.
         waited = self._unsettled or self._now_ms() - self._corrected_ms > CORRECTION_COOLDOWN_MS

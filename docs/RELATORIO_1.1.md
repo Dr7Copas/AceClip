@@ -85,7 +85,7 @@ Todas são botões, com escolha do usuário e um só Desfazer.
 | Cortar silêncios | ✅ | 9.3 |
 
 ### Presets combinados
-🟡 Juntam cor, efeitos, zoom e tremida, transição e legenda; há 6 prontos, todos editáveis. **Não levam** sons, rampas de velocidade (que o AceClip não tem), keyframes nem batidas. Dos exemplos pedidos existem Gaming Impact, Cinematic Hit, Glitch e Viral Captions; **não existem** Anime Impact, Dramatic Reveal, Velocity Edit nem Beat Sync.
+🟡 Juntam cor, efeitos, zoom e tremida, transição e legenda; há 6 prontos, todos editáveis. **Não levam** sons, rampas de velocidade (existem desde a 9.21, mas só no clipe), keyframes nem batidas. Dos exemplos pedidos existem Gaming Impact, Cinematic Hit, Glitch e Viral Captions; **não existem** Anime Impact, Dramatic Reveal, Velocity Edit nem Beat Sync.
 
 ### Importação
 | Pedido | |
@@ -102,13 +102,13 @@ Todas são botões, com escolha do usuário e um só Desfazer.
 
 ## 6. Testes
 
-Suíte completa em 2026-12-23, sobre o código final: **2.222 testes passaram, nenhum falhou, 3 foram pulados**.
+Suíte completa em 2026-12-23, sobre o código final: **2.261 testes passaram, nenhum falhou, 3 foram pulados** (depois dos últimos ajustes, repetidos os de regras, interface e rampa).
 
 | Grupo | Resultado |
 |---|---|
-| Regras e formatos | 1.666 passaram |
-| Interface | 320 passaram |
-| Com FFmpeg de verdade (importar, exportar, legendas, transições, sons, preview, Gameplay) | 236 passaram, 3 pulados |
+| Regras e formatos | 1.683 passaram |
+| Interface | 334 passaram |
+| Com FFmpeg de verdade (importar, exportar, legendas, transições, sons, preview, Gameplay) | 244 passaram, 3 pulados |
 
 Os três pulados dependem do que ainda não existe na 1.1.0: dois do executável gerado e um do instalador.
 
@@ -119,6 +119,12 @@ Um teste junta transição sugerida, zoom de impacto e palavra marcada, salva, r
 - **Gravações reais:** 80 trechos espalhados em três gravações. Em 77 não houve direção clara; parte pode ser movimento que as regras não reconheceram. Em 57 cortes montados com essas gravações saíram **3 sugestões de transição** (a primeira versão da medição dava zero). **Espere poucas em gameplay.** Ninguém conferiu se as direções achadas estão certas.
 - **Impactos:** 5 e 1 momentos em dois minutos de gravação. Se são os momentos certos, só quem jogou pode dizer.
 - **Palavras:** regras conferidas com frases escritas para o teste, não com legendas reais.
+
+### Conferência das rampas (9.21)
+- **Imagem:** cada quadro exportado comparado com o quadro do arquivo que deveria aparecer, numa rampa de 1x a 4x e a 0,4x. Todos no lugar, também em partes, no preview e no quadro pausado.
+- **Som:** bipes a até 40 ms do lugar, sem atraso acumulado e sem buracos nos cortes. Conferido com sons gerados no teste, **não de ouvido** com voz ou música.
+- **Memória:** exportar um clipe de 10 minutos com rampa chegou a 82 MB no FFmpeg (42 MB sem ela), com imagem mínima.
+- **Preview:** desvio do som de até 0,16 s com o player real.
 
 ### Desempenho medido (neste PC)
 | O quê | Medida |
@@ -135,5 +141,5 @@ Um teste junta transição sugerida, zoom de impacto e palavra marcada, salva, r
 1. **Usar o app à mão** com um vídeo de verdade e anotar o que incomoda.
 2. **9.8, instalador 1.1.0:** falta gerar e testar.
 3. **9.18, `.prfpset`:** só com arquivos do usuário para medir.
-4. Ideias não começadas, por ordem de proveito provável: rampas de velocidade, estilo por legenda, sons dentro dos presets, transição por máscara.
+4. Ideias não começadas, por ordem de proveito provável: estilo por legenda, sons dentro dos presets, transição por máscara.
 5. Antes de divulgar o instalador: decidir como fornecer o código-fonte do FFmpeg e do Qt (`DECISIONS.md`, 8.2).

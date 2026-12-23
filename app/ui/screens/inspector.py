@@ -92,6 +92,7 @@ class Inspector(QWidget):
     volume_changed = Signal(str, int)  # clip_id, %
     fades_changed = Signal(str, int, int)  # clip_id, entrada, saída (quadros)
     speed_changed = Signal(str, object)  # clip_id, Fraction
+    ramp_requested = Signal(str)  # clip_id
     transition_changed = Signal(str, object)  # clip_id, Transition | None
     animation_changed = Signal(str, str, object)  # clip_id, propriedade, AnimatedValue
     color_changed = Signal(str, int, int, int)  # clip_id, brilho, contraste, saturação
@@ -162,7 +163,7 @@ class Inspector(QWidget):
         self._rate: FrameRate | None = None
         self._fades = (0, 0)
         self._volume = 100
-        self._speed = Fraction(1)
+        self._speed: Fraction | None = Fraction(1)  # None: rampa
         self._color = (0, 0, 0)
         self._shown: tuple[AceClipProject, Clip] | None = None
         self._playhead = 0
@@ -178,7 +179,15 @@ class Inspector(QWidget):
         self.speed_title.setStyleSheet(MUTED_STYLE)
         self.speed_combo = QComboBox()
         self.speed_combo.currentIndexChanged.connect(lambda _i: self._commit_speed())
-        form.addRow(self.speed_title, self.speed_combo)
+        self.ramp_button = QPushButton("Rampa…")
+        self.ramp_button.setToolTip("Velocidade que muda ao longo do clipe")
+        self.ramp_button.clicked.connect(self._ask_ramp)
+        self.speed_row = QWidget()
+        speed_layout = QHBoxLayout(self.speed_row)
+        speed_layout.setContentsMargins(0, 0, 0, 0)
+        speed_layout.addWidget(self.speed_combo, 1)
+        speed_layout.addWidget(self.ramp_button)
+        form.addRow(self.speed_title, self.speed_row)
 
         self.volume_title = QLabel("Volume")
         self.volume_title.setStyleSheet(MUTED_STYLE)
@@ -452,14 +461,20 @@ class Inspector(QWidget):
             self._speed = speed
             self.speed_changed.emit(self._clip_id, speed)
 
-    def _fill_speeds(self, current: Fraction) -> None:
-        """As opções comuns, mais a atual se vier diferente de um arquivo."""
-        choices = sorted({*SPEED_CHOICES, current})
+    def _ask_ramp(self) -> None:
+        if self._clip_id is not None:
+            self.ramp_requested.emit(self._clip_id)
+
+    def _fill_speeds(self, current: Fraction | None) -> None:
+        """As opções comuns, mais a atual se vier diferente de um arquivo. ``None``: rampa."""
+        choices = sorted({*SPEED_CHOICES, *(() if current is None else (current,))})
         self.speed_combo.blockSignals(True)
         self.speed_combo.clear()
         for speed in choices:
             self.speed_combo.addItem(format_speed(speed), speed)
-        self.speed_combo.setCurrentIndex(choices.index(current))
+        if current is None:
+            self.speed_combo.insertItem(0, "Rampa", None)
+        self.speed_combo.setCurrentIndex(0 if current is None else choices.index(current))
         self.speed_combo.blockSignals(False)
         self._speed = current
 
@@ -510,8 +525,8 @@ class Inspector(QWidget):
         group_locked = any(
             project.timeline.find(c.clip_id)[0].locked for c in project.timeline.group(clip.clip_id)
         )
-        self._fill_speeds(clip.speed)
-        self.speed_combo.setEnabled(not group_locked)
+        self._fill_speeds(None if clip.ramp else clip.speed)
+        self.speed_row.setEnabled(not group_locked)
         self._fades = (clip.fade_in, clip.fade_out)
         limit = float(frames_to_seconds(clip.duration, rate))
         for spin, frames in zip((self.fade_in_spin, self.fade_out_spin), self._fades, strict=True):
@@ -558,7 +573,7 @@ class Inspector(QWidget):
         photo = source.info.is_photo
         kind = "Vídeo" if clip.kind is TrackKind.VIDEO else "Áudio"
         self.clip_kind_label.setText("Foto" if photo else kind)
-        for widget in (self.speed_title, self.speed_combo):
+        for widget in (self.speed_title, self.speed_row):
             widget.setVisible(not photo)  # uma imagem parada não tem velocidade
         self.clip_start_label.setText(format_clock(frames_to_seconds(clip.start, rate)))
         self.clip_duration_label.setText(format_clock(length))

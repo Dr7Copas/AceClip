@@ -101,6 +101,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | 9.18 | Conversor de `.prfpset` simples, se houver arquivos do usuário para medir |
 | 9.19 ✅ | **Batidas da música** por botão: analisar, mostrar na timeline e encaixar cortes, zoom e sons nelas |
 | 9.20 ✅ | Sugestões pelo conteúdo: transição conforme o movimento, palavras de ênfase, momentos de impacto; relatório final |
+| 9.21 ✅ | Rampas de velocidade: modelos, curva editável, som sem mudar o tom |
 
 ### Decidido pelo usuário
 - **Sincronização com a música volta como botão opcional** (2026-12-22): marcar as batidas de uma música e, por escolha, encaixar cortes, zoom e sons nelas (etapa 9.19). O Music Edits, a montagem automática e os modelos prontos continuam fora. O código antigo de análise está no Git antes de `fad41da`.

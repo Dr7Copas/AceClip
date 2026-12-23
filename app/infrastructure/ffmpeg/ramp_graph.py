@@ -4,7 +4,7 @@ O ``atempo`` só tem uma velocidade por vez, e mudá-la no caminho atrasa o som 
 200 ms medidos). Aqui cada bloco começa no lugar certo e dura o número exato de amostras; a
 leitura passa um pouco das bordas e os blocos se cruzam, para a emenda não estalar."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from fractions import Fraction
 from itertools import pairwise
 
@@ -13,7 +13,9 @@ from app.domain.timeline.speed import Ramp, source_after, speed_map
 BLOCK = Fraction(1, 5)  # segundos de tela
 MAX_BLOCKS = 100
 CROSS = Fraction(1, 50)
-WARM_UP = Fraction(3, 50)  # o atempo começa fora do ritmo
+WARM_UP = Fraction(3, 20)  # de tela: o atempo começa fora do ritmo
+EARLY = Fraction(39, 2000)  # segundos do arquivo que o atempo adianta (medido)
+LEAD_IN = Fraction(1, 5)  # segundos do arquivo a ler antes do trecho, quando existem
 _SLOT = 9  # variável das expressões do FFmpeg
 
 Nodes = Sequence[tuple[Fraction, Fraction]]
@@ -73,22 +75,40 @@ def audio_blocks(ramp: Ramp, start: Fraction, duration: Fraction) -> list[Fracti
     return [*kept, duration]
 
 
+def tempo_early(speed: Fraction) -> Fraction:
+    """Quanto o som sai adiantado, em segundos de tela (abaixo de 0,5x são duas passagens)."""
+    if speed == 1:
+        return Fraction(0)
+    if speed < Fraction(1, 2):
+        return (EARLY * 2 + EARLY) / (speed * 2)
+    return EARLY / speed
+
+
 def audio_chain(
-    ramp: Ramp, start: Fraction, duration: Fraction, rate: int, label: str, tempo
+    ramp: Ramp,
+    start: Fraction,
+    duration: Fraction,
+    rate: int,
+    label: str,
+    tempo: Callable[[Fraction], str],
+    lead_in: Fraction = Fraction(0),
 ) -> str:
-    """Do som do arquivo a partir de ``start`` ao som de tela, com a duração exata."""
+    """Do som do arquivo ao som de tela, com a duração exata. A entrada começa ``lead_in``
+    segundos antes de ``start``."""
     edges = audio_blocks(ramp, start, duration)
     count = len(edges) - 1
     half = round(CROSS * rate / 2)
     parts = "".join(f"[{label}p{n}]" for n in range(count))
     chains = [f"asplit={count}{parts}"]
     for n, (begin, finish) in enumerate(pairwise(edges)):
-        source = source_after(start, begin, Fraction(1), ramp) - start
-        source_end = source_after(start, finish, Fraction(1), ramp) - start
+        source = source_after(start, begin, Fraction(1), ramp) - start + lead_in
+        source_end = source_after(start, finish, Fraction(1), ramp) - start + lead_in
         speed = (source_end - source) / (finish - begin)
         warm = min(WARM_UP, source / speed)
         before, after = (half if n else 0), (half if n < count - 1 else 0)
         length = round(finish * rate) - round(begin * rate) + before + after
+        skip = round((warm - tempo_early(speed)) * rate) - before
+        silence = f"adelay=delays={-skip}S:all=1," if skip < 0 else ""
         fades = ""
         if before:
             fades += f",afade=t=in:curve=qsin:ns={2 * half}"
@@ -98,8 +118,8 @@ def audio_chain(
             f"[{label}p{n}]"
             f"atrim=start={float(source - warm * speed):.6f}"
             f":end={float(source_end + (CROSS + WARM_UP) * speed):.6f},asetpts=PTS-STARTPTS,"
-            f"{tempo(speed)}atrim=start_sample={max(0, round(warm * rate) - before)},"
-            f"asetpts=PTS-STARTPTS,apad,atrim=end_sample={length}{fades},"
+            f"{tempo(speed)}atrim=start_sample={max(0, skip)},"
+            f"asetpts=PTS-STARTPTS,{silence}apad,atrim=end_sample={length}{fades},"
             f"adelay=delays={round(begin * rate) - before}S:all=1[{label}q{n}]"
         )
     mixed = "".join(f"[{label}q{n}]" for n in range(count))

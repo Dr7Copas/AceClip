@@ -16,7 +16,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QStackedLayout, QWidget
 
-from app.ui.preview.player import PreviewPlayer
+from app.ui.preview.player import PictureHandler, PreviewPlayer
 
 TAKE_TOLERANCE_MS = 50  # a reserva serve se estiver parada até aqui do alvo
 
@@ -33,6 +33,7 @@ class VideoLane:
         self._active_path: Path | None = None  # arquivo aberto em cada player
         self._standby_path: Path | None = None
         self._error_handler: Callable[[str], None] = lambda _detail: None
+        self._picture_handler: PictureHandler | None = None
         for player in self._players:
             player.set_error_handler(lambda detail, p=player: self._on_error(p, detail))
 
@@ -70,6 +71,9 @@ class VideoLane:
         self._active.play()
         self._raise(self._active)
         old.pause()
+        if self._picture_handler is not None:
+            old.set_picture_handler(None)
+            self._active.set_picture_handler(self._picture_handler)
         return True
 
     def drop_preload(self) -> None:
@@ -128,6 +132,10 @@ class VideoLane:
 
     def set_error_handler(self, handler: Callable[[str], None]) -> None:
         self._error_handler = handler
+
+    def set_picture_handler(self, handler: PictureHandler | None) -> None:
+        self._picture_handler = handler
+        self._active.set_picture_handler(handler)
 
     # --- interno ---
     def _raise(self, player: PreviewPlayer) -> None:

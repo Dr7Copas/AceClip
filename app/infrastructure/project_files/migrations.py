@@ -139,6 +139,14 @@ def _v9_to_v10(document: Document) -> Document:
     return {**document, "format_version": 10}
 
 
+def _v10_to_v11(document: Document) -> Document:
+    """A v11 só acrescenta o enquadramento empilhado (nenhum)."""
+    for track in document["timeline"]["tracks"]:
+        for clip in track["clips"]:
+            _add_defaults(clip, {"stack": None}, version=10)
+    return {**document, "format_version": 11}
+
+
 def _add_defaults(target: Document, defaults: Document, version: int = 2) -> None:
     present = sorted(key for key in defaults if key in target)
     if present:  # versões antigas recusavam campos desconhecidos: não sobrescrever em silêncio
@@ -157,6 +165,7 @@ MIGRATIONS: Mapping[int, Migration] = {
     7: _v7_to_v8,
     8: _v8_to_v9,
     9: _v9_to_v10,
+    10: _v10_to_v11,
 }
 
 

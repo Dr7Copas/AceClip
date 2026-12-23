@@ -17,6 +17,7 @@ from app.domain.timeline import (
     AnimatedValue,
     Clip,
     ClipEffect,
+    Layout,
     Timeline,
     TimelineError,
     Track,
@@ -33,6 +34,7 @@ from app.domain.timeline import (
     set_effects,
     set_fades,
     set_framing,
+    set_layout,
     set_speed,
     set_track_flags,
     set_transition,
@@ -231,6 +233,7 @@ class AddHighlights:
     media_id: str
     ranges: tuple[tuple[Fraction, Fraction], ...]  # (início, fim) em segundos da mídia
     fill: bool = False  # os clipes de vídeo novos cobrem a tela (ex.: gravação 16:9 em 9:16)
+    layout: Layout | None = None  # ou entram com o enquadramento já escolhido
 
     def apply(self, project: AceClipProject) -> Timeline:
         if not self.ranges:
@@ -240,10 +243,16 @@ class AddHighlights:
             frames = seconds_to_frames(end - start, project.frame_rate, Rounding.NEAREST)
             command = AddMediaToTimeline(self.media_id, source_in=start, duration=max(1, frames))
             draft = replace(draft, timeline=command.apply(draft))
-        if not self.fill:
+        if not self.fill and self.layout is None:
             return draft.timeline
         before = {clip.clip_id for clip in project.timeline.clips()}
         added = {clip.clip_id for clip in draft.timeline.clips()} - before
+        if self.layout is not None:
+            timeline = draft.timeline
+            for clip in timeline.clips():
+                if clip.clip_id in added and clip.kind is TrackKind.VIDEO:
+                    timeline = set_layout(timeline, clip.clip_id, self.layout)
+            return timeline
         size = (project.resolution.width, project.resolution.height)
         return cover_clips(draft.timeline, project.media_by_id, size, added)
 
@@ -381,6 +390,23 @@ class SetFraming:
 
     def apply(self, project: AceClipProject) -> Timeline:
         return set_framing(project.timeline, self.clip_id, self.zoom, self.focus_x, self.focus_y)
+
+
+@dataclass(frozen=True)
+class SetLayout:
+    """Cheia ou Empilhado (a tela de enquadramento)."""
+
+    label: ClassVar[str] = "enquadrar"
+
+    clip_id: str
+    layout: Layout
+    everywhere: bool = False  # em todos os clipes da mesma gravação
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        _track, clip = project.timeline.find(self.clip_id)
+        if project.media_by_id[clip.media_id].info.is_photo:
+            raise TimelineError("O enquadramento em partes é para vídeos, não para fotos")
+        return set_layout(project.timeline, self.clip_id, self.layout, self.everywhere)
 
 
 @dataclass(frozen=True)

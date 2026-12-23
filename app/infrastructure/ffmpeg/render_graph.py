@@ -39,6 +39,7 @@ from app.infrastructure.ffmpeg.ramp_graph import (
     with_source_time,
 )
 from app.infrastructure.ffmpeg.render_parts import overlapping
+from app.infrastructure.ffmpeg.stack_graph import stack_chain
 from app.infrastructure.ffmpeg.transition_graph import transition_chain
 
 AUDIO_RATE = 48_000
@@ -191,15 +192,20 @@ def _video_chain(
             f"tpad=stop={segment.frames}:stop_mode=clone,"
         )
     scene = _scene(plan, segment, index)
+    grade = f"{_color(plan, segment)}{lut_chain(segment.effects, scene)}"
+    if segment.stack is not None:  # a tela montada segue como se fosse a imagem do arquivo
+        size = (plan.width, plan.height)
+        source += grade + stack_chain(segment.stack, size, f"s{index}x")
+        grade = ""
     if segment.framed:
-        return _framed_chain(plan, segment, rate, index, source, finish, scene)
+        return _framed_chain(plan, segment, rate, index, source, finish, scene, grade)
     return (
         f"{source}"
         f"scale={plan.width}:{plan.height}:force_original_aspect_ratio=decrease:"
         "force_divisible_by=2:out_range=tv,"
         # cor antes das bordas (as barras pretas continuam pretas) e antes do fade (que
         # precisa chegar ao preto de verdade).
-        f"{_color(plan, segment)}{lut_chain(segment.effects, scene)}"
+        f"{grade}"
         f"pad={plan.width}:{plan.height}:(ow-iw)/2:(oh-ih)/2,"
         f"{canvas_chain(segment.effects, scene)}"
         f"{_video_fades(plan, segment)}{finish}"
@@ -214,6 +220,7 @@ def _framed_chain(
     source: str,
     finish: str,
     scene: EffectScene,
+    grade: str,
 ) -> str:
     """Zoom e posição: a imagem é escalada (encaixe × zoom) e sobreposta numa tela preta,
     com o ponto de foco no centro. Cor antes da escala (as bordas continuam pretas; o ``eq``
@@ -236,7 +243,7 @@ def _framed_chain(
     each_frame = ":eval=frame" if animated else ""
     return (
         f"{source}"
-        f"{_color(plan, segment)}{lut_chain(segment.effects, scene)}"
+        f"{grade}"
         f"scale=w='{width}':h='{height}'{each_frame}:out_range=tv,setsar=1[fg{index}];\n"
         f"color=c=black:s={plan.width}x{plan.height}:r={rate}:d={seconds}[bg{index}];\n"
         f"[bg{index}][fg{index}]overlay="

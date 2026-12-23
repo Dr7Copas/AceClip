@@ -123,7 +123,7 @@ class FramingSection(QWidget):
         resolution = project.resolution
         self._cover = (
             cover_zoom(*source.display_size, resolution.width, resolution.height)
-            if source is not None
+            if source is not None and clip.stack is None  # empilhado já cobre a tela
             else FIT_ZOOM.base
         )
         locked = project.timeline.find(clip.clip_id)[0].locked

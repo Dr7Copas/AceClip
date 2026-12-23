@@ -29,11 +29,13 @@ from app.domain.timeline import (
     AnimatedValue,
     Clip,
     ClipEffect,
+    Crop,
     Direction,
     EffectKind,
     Interpolation,
     Keyframe,
     SpeedPoint,
+    Stack,
     Timeline,
     Track,
     TrackKind,
@@ -46,7 +48,7 @@ REFERENCE_V1 = FIXTURES / "v1_reference.aceclip"
 
 VALID_DOCUMENT = {
     "format_name": "AceClip",
-    "format_version": 10,
+    "format_version": 11,
     "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
     "name": "Projeto",
     "created_at": "2026-12-05T12:00:00Z",
@@ -105,6 +107,7 @@ REFERENCE_V7 = FIXTURES / "v7_reference.aceclip"
 REFERENCE_V8 = FIXTURES / "v8_reference.aceclip"
 REFERENCE_V9 = FIXTURES / "v9_reference.aceclip"
 REFERENCE_V10 = FIXTURES / "v10_reference.aceclip"
+REFERENCE_V11 = FIXTURES / "v11_reference.aceclip"
 PROJECT_DIR = Path(r"C:\Projetos\AceClip")
 
 
@@ -403,6 +406,21 @@ def reference_v10_project(reference_v9_project):
 @pytest.fixture
 def reference_v10_path():
     return REFERENCE_V10
+
+
+@pytest.fixture
+def reference_v11_project(reference_v10_project):
+    """A referência v10 com um clipe empilhado."""
+    video, *others = reference_v10_project.timeline.tracks
+    first, *rest = video.clips
+    stack = Stack(Crop(150, 300, 2700, 2688), Crop(2650, 0, 4704, 10_000), 296)
+    video = replace(video, clips=(replace(first, stack=stack), *rest))
+    return replace(reference_v10_project, timeline=Timeline((video, *others)))
+
+
+@pytest.fixture
+def reference_v11_path():
+    return REFERENCE_V11
 
 
 @pytest.fixture

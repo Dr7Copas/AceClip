@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from app.domain.frame_rate import FrameRate
 from app.domain.timing import frames_to_seconds
 from app.ui.formatting import format_clock
+from app.ui.framing.stage import FramingStage
 from app.ui.preview.controller import AUDIO_ONLY, FAILED, NOTHING, PHOTO
 from app.ui.preview.icons import play_icon
 from app.ui.style import ACCENT, HEADING_STYLE, MUTED, MUTED_STYLE
@@ -34,6 +35,7 @@ class PreviewPanel(QWidget):
     start_requested = Signal()
     end_requested = Signal()
     effects_toggled = Signal(bool)
+    framing_toggled = Signal(bool)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -58,9 +60,18 @@ class PreviewPanel(QWidget):
             "prepara os próximos 30 segundos em segundo plano. Desligue se o computador ficar "
             "lento; o vídeo exportado não muda."
         )
-        self.effects_box.toggled.connect(self.effects_toggled)
+        self.effects_box.toggled.connect(lambda _on: self._announce_effects())
         self.effects_box.hide()  # só com os players de efeitos ligados
         header.addWidget(self.effects_box)
+        self.framing_button = QPushButton("Enquadrar")
+        self.framing_button.setCheckable(True)
+        self.framing_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.framing_button.setToolTip(
+            "Mostra a gravação inteira e o resultado lado a lado, para escolher as partes que "
+            "aparecem. Cor e efeitos só aparecem com o vídeo pausado."
+        )
+        self.framing_button.toggled.connect(self._on_framing)
+        header.addWidget(self.framing_button)
         layout.addLayout(header)
 
         self.message_label = QLabel()
@@ -73,6 +84,8 @@ class PreviewPanel(QWidget):
         self.still_label.setStyleSheet("background: #000000;")
         self.still_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self.stack.addWidget(self.still_label)
+        self.framing = FramingStage()
+        self.stack.addWidget(self.framing)
         self._still: QPixmap | None = None
         self._photo_failed = False
         self._photo: QPixmap | None = None  # sem efeitos, até a imagem certa ficar pronta
@@ -181,7 +194,32 @@ class PreviewPanel(QWidget):
     def show_effects_status(self, text: str) -> None:
         self.effects_label.setText(text)
 
+    @property
+    def framing_shown(self) -> bool:
+        return self.framing_button.isChecked()
+
+    def show_framing(self, shown: bool) -> None:
+        self.framing_button.setChecked(shown)
+
+    def _on_framing(self, shown: bool) -> None:
+        if not shown:
+            self.framing.wide_button.setChecked(False)
+        self.effects_box.setEnabled(not shown)
+        self.effects_label.setVisible(not shown)
+        self._announce_effects()
+        self._refresh()
+        self.framing_toggled.emit(shown)
+
+    def _announce_effects(self) -> None:
+        """Enquadrando, os trechos com efeitos não aparecem: nada de prepará-los."""
+        self.effects_toggled.emit(self.effects_box.isChecked() and not self.framing_shown)
+
     def _refresh(self) -> None:
+        self.framing.set_exact(self._still)
+        if self.framing_shown:
+            self.stack.setCurrentWidget(self.framing)
+            self.caption_label.setText("" if self._still is not None else self._caption)
+            return
         # num vazio da timeline, um texto ou imagem por cima ainda aparece
         effects = self._effects and self._message in (None, NOTHING, AUDIO_ONLY, PHOTO)
         photo = self._message == PHOTO

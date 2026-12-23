@@ -13,6 +13,7 @@ from app.domain.media import MediaSource
 from app.domain.overlays import Overlay, OverlayKind
 from app.domain.timeline.adjustments import Keyframe
 from app.domain.timeline.effects import ClipEffect
+from app.domain.timeline.layout import Stack
 from app.domain.timeline.speed import Ramp, source_after
 
 
@@ -49,6 +50,7 @@ class VideoSegment:
     focus_x_keys: tuple[Keyframe, ...] = ()
     focus_y_keys: tuple[Keyframe, ...] = ()
     effects: tuple[ClipEffect, ...] = ()  # só os que mudam a imagem, em ordem
+    stack: Stack | None = None  # dois recortes empilhados, montados antes do zoom e do foco
 
     def source_after(self, seconds: Fraction) -> Fraction:
         """O instante do arquivo ``seconds`` de tela depois do começo do trecho."""

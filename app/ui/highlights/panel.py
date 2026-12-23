@@ -43,6 +43,7 @@ class HighlightsPanel(QWidget):
     show_requested = Signal(object)  # Highlight
     mark_requested = Signal(object)  # Highlight
     discard_requested = Signal(object)  # Highlight
+    current_changed = Signal(object)  # Highlight na linha escolhida, ou None
     models_requested = Signal()  # abrir "Modelos de IA"
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -86,15 +87,15 @@ class HighlightsPanel(QWidget):
         self.list.setWordWrap(True)
         self.list.setSpacing(2)
         self.list.itemActivated.connect(lambda item: self.show_requested.emit(self._of(item)))
-        self.list.currentItemChanged.connect(lambda *_: self._update_buttons())
+        self.list.currentItemChanged.connect(lambda *_: self._on_current())
         self.list.itemChanged.connect(lambda _item: self._update_buttons())
         layout.addWidget(self.list, 1)
 
         self.clip_button = QPushButton("Criar clipe com os marcados")
         self.clip_button.setObjectName("primary")
         self.clip_button.setToolTip(
-            "Põe os marcados no fim da timeline preenchendo a tela, gera as legendas da fala e "
-            "abre a exportação"
+            "Põe os marcados no fim da timeline com o enquadramento escolhido no preview, gera "
+            "as legendas da fala e abre a exportação"
         )
         self.clip_button.clicked.connect(lambda: self.clip_requested.emit(self.checked()))
         layout.addWidget(self.clip_button)
@@ -181,6 +182,11 @@ class HighlightsPanel(QWidget):
 
     def _of(self, item: QListWidgetItem) -> Highlight:
         return item.data(Qt.ItemDataRole.UserRole)
+
+    def _on_current(self) -> None:
+        self._update_buttons()
+        current = self.list.currentItem()
+        self.current_changed.emit(None if current is None else self._of(current))
 
     def _update_buttons(self) -> None:
         current = self.list.currentItem()

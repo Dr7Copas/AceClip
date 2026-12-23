@@ -26,7 +26,8 @@ def fill_canvas(
         clips = []
         for clip in track.clips:
             video = media[clip.media_id].info.video
-            if video is None or clip.zoom.animated:
+            # empilhado já cobre a tela, em qualquer formato
+            if video is None or clip.zoom.animated or clip.stack is not None:
                 clips.append(clip)
                 continue
             size = video.display_size

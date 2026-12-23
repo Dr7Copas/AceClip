@@ -4,7 +4,7 @@ import pytest
 
 VALID_DOCUMENT = {
     "format_name": "AceClip",
-    "format_version": 10,
+    "format_version": 11,
     "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
     "name": "Projeto",
     "created_at": "2026-12-05T12:00:00Z",

@@ -27,6 +27,7 @@ MAX_WIDTH = 320
 MAX_HEIGHT = 180
 STRIP_WIDTH = 160
 STRIP_HEIGHT = 90
+PICTURE_SIDE = 1280
 THUMBNAIL_TIMEOUT_SECONDS = 30.0
 _CACHE_VERSION = 1  # mudar se os argumentos de geração mudarem
 
@@ -50,6 +51,23 @@ class FFmpegThumbnailer:
         self, source: MediaSource, seconds: Fraction, check_cancelled: CancelCheck | None = None
     ) -> Path | None:
         """Um quadro pequeno no instante ``seconds`` (tira de miniaturas no clipe)."""
+        size = (STRIP_WIDTH, STRIP_HEIGHT)
+        return self._at(source, seconds, "tira", size, check_cancelled)
+
+    def picture(
+        self, source: MediaSource, seconds: Fraction, check_cancelled: CancelCheck | None = None
+    ) -> Path | None:
+        """Um quadro grande no instante ``seconds`` (tela de enquadramento)."""
+        return self._at(source, seconds, "grande", (PICTURE_SIDE, PICTURE_SIDE), check_cancelled)
+
+    def _at(
+        self,
+        source: MediaSource,
+        seconds: Fraction,
+        kind: str,
+        size: tuple[int, int],
+        check_cancelled: CancelCheck | None,
+    ) -> Path | None:
         if source.info.video is None:
             return None
         try:
@@ -57,14 +75,14 @@ class FFmpegThumbnailer:
         except OSError:
             return None
         seconds = Fraction(0) if source.info.is_photo else seconds  # um quadro só
-        target = self._folder / f"{_cache_key(source.path, stat, seconds, 'tira')}.jpg"
+        target = self._folder / f"{_cache_key(source.path, stat, seconds, kind)}.jpg"
         if _is_ready(target):
             return target
         try:
             self._folder.mkdir(parents=True, exist_ok=True)
         except OSError as error:
             raise ThumbnailError(f"Cache indisponível: {error.strerror or error}") from error
-        if self._extract(source, seconds, target, check_cancelled, STRIP_WIDTH, STRIP_HEIGHT):
+        if self._extract(source, seconds, target, check_cancelled, *size):
             return target
         raise ThumbnailError(f"Sem quadro em {float(seconds):.1f}s de {source.display_name}")
 

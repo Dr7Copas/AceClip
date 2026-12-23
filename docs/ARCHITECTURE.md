@@ -483,3 +483,10 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - `use_cases/nearest_cut.py` escolhe o corte do botão **Transições…**; as amostras e a edição são as mesmas do painel do clipe.
 - `Transcriber.align` (ver `AI_SYSTEM.md`) é chamado só por `CaptionGenerator`, depois da transcrição, e guarda o resultado por trecho em `cache/transcripts/*-tempos.json`. Se falhar, as legendas saem com os tempos de antes.
 - `resources/library` só tem sons e fontes; `LibraryKind.IMAGE` e `VIDEO` ficam para os arquivos do usuário.
+
+## Tela de enquadramento (Fase 9.23)
+- Domínio `timeline/layout.py` (puro): `Crop`, `Stack`, `Layout` e toda a geometria (mover, puxar canto, mudar a divisão, recorte ↔ zoom e foco). "Cheia" continua em `zoom`/`focus_*`; "Empilhado" é `Clip.stack`.
+- Comando `SetLayout` (um clipe ou todos da gravação; trilhas travadas ficam de fora) e `AddHighlights.layout`. Trocar os recortes de um clipe já empilhado mantém o zoom por cima; nos outros casos os keyframes de zoom saem, com aviso.
+- `ui/framing/`: `views.py` desenha e traduz o mouse, `stage.py` guarda o rascunho e avisa ao soltar, `controller.py` liga ao cursor e ao projeto. Sem clipes na timeline, mostra um quadro da gravação (`ThumbnailProvider.picture`) e guarda a escolha em memória, por gravação.
+- Imagem: os mesmos quadros do player (`set_picture_handler`, só o ativo da `VideoLane`), convertidos em outra thread (`feed.py`), uma de cada vez, pulando os atrasados. Medido com 1080p60 na máquina de desenvolvimento: 33 a 59 imagens por segundo, conforme o resto do computador. Pausado, o resultado é o quadro exato da exportação.
+- Com a tela aberta, os trechos com efeitos não são preparados.

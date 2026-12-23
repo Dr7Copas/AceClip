@@ -14,11 +14,24 @@ Documento JSON UTF-8 com extensão `.aceclip`. Campos obrigatórios: `format_nam
 - **Versão 7 (Etapa 6.4):** mais tipos de transição.
 - **Versão 8 (Etapa 6.5):** estilo das legendas.
 - **Versão 9 (Etapa 6.6, a da 1.0.0):** sobreposições e fontes do usuário.
-- **Versão 10 (Etapa 9.10, atual):** efeitos por clipe, transições novas, legendas animadas, vídeos por cima e fotos.
+- **Versão 10 (Etapa 9.10):** efeitos por clipe, transições novas, legendas animadas, vídeos por cima e fotos.
+- **Versão 11 (Etapa 9.23, atual):** enquadramento empilhado.
 
-## Versão 10 (atual)
+## Versão 11 (atual)
 
-Exemplo completo: `tests/fixtures/projects/v10_reference.aceclip`. **Pode ser ajustada até sair um instalador com ela**; depois disso, qualquer mudança é a versão 11. Acrescenta à v9 (todos obrigatórios):
+Exemplo completo: `tests/fixtures/projects/v11_reference.aceclip`. Acrescenta à v10, em cada clipe, `stack` (obrigatório): `null` ou `{"top", "bottom", "split"}`.
+
+- `top` e `bottom`: recortes `{"x", "y", "width", "height"}`, inteiros em décimos de milésimo da imagem já girada (10000 = a largura ou a altura inteira). Dentro da imagem, cada lado com pelo menos 400.
+- `split`: 150 a 850, milésimos da altura da tela para `top`.
+- Cada recorte cobre o seu lugar; se a proporção não bater (o formato do projeto mudou), a sobra é cortada, sem esticar.
+- Com `stack`, `zoom` e `focus_x`/`focus_y` valem sobre a tela já montada. Sem ele, "Cheia" é só zoom e foco, como nas versões anteriores.
+- Só em clipes de vídeo; a interface não oferece em fotos.
+
+Migração v10→v11: acrescenta `stack: null`; um v10 que já tenha o campo é recusado. O original é copiado para `<nome>.v10-backup.aceclip` antes de regravar. É versão nova, e não ajuste da v10, porque já há projetos v10 salvos por versões de desenvolvimento.
+
+## Versão 10 (antiga, só leitura)
+
+Exemplo completo: `tests/fixtures/projects/v10_reference.aceclip`. Acrescenta à v9 (todos obrigatórios):
 
 | Onde | Campo | Significado e limites | Neutro |
 |---|---|---|---|

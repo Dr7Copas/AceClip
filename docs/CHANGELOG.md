@@ -2,6 +2,17 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.23 (Tela de enquadramento, no estilo do editor de clipes da Twitch)
+- No Gameplay Clips, o preview mostra a **gravação inteira** à esquerda, com caixas no que aparece, e o **resultado em pé** à direita. Parado ou tocando.
+- **Cheia:** uma caixa; arraste para escolher a parte, puxe um canto para aproximar. **Empilhado:** duas caixas (a webcam em cima, o jogo embaixo); a alça entre as partes muda quanto cada uma ocupa. As caixas mantêm a proporção do lugar delas: nada estica, e elas não saem da gravação.
+- Dá para escolher **antes de criar o clipe**, até durante a análise: "Criar clipe com os marcados" usa a escolha. Clicar num destaque da lista mostra o momento dele. Sem mexer em nada, o clipe sai pelo centro, como antes.
+- Depois, a edição vale para **Todos os clipes** da gravação (marcado no Gameplay) ou só para o do cursor. Cada arraste é um Desfazer.
+- **Ampliar** esconde os painéis dos lados. O botão **Enquadrar** liga e desliga a tela em qualquer projeto; os projetos em pé já abrem com ela.
+- Zoom, tremida, efeitos, transições, velocidade e legendas funcionam por cima do empilhado.
+- **Formato do projeto: versão 11.** Projetos antigos abrem e são convertidos ao salvar, com uma cópia do original ao lado.
+- Conferido na exportação real, pela cor de cada parte: posição, divisão, zoom animado, velocidade, transição entre os dois modos e outro formato de tela.
+- Limites: cor, efeitos e legenda aparecem no resultado só com o vídeo pausado. Em Cheia, a aproximação vai até 400%, e numa gravação ultralarga (21:9) sobra uma faixa preta fina. Só dois recortes, sempre um em cima do outro. O lugar da webcam é lembrado até fechar o programa.
+
 ### Fase 9 — Etapa 9.22 (Ajustes do primeiro teste do usuário)
 - **Q agora divide** o clipe em dois no cursor, sem apagar nada (S e Ctrl+B continuam). "Apagar à esquerda" passou para **Shift+Q**; W segue apagando à direita. Quem trocou as teclas mantém as suas.
 - **Arrastar e soltar:** arquivos do Windows em qualquer lugar da janela (importa; um `.aceclip` abre), e arquivos, itens da aba Mídia e da Biblioteca direto na timeline, no ponto do mouse, com encaixe (Alt: sem encaixe). O que cairia em cima de outro clipe entra logo depois dele. Uma soltura, um Desfazer.

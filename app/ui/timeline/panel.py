@@ -82,6 +82,7 @@ class TimelinePanel(QWidget):
         self.zoom_out_button = QPushButton("−")
         self.zoom_in_button = QPushButton("+")
         self.position_label = QLabel()
+        self.position_label.setMinimumWidth(60)  # numa janela estreita, corta o texto
         self.position_label.setStyleSheet(MUTED_STYLE)
         self.hint_label = QLabel()
         self.hint_label.setStyleSheet(MUTED_STYLE)

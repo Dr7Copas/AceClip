@@ -14,6 +14,7 @@ from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
 from app.domain.timeline.adjustments import AnimatedValue, Transition, validate_speed
 from app.domain.timeline.effects import ClipEffect
+from app.domain.timeline.layout import Layout
 from app.domain.timeline.model import (
     Clip,
     Timeline,
@@ -315,6 +316,42 @@ def set_framing(
     values = {"zoom": AnimatedValue(zoom), "focus_x": AnimatedValue(focus_x),
               "focus_y": AnimatedValue(focus_y)}  # fmt: skip
     return _rebuild(timeline, {c.clip_id: replace(c, **values) for c in videos})
+
+
+def set_layout(
+    timeline: Timeline, clip_id: str, layout: Layout, everywhere: bool = False
+) -> Timeline:
+    """Cheia ou Empilhado no vídeo do grupo ou, com ``everywhere``, em todos os clipes da mesma
+    gravação (menos os de trilhas travadas).
+
+    Trocar os recortes de um clipe já empilhado mantém o zoom posto sobre a tela montada;
+    nos outros casos zoom e foco são substituídos, com os keyframes."""
+    videos = [c for c in timeline.group(clip_id) if c.kind is TrackKind.VIDEO]
+    if not videos:
+        raise TimelineError("Esse clipe não tem imagem")
+    if any(_track_of(timeline, c).locked for c in videos):
+        raise TimelineError(LOCKED)
+    if everywhere:
+        videos = [
+            clip
+            for track in timeline.tracks
+            if track.kind is TrackKind.VIDEO and not track.locked
+            for clip in track.clips
+            if clip.media_id == videos[0].media_id
+        ]
+    return _rebuild(timeline, {c.clip_id: with_layout(c, layout) for c in videos})
+
+
+def with_layout(clip: Clip, layout: Layout) -> Clip:
+    if clip.stack is not None and layout.stack is not None:
+        return replace(clip, stack=layout.stack)
+    return replace(
+        clip,
+        stack=layout.stack,
+        zoom=AnimatedValue(layout.zoom),
+        focus_x=AnimatedValue(layout.focus_x),
+        focus_y=AnimatedValue(layout.focus_y),
+    )
 
 
 def set_effects(

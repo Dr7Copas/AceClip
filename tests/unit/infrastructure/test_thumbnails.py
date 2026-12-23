@@ -137,3 +137,14 @@ def test_frame_at_uses_the_requested_instant_and_small_size(tmp_path, media_file
     assert args[args.index("-ss") + 1] == "3.000"
     assert "w=160:h=90" in args[args.index("-vf") + 1]
     assert provider.frame_at(source(media_file, video=False), Fraction(1)) is None
+
+
+def test_picture_is_large_and_kept_apart_from_the_strip(tmp_path, media_file):
+    runner = FakeFFmpeg()
+    provider = thumbnailer(tmp_path, runner)
+    item = source(media_file)
+    strip = provider.frame_at(item, Fraction(3))
+    large = provider.picture(item, Fraction(3))
+    assert large != strip and provider.picture(item, Fraction(3)) == large
+    assert len(runner.calls) == 2
+    assert "w=1280:h=1280" in runner.calls[1][runner.calls[1].index("-vf") + 1]

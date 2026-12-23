@@ -32,6 +32,9 @@ class FakePlayer:
     def set_error_handler(self, handler):
         self.error = handler
 
+    def set_picture_handler(self, handler):
+        self.picture_handler = handler
+
     def video_widget(self):
         self.widget = self.widget or QWidget()
         return self.widget

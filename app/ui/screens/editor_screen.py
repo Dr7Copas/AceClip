@@ -15,6 +15,8 @@ from app.ui.screens.inspector import Inspector
 from app.ui.screens.media_panel import MediaPanel
 from app.ui.timeline import TimelinePanel
 
+WIDE_TIMELINE = 200  # altura da timeline com o preview ampliado
+
 
 class EditorScreen(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -56,6 +58,8 @@ class EditorScreen(QWidget):
         splitter.addWidget(self.timeline_panel)
         splitter.setChildrenCollapsible(False)
         splitter.setSizes([440, 300])
+        self._rows = splitter
+        self._normal_sizes: list[int] = []  # como estava antes de ampliar o preview
         layout.addWidget(splitter, 1)
 
         self._project: AceClipProject | None = None
@@ -74,6 +78,17 @@ class EditorScreen(QWidget):
         self.path_label = inspector.path_label
         self.state_label = inspector.state_label
         self.note_label = inspector.note_label
+
+    def set_wide_preview(self, wide: bool) -> None:
+        """Só o preview em cima, para enquadrar com mais espaço."""
+        self.left_tabs.setVisible(not wide)
+        self.inspector.setVisible(not wide)
+        if wide:
+            self._normal_sizes = self._rows.sizes()
+            self._rows.setSizes([sum(self._normal_sizes) - WIDE_TIMELINE, WIDE_TIMELINE])
+        elif self._normal_sizes:
+            self._rows.setSizes(self._normal_sizes)
+            self._normal_sizes = []
 
     def set_export_unavailable(self, reason: str | None) -> None:
         self.inspector.set_export_unavailable(reason)

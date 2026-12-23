@@ -74,6 +74,7 @@ from app.ui.drops import DropController
 from app.ui.editing_actions import EditingActions
 from app.ui.effects.controller import connect_effects
 from app.ui.export_controller import ExportController
+from app.ui.framing.wiring import build_framing
 from app.ui.gameplay.wiring import build_gameplay_tools
 from app.ui.library import LibraryController
 from app.ui.library.folder_controller import connect_folder_import
@@ -279,6 +280,11 @@ class MainWindow(QMainWindow):
             )
         )
         self._connect_exact_frames(stills_folder)
+        self.framing = build_framing(
+            self.editor_screen, self.preview, self._preview_player, self.workspace,
+            thumbnails, self._thumbnail_runner, self.highlights,
+            lambda text: self.statusBar().showMessage(text, 15_000), self,
+        )  # fmt: skip
         self._create_status_bar()
         self._connect_effects(effects_folder, effects_lane, TaskRunner(effect_tasks or tasks, self))
         self._create_actions()
@@ -747,6 +753,7 @@ class MainWindow(QMainWindow):
                 media_list.setCurrentRow(row)
                 break
         self.editor_screen.left_tabs.setCurrentWidget(self.editor_screen.highlights_panel)
+        self.framing.start_gameplay()
 
     def change_format(self) -> bool:
         document = self.workspace.document
@@ -827,6 +834,7 @@ class MainWindow(QMainWindow):
             self.clip_visuals.reset()
             self.highlights.reset()
             self.captions.reset()
+            self.framing.document_changed()
             self.preview.clear()
             self._media_check_request += 1  # respostas do projeto anterior não valem mais
             self.editor_screen.timeline_panel.reset()

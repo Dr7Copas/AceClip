@@ -18,6 +18,7 @@ from app.application.use_cases import (
 )
 from app.domain.highlights import Highlight
 from app.domain.media import MediaSource
+from app.domain.timeline import Layout
 from app.ui.highlights.panel import HighlightsPanel
 from app.ui.tasks import TaskRunner
 from app.ui.timeline.widget import TimelineWidget
@@ -51,6 +52,7 @@ class HighlightsController(QObject):
         self._view = view
         self._results: dict[str, tuple[Highlight, ...]] = {}
         self._media_id: str | None = None
+        self._layout_for: Callable[[str], Layout | None] = lambda _media_id: None
         self._task: TaskHandle | None = None
         self._task_media: str | None = None
         panel.analyze_requested.connect(self.analyze)
@@ -65,6 +67,10 @@ class HighlightsController(QObject):
     @property
     def busy(self) -> bool:
         return self._task is not None
+
+    def use_layouts(self, layout_for: Callable[[str], Layout | None]) -> None:
+        """De onde vem o enquadramento escolhido para os clipes de uma gravação."""
+        self._layout_for = layout_for
 
     def select_media(self, media_id: str | None) -> None:
         self._media_id = media_id
@@ -146,7 +152,11 @@ class HighlightsController(QObject):
         if document is None or self._media_id is None or not highlights:
             return
         first_frame = document.project.timeline.duration
-        command = AddHighlights(self._media_id, tuple((h.start, h.end) for h in highlights))
+        command = AddHighlights(
+            self._media_id,
+            tuple((h.start, h.end) for h in highlights),
+            layout=self._layout_for(self._media_id),
+        )
         if self._workspace.run_timeline(command):
             self._view.set_playhead(first_frame)
             self.panel.set_status(f"{len(highlights)} destaque(s) no fim da timeline.")
@@ -159,7 +169,9 @@ class HighlightsController(QObject):
             return
         first_frame = document.project.timeline.duration
         media_id = self._media_id
-        if self._workspace.run_timeline(gameplay_clips.clip_command(media_id, highlights)):
+        if self._workspace.run_timeline(
+            gameplay_clips.clip_command(media_id, highlights, self._layout_for(media_id))
+        ):
             self._view.set_playhead(first_frame)
             self.panel.set_status(f"Clipe com {len(highlights)} destaque(s) no fim da timeline.")
             self.refresh()

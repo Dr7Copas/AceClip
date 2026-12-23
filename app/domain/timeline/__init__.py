@@ -20,6 +20,7 @@ from app.domain.timeline.adjustments import (
 )
 from app.domain.timeline.canvas import cover_clips, fill_canvas
 from app.domain.timeline.effects import ClipEffect, EffectKind
+from app.domain.timeline.layout import Crop, Layout, Stack
 from app.domain.timeline.model import (
     Clip,
     Timeline,
@@ -40,6 +41,7 @@ from app.domain.timeline.operations import (
     set_effects,
     set_fades,
     set_framing,
+    set_layout,
     set_ramp,
     set_speed,
     set_track_flags,
@@ -48,6 +50,7 @@ from app.domain.timeline.operations import (
     split_clip,
     trim_end,
     trim_start,
+    with_layout,
 )
 from app.domain.timeline.speed import Ramp, SpeedPoint
 
@@ -65,12 +68,15 @@ __all__ = [
     "AnimatedValue",
     "Clip",
     "ClipEffect",
+    "Crop",
     "Direction",
     "EffectKind",
     "Interpolation",
     "Keyframe",
+    "Layout",
     "Ramp",
     "SpeedPoint",
+    "Stack",
     "Timeline",
     "TimelineError",
     "Track",
@@ -91,6 +97,7 @@ __all__ = [
     "set_effects",
     "set_fades",
     "set_framing",
+    "set_layout",
     "set_ramp",
     "set_speed",
     "set_track_flags",
@@ -101,4 +108,5 @@ __all__ = [
     "trim_start",
     "validate_against_media",
     "validate_speed",
+    "with_layout",
 ]

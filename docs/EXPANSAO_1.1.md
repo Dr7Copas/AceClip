@@ -103,6 +103,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | 9.20 ✅ | Sugestões pelo conteúdo: transição conforme o movimento, palavras de ênfase, momentos de impacto; relatório final |
 | 9.21 ✅ | Rampas de velocidade: modelos, curva editável, som sem mudar o tom |
 | 9.22 ✅ | Ajustes do primeiro teste do usuário (ver `CHANGELOG.md`); as imagens e animações de efeito saíram da Biblioteca |
+| 9.23 ✅ | Tela de enquadramento no estilo da Twitch: Cheia ou Empilhado, com caixas arrastáveis; formato v11 |
 
 ### Decidido pelo usuário
 - **Sincronização com a música volta como botão opcional** (2026-12-22): marcar as batidas de uma música e, por escolha, encaixar cortes, zoom e sons nelas (etapa 9.19). O Music Edits, a montagem automática e os modelos prontos continuam fora. O código antigo de análise está no Git antes de `fad41da`.

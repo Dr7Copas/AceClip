@@ -17,11 +17,13 @@ from app.domain.timeline import (
     AnimatedValue,
     Clip,
     ClipEffect,
+    Crop,
     Direction,
     EffectKind,
     Interpolation,
     Keyframe,
     SpeedPoint,
+    Stack,
     Timeline,
     Track,
     TrackKind,
@@ -31,7 +33,8 @@ from app.domain.timeline import (
 from app.infrastructure.project_files.file_refs import file_ref, relative_path, resolve_file
 from app.infrastructure.project_files.schema_v2 import FractionV2
 from app.infrastructure.project_files.schema_v3 import AnimatedValueV3
-from app.infrastructure.project_files.schema_v10 import MediaV10, TimelineV10, TransitionV10
+from app.infrastructure.project_files.schema_v10 import MediaV10, TransitionV10
+from app.infrastructure.project_files.schema_v11 import CropV11, StackV11, TimelineV11
 
 
 def media_to_document(source: MediaSource, base_dir: Path | None) -> dict[str, Any]:
@@ -160,7 +163,25 @@ def _clip_to_document(clip: Clip, base_dir: Path | None) -> dict[str, Any]:
         "speed_ramp": [
             {"time": _fraction(point.time), "percent": point.percent} for point in clip.ramp
         ],
+        "stack": _stack_to_document(clip.stack),
     }
+
+
+def _stack_to_document(stack: Stack | None) -> dict[str, Any] | None:
+    if stack is None:
+        return None
+
+    def crop(value: Crop) -> dict[str, int]:
+        return {"x": value.x, "y": value.y, "width": value.width, "height": value.height}
+
+    return {"top": crop(stack.top), "bottom": crop(stack.bottom), "split": stack.split}
+
+
+def _to_stack(value: StackV11 | None) -> Stack | None:
+    def crop(part: CropV11) -> Crop:
+        return Crop(part.x, part.y, part.width, part.height)
+
+    return None if value is None else Stack(crop(value.top), crop(value.bottom), value.split)
 
 
 def _animated_to_document(value: AnimatedValue) -> dict[str, Any]:
@@ -173,7 +194,7 @@ def _animated_to_document(value: AnimatedValue) -> dict[str, Any]:
     }
 
 
-def document_to_timeline(document: TimelineV10, base_dir: Path | None) -> Timeline:
+def document_to_timeline(document: TimelineV11, base_dir: Path | None) -> Timeline:
     tracks = []
     for track in document.tracks:
         kind = TrackKind(track.kind)
@@ -208,6 +229,7 @@ def document_to_timeline(document: TimelineV10, base_dir: Path | None) -> Timeli
                     )
                     for e in c.effects
                 ),
+                stack=_to_stack(c.stack),
             )
             for c in track.clips
         )

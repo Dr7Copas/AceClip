@@ -248,6 +248,8 @@ def _loud(project, levels, plan: MotionPlan) -> list[tuple[int, bool]]:
 
 
 def _size(project: AceClipProject, clip: Clip) -> tuple[int, int] | None:
+    if clip.stack is not None:  # o zoom vale sobre a tela já montada
+        return project.resolution.width, project.resolution.height
     video = project.media_by_id[clip.media_id].info.video
     return video.display_size if video is not None else None
 

@@ -19,6 +19,15 @@ class ThumbnailProvider(Protocol):
         ``thumbnail``: None sem vídeo ou arquivo; ``ThumbnailError`` se falhar."""
         ...
 
+    def picture(
+        self,
+        source: MediaSource,
+        seconds: Fraction,
+        check_cancelled: Callable[[], None] | None = None,
+    ) -> Path | None:
+        """Quadro grande no instante ``seconds`` (tela de enquadramento). Como ``frame_at``."""
+        ...
+
     def thumbnail(
         self, source: MediaSource, check_cancelled: Callable[[], None] | None = None
     ) -> Path | None:

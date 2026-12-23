@@ -10,6 +10,7 @@ import subprocess
 import pytest
 from PySide6.QtCore import Qt
 from tests.integration.test_captions_render_real import gray_frames, lit
+from tests.integration.test_framing_real import color_name, rgb_at
 from tests.integration.test_transcription_real import FALA, binaries, speech
 
 from app.application.ports import CloseDecision
@@ -38,7 +39,8 @@ def test_start_screen_card_makes_a_real_vertical_clip(
             [str(binaries.ffmpeg), "-v", "error", "-y",
              "-f", "lavfi", "-i", "color=black:s=640x360:r=30:d=20",
              "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=5", "-i", str(wav),
-             "-filter_complex", "[1][2]concat=n=2:v=0:a=1,apad[a]", "-map", "0:v",
+             "-filter_complex", "[1][2]concat=n=2:v=0:a=1,apad[a];"
+             "[0]drawbox=x=0:y=0:w=200:h=120:color=blue:t=fill[v]", "-map", "[v]",
              "-map", "[a]", "-t", "20", "-c:v", "libx264", "-pix_fmt", "yuv420p",
              "-c:a", "aac", str(recording)],
             check=True, capture_output=True, timeout=120,
@@ -64,6 +66,7 @@ def test_start_screen_card_makes_a_real_vertical_clip(
         window.start_screen.gameplay_button.click()
         panel = window.editor_screen.highlights_panel
         qtbot.waitUntil(lambda: panel.list.count() > 0, timeout=WAIT_MS)
+        window.framing.stage.stack_button.click()  # webcam (azul) em cima, jogo embaixo
         panel.list.item(0).setCheckState(Qt.CheckState.Checked)
         panel.clip_button.click()
         qtbot.waitUntil(lambda: output.is_file() and window._export_task is None,
@@ -72,6 +75,9 @@ def test_start_screen_card_makes_a_real_vertical_clip(
         assert prompts.suggested_export_paths == [tmp_path / "Minha live - clipe.mp4"]
         project = window.workspace.document.project
         assert project.captions
+        assert next(project.timeline.clips()).stack is not None
+        assert color_name(rgb_at(binaries, output, 5, 536, 300)) == "azul"
+        assert color_name(rgb_at(binaries, output, 5, 536, 900)) == "preto"
         probe = json.loads(subprocess.run(
             [str(binaries.ffprobe), "-v", "error", "-of", "json", "-show_streams", str(output)],
             check=True, capture_output=True, timeout=60,

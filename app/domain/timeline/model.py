@@ -32,6 +32,7 @@ from app.domain.timeline.adjustments import (
     validate_speed,
 )
 from app.domain.timeline.effects import ClipEffect, checked_effects
+from app.domain.timeline.layout import Stack
 from app.domain.timeline.speed import (
     Ramp,
     checked_ramp,
@@ -74,6 +75,8 @@ class Clip:
     fade_out: int = field(default=0, kw_only=True)
     transition_out: Transition | None = field(default=None, kw_only=True)  # só vídeo
     effects: tuple[ClipEffect, ...] = field(default=(), kw_only=True)  # só vídeo, em ordem
+    # dois recortes, um em cima do outro; zoom e foco valem sobre a tela já montada
+    stack: Stack | None = field(default=None, kw_only=True)  # só vídeo
 
     def __post_init__(self) -> None:
         for field_name in ("clip_id", "media_id"):
@@ -119,12 +122,15 @@ class Clip:
             or self.transition_out is not None
             or self.framed
             or self.effects
+            or self.stack is not None
         ):
             raise TimelineError(
                 "Cor, enquadramento, transição e efeitos são ajustes de clipe de vídeo"
             )
         if self.transition_out is not None and not isinstance(self.transition_out, Transition):
             raise TimelineError("Transição inválida")
+        if self.stack is not None and not isinstance(self.stack, Stack):
+            raise TimelineError("Enquadramento empilhado inválido")
 
     @property
     def end(self) -> int:

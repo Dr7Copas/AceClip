@@ -201,6 +201,7 @@ def clip_segment(
         focus_x_keys=clip.focus_x.keyframes,
         focus_y_keys=clip.focus_y.keyframes,
         effects=tuple(effect for effect in clip.effects if effect.visible),
+        stack=clip.stack,
     )
 
 
@@ -278,6 +279,7 @@ def looks_different(segment: VideoSegment, size: Resolution) -> bool:
         bool(segment.brightness or segment.contrast or segment.saturation)
         or bool(segment.brightness_keys or segment.contrast_keys or segment.saturation_keys)
         or segment.framed
+        or segment.stack is not None
         or bool(segment.effects)
         or bool(segment.ramp)  # o player só acompanha a velocidade aos saltos
         or width * size.height != height * size.width

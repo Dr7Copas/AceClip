@@ -12,6 +12,7 @@ from app.domain.highlights import Highlight
 from app.domain.media import MediaSource
 from app.domain.preferences import path_key
 from app.domain.project import MAX_NAME_LENGTH, AceClipProject, Resolution
+from app.domain.timeline import Layout
 
 GAMEPLAY_RESOLUTION = Resolution(1080, 1920)  # vertical, para Shorts, Reels e TikTok
 CLIP_SUFFIX = " - clipe"
@@ -28,9 +29,13 @@ def recording_in(project: AceClipProject, recording: Path) -> MediaSource | None
     return next((s for s in project.media if path_key(s.path) == wanted), None)
 
 
-def clip_command(media_id: str, highlights: list[Highlight]) -> AddHighlights:
-    """Os destaques escolhidos, em ordem, cobrindo a tela (sem bordas pretas)."""
-    return AddHighlights(media_id, tuple((h.start, h.end) for h in highlights), fill=True)
+def clip_command(
+    media_id: str, highlights: list[Highlight], layout: Layout | None = None
+) -> AddHighlights:
+    """Os destaques escolhidos, em ordem, com o enquadramento escolhido na tela do preview ou,
+    sem nenhum, cobrindo a tela pelo centro (sem bordas pretas)."""
+    ranges = tuple((h.start, h.end) for h in highlights)
+    return AddHighlights(media_id, ranges, fill=True, layout=layout)
 
 
 def clip_output(source: MediaSource) -> Path:

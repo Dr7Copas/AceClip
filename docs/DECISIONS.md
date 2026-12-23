@@ -181,3 +181,6 @@
 - **Q divide; apagar à esquerda em Shift+Q** (2026-12-23, Etapa 9.22): pedido do usuário no primeiro teste. W ficou como estava, porque só a Q foi citada.
 - **Ouvir de novo com começos diferentes, não VAD** (2026-12-23, Etapa 9.22): o VAD do filtro é 30 a 100× mais lento e pediria outro modelo. Só os trechos duvidosos usados na timeline são refeitos, e só para legendas: os Destaques não mudam.
 - **Soltar em cima de um clipe põe depois dele** (2026-12-23, Etapa 9.22): recusar obrigaria a mirar no quadro exato, e abrir espaço empurraria o que o usuário já montou.
+- **O preview vira a tela de enquadramento, não uma janela à parte** (2026-12-23, Etapa 9.23): o usuário pediu para mudar o preview, e assim dá para tocar, pular entre os clipes e enquadrar no mesmo lugar.
+- **Empilhado montado antes do zoom, num campo próprio** (2026-12-23, Etapa 9.23): duas trilhas de vídeo com o mesmo arquivo dobrariam a edição (cortar, mover e mudar a velocidade em par) e não cortam a imagem.
+- **Recorte guardado como retângulo, não zoom e foco** (2026-12-23, Etapa 9.23): uma webcam pequena passaria do limite de 400% de zoom.

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Protocol
 
 from PySide6.QtCore import QObject, QUrl
-from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
+from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoFrame
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWidgets import QWidget
 
@@ -19,6 +19,9 @@ _READY = (
     QMediaPlayer.MediaStatus.BufferedMedia,
     QMediaPlayer.MediaStatus.EndOfMedia,
 )
+
+
+PictureHandler = Callable[[QVideoFrame], None]
 
 
 class PreviewPlayer(Protocol):
@@ -46,6 +49,8 @@ class PreviewPlayer(Protocol):
 
     def set_error_handler(self, handler: Callable[[str], None]) -> None: ...
 
+    def set_picture_handler(self, handler: PictureHandler | None) -> None: ...
+
 
 class QtPreviewPlayer(QObject):
     def __init__(self, parent: QObject | None = None, *, video: bool = True) -> None:
@@ -60,6 +65,7 @@ class QtPreviewPlayer(QObject):
         self._player.mediaStatusChanged.connect(self._on_status)
         self._player.errorOccurred.connect(self._on_error)
         self._error_handler: Callable[[str], None] = lambda _detail: None
+        self._picture_handler: PictureHandler | None = None
         self._pending_seek: int | None = None
         self._track: int | None = None
 
@@ -113,6 +119,24 @@ class QtPreviewPlayer(QObject):
 
     def set_error_handler(self, handler: Callable[[str], None]) -> None:
         self._error_handler = handler
+
+    def set_picture_handler(self, handler: PictureHandler | None) -> None:
+        """Quem também quer os quadros (a tela de enquadramento). Recebe na hora o que já está
+        na tela, porque parado não chega outro."""
+        if self._widget is None:
+            return
+        sink = self._widget.videoSink()
+        if self._picture_handler is None and handler is not None:
+            sink.videoFrameChanged.connect(self._on_picture)
+        elif self._picture_handler is not None and handler is None:
+            sink.videoFrameChanged.disconnect(self._on_picture)
+        self._picture_handler = handler
+        if handler is not None:
+            self._on_picture(sink.videoFrame())
+
+    def _on_picture(self, frame: QVideoFrame) -> None:
+        if self._picture_handler is not None and frame.isValid():
+            self._picture_handler(frame)
 
     def source(self) -> str:
         return self._player.source().toString()

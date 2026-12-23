@@ -77,7 +77,7 @@ def test_captions_cover_only_the_chosen_ranges(prompts, prober):
 def test_clip_is_suggested_next_to_the_recording(prompts, prober):
     source = vertical_workspace(prompts, prober).document.project.media[0]
     assert gameplay_clips.clip_output(source) == Path(r"C:\m\Minha Live  02 - clipe.mp4")
-    assert gameplay_clips.project_name_for(Path(r"C:\m\   .mp4")) == "Gameplay"
+    assert gameplay_clips.project_name_for(Path(r"C:\m\   .mp4")) == "Clipe vertical"
     assert gameplay_clips.unavailable_reason(None, "Sem modelo.") == "Sem modelo."
     assert gameplay_clips.unavailable_reason("Sem FFmpeg.", "Sem modelo.") == "Sem FFmpeg."
     assert gameplay_clips.unavailable_reason(None, None) is None

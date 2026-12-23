@@ -2,6 +2,8 @@
 
 ## Não lançado
 
+- **Gameplay Clips** agora se chama **Modo vertical (Twitch, TikTok, Shorts)** na tela inicial. Só o nome mudou; os textos abaixo e o código ainda usam o antigo.
+
 ### Fase 9 — Etapa 9.25 (Mais transições: de 15 para 43)
 - 28 transições novas. A janela **Ver amostras…** mostra todas separadas em grupos, com rolagem; a lista do painel do clipe segue a mesma ordem:
   - **Básicas:** Preto e branco, Granulado.

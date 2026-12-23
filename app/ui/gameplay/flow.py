@@ -1,4 +1,4 @@
-"""Fluxo Gameplay Clips: tela inicial → gravação → análise → escolha → clipe → exportação.
+"""Modo vertical (antes "Gameplay Clips"): tela inicial → gravação → análise → escolha → exportação.
 
 Só encadeia o que o editor já faz (as regras ficam em ``use_cases.gameplay_clips``). Cada
 passo confere se o projeto ainda é o mesmo: trocar de projeto no meio encerra o fluxo.
@@ -76,7 +76,7 @@ class GameplayFlow(QObject):
             source = gameplay_clips.recording_in(document.project, recording)
             if source is not None and source.info.is_photo:  # "Todos os arquivos" deixa escolher
                 self._prompts.show_error(
-                    "Gameplay Clips", f"{source.display_name} é uma foto: escolha um vídeo."
+                    "Modo vertical", f"{source.display_name} é uma foto: escolha um vídeo."
                 )
             elif source is not None:  # se a leitura falhou, o erro já foi mostrado
                 self._open_highlights(source.media_id)

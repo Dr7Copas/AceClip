@@ -1,4 +1,4 @@
-"""Tela inicial: Projeto de vídeo (editor livre), Gameplay Clips, abrir projeto e
+"""Tela inicial: Projeto de vídeo (editor livre), Modo vertical, abrir projeto e
 projetos recentes.
 
 Só exibe e emite sinais; quem carrega a lista e decide o que fazer é a ``MainWindow``.
@@ -28,7 +28,7 @@ class StartScreen(QWidget):
     recent_activated = Signal(object)  # RecentProjectEntry
     recent_remove_requested = Signal(object)  # RecentProjectEntry
     clear_recent_requested = Signal()
-    gameplay_requested = Signal()  # começar o fluxo Gameplay Clips
+    gameplay_requested = Signal()  # começar o Modo vertical ("gameplay" no código)
     models_requested = Signal()  # instalar o modelo de transcrição
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -116,7 +116,7 @@ class StartScreen(QWidget):
 
     def _gameplay_card(self) -> QWidget:
         card, box, self.gameplay_reason = self._card(
-            "Gameplay Clips",
+            "Modo vertical (Twitch, TikTok, Shorts)",
             "De uma gravação longa a um clipe vertical: o AceClip transcreve a fala e sugere os "
             "momentos com reação; você escolhe, e o clipe sai preenchendo a tela 9:16, com "
             "legendas, pronto para exportar.",

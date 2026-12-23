@@ -1,4 +1,4 @@
-"""Fluxo Gameplay Clips: de uma gravação longa a um clipe vertical pronto para exportar.
+"""Modo vertical (antes "Gameplay Clips"): de uma gravação longa a um clipe pronto para exportar.
 
 As etapas são as do editor (projeto, importação, destaques, legendas, exportação); aqui
 ficam as regras do fluxo, e a interface só as encadeia.
@@ -19,8 +19,8 @@ CLIP_SUFFIX = " - clipe"
 
 
 def project_name_for(recording: Path) -> str:
-    name = " ".join(recording.stem.split()) or "Gameplay"
-    return name[:MAX_NAME_LENGTH].rstrip() or "Gameplay"
+    name = " ".join(recording.stem.split()) or "Clipe vertical"
+    return name[:MAX_NAME_LENGTH].rstrip() or "Clipe vertical"
 
 
 def recording_in(project: AceClipProject, recording: Path) -> MediaSource | None:

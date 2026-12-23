@@ -3,7 +3,7 @@
 ## Não lançado
 
 ### Fase 9 — Etapa 9.25 (Mais transições: de 15 para 43)
-- 28 transições novas, em grupos no painel do clipe e na janela de amostras (que agora rola):
+- 28 transições novas. A janela **Ver amostras…** mostra todas separadas em grupos, com rolagem; a lista do painel do clipe segue a mesma ordem:
   - **Básicas:** Preto e branco, Granulado.
   - **Movimento:** Cobrir, Revelar, Zoom rápido, Tremida, Virar, Espremer, Partir ao meio.
   - **Cortinas:** Limpar suave, Diagonal, Ponteiro, Portas abrindo, Portas fechando, Persiana, Vento.

@@ -67,7 +67,7 @@ Se um dia faltar fogo ou explosão realista, o que procurar é vídeo com **tran
 ### Coleções
 | Pedido | | Situação |
 |---|---|---|
-| VFX | 🟡 | Feitos: tremida, glitch, VHS, desfoque, vinheta, tabela de cores e vídeo por cima. **Só como imagem parada:** fumaça, chama, raio, magia, partículas, clarão de tiro, anel de luz e um reflexo de lente. **Só em pixel art:** explosão, impacto, linhas de velocidade e fogo em movimento. **Faltam** os realistas em movimento, sangue, HUD, queima de filme, ondas de choque que distorcem a imagem e vazamento de luz como efeito (há a transição de luz): dependem de vídeos do usuário |
+| VFX | ✅ | Feitos: tremida, glitch, VHS, desfoque, vinheta, tabela de cores e vídeo por cima. **Só como imagem parada:** fumaça, chama, raio, magia, partículas, clarão de tiro, anel de luz e um reflexo de lente. **Só em pixel art:** explosão, impacto, linhas de velocidade e fogo em movimento. Os que faltavam (realistas em movimento, sangue, HUD, ondas de choque, vazamento de luz) saíram do plano por decisão do usuário em 2026-12-23; um vídeo assim ainda pode ser posto por cima do clipe |
 | SFX | ✅ | 522 sons mais 7 gerados pelo app. Pouco ambiente (3) e combate (10) |
 | Transições | ✅ | 43 tipos, com líquida, formas por máscara e queima de filme. A de velocidade é imitada pelo Zoom rápido; não acelera os clipes |
 | Legendas | 🟡 | 6 animações e 11 modelos. **Faltam** glitch na letra, animação de saída, tipografia livre e modelos com nome de podcast ou cinema (há Discreta e Mínima). O estilo vale para o projeto inteiro |

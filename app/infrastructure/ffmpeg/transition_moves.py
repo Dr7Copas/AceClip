@@ -93,7 +93,7 @@ def _film_burn(label, direction, frames, rate, size) -> str:
         f"(0.5+0.25*sin(5*X/W+2.2*sin(4*Y/H+3*{now})+1)"
         f"+0.25*sin(6*Y/H+2*sin(5*X/W-4*{now})+4*{now}))"
     )
-    heat = f"clip(2*pow(sin(PI*{now}),1.3)-{noise},0,1)"
+    heat = f"clip(1.5*pow(sin(PI*{now}),1.3)-{noise},0,1)"
     mix = max(1, round(frames * 0.3))
     start = (frames - mix) // 2
     return (

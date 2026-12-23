@@ -68,7 +68,8 @@ class PreviewPanel(QWidget):
         self.framing_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.framing_button.setToolTip(
             "Mostra a gravação inteira e o resultado lado a lado, para escolher as partes que "
-            "aparecem. Cor e efeitos só aparecem com o vídeo pausado."
+            "aparecem. Efeitos, legendas e transições só aparecem no resultado com o vídeo "
+            "pausado; desligue para vê-los tocando."
         )
         self.framing_button.toggled.connect(self._on_framing)
         header.addWidget(self.framing_button)

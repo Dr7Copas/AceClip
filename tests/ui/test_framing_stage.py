@@ -199,3 +199,51 @@ def test_a_wide_project_opens_with_the_common_preview(make_window, prompts):
     assert window.editor_screen.preview_panel.framing_shown
     assert "aba Mídia" in window.framing.stage.message.text()
     assert not window.framing.stage.everywhere_box.isChecked()
+
+
+def test_clicking_a_highlight_asks_for_its_moment(qtbot, make_window, prompts, tmp_path):
+    asked = []
+
+    class Pictures:
+        def picture(self, _source, seconds, _check_cancelled=None):
+            asked.append(seconds)
+
+    window = make_window(SpeakingFinder(found=(hl(2, 8, 90), hl(40, 46, 70))))
+    window.framing._thumbnails = Pictures()
+    (tmp_path / "Minha live.mp4").write_bytes(b"x")
+    start(qtbot, window, prompts, tmp_path / "Minha live.mp4")
+    rows = window.editor_screen.highlights_panel.list
+    for row in (1, 0):
+        rows.setCurrentRow(row)
+        peak = rows.item(row).data(Qt.ItemDataRole.UserRole).peak
+        qtbot.waitUntil(lambda peak=peak: asked and asked[-1] == peak, timeout=WAIT_MS)
+    assert asked[-1] != asked[-2]
+
+
+def test_add_to_the_timeline_uses_the_choice(window):
+    stage = window.framing.stage
+    stage.stack_button.click()
+    window.highlights.add([hl(2, 8, 90), hl(40, 46, 70)])
+    assert [clip.stack for clip in videos(window)] == [stage.layout_shown.stack] * 2
+    assert stage.layout_shown.stack is not None
+
+
+def test_add_in_a_wide_project_changes_nothing(qtbot, make_window, tmp_path):
+    window = make_window(SpeakingFinder())
+    window.workspace.new_project("Vídeo", FrameRate.FPS_30, Resolution.FULL_HD)
+    (tmp_path / "live.mp4").write_bytes(b"x")
+    window.import_paths([tmp_path / "live.mp4"])
+    qtbot.waitUntil(lambda: len(window.workspace.document.project.media) == 1, timeout=WAIT_MS)
+    media = window.workspace.document.project.media[0]
+    window.highlights.select_media(media.media_id)
+    window.highlights.add([hl(2, 8, 90)])
+    (clip,) = videos(window)
+    assert (clip.stack, clip.zoom.base, clip.focus_x.base) == (None, 100, 500)
+
+
+def test_opening_the_highlights_brings_the_side_panels_back(window):
+    window.framing.stage.wide_button.click()
+    assert window.editor_screen.left_tabs.isHidden()
+    window._open_highlights(window.workspace.document.project.media[0].media_id)
+    assert not window.editor_screen.left_tabs.isHidden()
+    assert not window.framing.stage.wide_button.isChecked()

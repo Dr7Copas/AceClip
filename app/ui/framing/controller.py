@@ -82,6 +82,7 @@ class FramingController(QObject):
     def start_gameplay(self) -> None:
         """Gameplay Clips: a webcam fica no mesmo lugar a gravação toda."""
         self.stage.everywhere_box.setChecked(True)
+        self.stage.wide_button.setChecked(False)  # a lista de destaques precisa aparecer
         self._panel.show_framing(True)
         self.refresh()
 

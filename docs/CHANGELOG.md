@@ -11,7 +11,7 @@
 - Zoom, tremida, efeitos, transições, velocidade e legendas funcionam por cima do empilhado.
 - **Formato do projeto: versão 11.** Projetos antigos abrem e são convertidos ao salvar, com uma cópia do original ao lado.
 - Conferido na exportação real, pela cor de cada parte: posição, divisão, zoom animado, velocidade, transição entre os dois modos e outro formato de tela.
-- Limites: cor, efeitos e legenda aparecem no resultado só com o vídeo pausado. Em Cheia, a aproximação vai até 400%, e numa gravação ultralarga (21:9) sobra uma faixa preta fina. Só dois recortes, sempre um em cima do outro. O lugar da webcam é lembrado até fechar o programa.
+- Limites: com o vídeo tocando, o resultado mostra só o enquadramento. Cor, efeitos, fades, transições, legendas, imagens e vídeos por cima e o zoom sobre um clipe empilhado aparecem ao pausar; para vê-los tocando, desligue **Enquadrar** (os projetos em pé abrem com ele ligado). Em Cheia, a aproximação vai até 400%, e numa gravação ultralarga (21:9) sobra uma faixa preta fina. Só dois recortes, sempre um em cima do outro. O lugar da webcam é lembrado até fechar o programa.
 
 ### Fase 9 — Etapa 9.22 (Ajustes do primeiro teste do usuário)
 - **Q agora divide** o clipe em dois no cursor, sem apagar nada (S e Ctrl+B continuam). "Apagar à esquerda" passou para **Shift+Q**; W segue apagando à direita. Quem trocou as teclas mantém as suas.

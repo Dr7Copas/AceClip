@@ -102,13 +102,13 @@ Todas são botões, com escolha do usuário e um só Desfazer.
 
 ## 6. Testes
 
-Suíte completa em 2026-12-23, sobre o código final: **2.261 testes passaram, nenhum falhou, 3 foram pulados** (depois dos últimos ajustes, repetidos os de regras, interface e rampa).
+Suíte completa em 2026-12-23, sobre o código final: **2.266 testes passaram, nenhum falhou, 3 foram pulados** (um teste de regras foi atualizado depois, e esse grupo repetido).
 
 | Grupo | Resultado |
 |---|---|
 | Regras e formatos | 1.683 passaram |
 | Interface | 334 passaram |
-| Com FFmpeg de verdade (importar, exportar, legendas, transições, sons, preview, Gameplay) | 244 passaram, 3 pulados |
+| Com FFmpeg de verdade (importar, exportar, legendas, transições, sons, preview, Gameplay) | 249 passaram, 3 pulados |
 
 Os três pulados dependem do que ainda não existe na 1.1.0: dois do executável gerado e um do instalador.
 

@@ -15,6 +15,7 @@ MAX_BLOCKS = 100
 CROSS = Fraction(1, 50)
 WARM_UP = Fraction(3, 20)  # de tela: o atempo começa fora do ritmo
 EARLY = Fraction(39, 2000)  # segundos do arquivo que o atempo adianta (medido)
+EARLY_TWICE = Fraction(51, 2000)  # o mesmo abaixo de 0,5x, com duas passagens (medido)
 LEAD_IN = Fraction(1, 5)  # segundos do arquivo a ler antes do trecho, quando existem
 _SLOT = 9  # variável das expressões do FFmpeg
 
@@ -80,7 +81,7 @@ def tempo_early(speed: Fraction) -> Fraction:
     if speed == 1:
         return Fraction(0)
     if speed < Fraction(1, 2):
-        return (EARLY * 2 + EARLY) / (speed * 2)
+        return EARLY_TWICE / speed
     return EARLY / speed
 
 

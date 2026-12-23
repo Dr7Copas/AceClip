@@ -213,10 +213,13 @@ def test_speed_reads_more_source_and_keeps_exact_output():
     inputs, built, _ = build_graph(RenderPlan(FrameRate.FPS_30, 640, 360, 60, video, audio))
 
     assert inputs[0][inputs[0].index("-t") + 1] == "5.000000"  # 2 s na tela = 4 s + margem
-    assert inputs[1][inputs[1].index("-t") + 1] == "5.000000"
+    # o som começa 0,2 s antes, para compensar o adiantamento do atempo
+    assert inputs[1][inputs[1].index("-ss") + 1] == "1.800000"
+    assert inputs[1][inputs[1].index("-t") + 1] == "5.200000"
     assert "setpts=(PTS-STARTPTS)*1/2,fps=30/1" in built
-    assert "atrim=end_sample=192000," in built  # 4 s do arquivo
-    assert "atempo=2.000000,apad,atrim=end_sample=96000" in built  # exatamente 2 s
+    assert "atrim=end_sample=201600," in built  # 4,2 s do arquivo
+    assert "atempo=2.000000,atrim=start_sample=4332," in built  # (0,1 - 0,00975) s
+    assert "apad,atrim=end_sample=96000" in built  # exatamente 2 s
 
 
 @pytest.mark.parametrize(

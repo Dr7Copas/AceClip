@@ -12,6 +12,7 @@ from tests.integration.test_render_real import binaries, export, lavfi, make, pr
 from app.application.commands.timeline import (
     AddMediaToTimeline,
     SetAnimation,
+    SetSpeed,
     SetTransition,
     SplitClip,
     execute,
@@ -286,3 +287,29 @@ def test_a_transition_on_ramped_clips_uses_the_curve_past_the_cut(binaries, sour
             clip = first if number < first.end else second
             side = clip.source_at(Fraction(number), rate) * 30
             assert abs(gap(frames[number], side)) <= 5.5, number
+
+
+@pytest.mark.parametrize(
+    "speed", [Fraction(1, 4), Fraction(2, 5), Fraction(1, 2), Fraction(3, 4), Fraction(2)]
+)
+def test_a_fixed_speed_keeps_the_sound_in_place_even_after_a_cut(binaries, source, tmp_path, speed):
+    project = project_with(binaries, [(source, SECONDS * 30)], rate=FrameRate.FPS_30,
+                           resolution=Resolution(320, 180))  # fmt: skip
+    execute(project, SetSpeed(project.timeline.tracks[0].clips[0].clip_id, speed))
+    middle = project.timeline.duration // 2 + 7
+    execute(project, SplitClip(project.timeline.tracks[0].clips[0].clip_id, middle))
+    total = project.timeline.duration
+    samples = sound(binaries, export(binaries, project, tmp_path / "f.mp4"))
+    assert abs(len(samples) / 48000 - total / 30) < 0.05
+    late = []
+    for half in range(1, 2 * SECONDS):
+        place = Fraction(half, 2) / speed
+        if place > Fraction(total, 30) - Fraction(1, 5):
+            continue
+        start = round(place * 48000)
+        window = samples[start - 7200 : start + 7200]
+        loud = next((n for n, v in enumerate(window) if abs(v) > 6000), None)
+        assert loud is not None, half
+        late.append((loud - 7200) / 48)
+    assert len(late) > 10
+    assert abs(sum(late) / len(late)) < 15 and max(map(abs, late)) < 45, late

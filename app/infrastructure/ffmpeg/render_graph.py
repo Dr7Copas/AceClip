@@ -35,6 +35,7 @@ from app.infrastructure.ffmpeg.ramp_graph import (
     SOURCE_TIME,
     audio_chain,
     picture_time,
+    tempo_early,
     with_source_time,
 )
 from app.infrastructure.ffmpeg.render_parts import overlapping
@@ -378,11 +379,20 @@ def _tempo(speed: Fraction) -> str:
     return "".join(f"atempo={float(step):.6f}," for step in steps)
 
 
+def _on_time(speed: Fraction, lead_in: Fraction) -> str:
+    """Tira a leitura antecipada e o adiantamento do ``atempo``."""
+    skip = _samples(lead_in / speed - tempo_early(speed))
+    if skip < 0:  # começo do arquivo: não há som antes para ler
+        return f"adelay=delays={-skip}S:all=1,"
+    return f"atrim=start_sample={skip},asetpts=PTS-STARTPTS,"
+
+
 def _audio_chain(piece: AudioPiece, add_input: Callable, window_start: int = 0) -> str:
     """``window_start``: amostra (absoluta) em que começa a janela; um pedaço que começa
     antes dela é cortado no começo em vez de atrasado."""
     source_length = piece.source_length
-    lead_in = min(piece.source_start, LEAD_IN) if piece.ramp else Fraction(0)
+    changed = piece.speed != 1 or bool(piece.ramp)
+    lead_in = min(piece.source_start, LEAD_IN) if changed else Fraction(0)
     index = add_input(piece.media.path, piece.source_start - lead_in, source_length + lead_in)
     delay = _samples(piece.timeline_start) - window_start
     cut = ""
@@ -413,8 +423,7 @@ def _audio_chain(piece: AudioPiece, add_input: Callable, window_start: int = 0) 
             lead_in,
         )
     else:
-        paced = _tempo(piece.speed)
-    changed = piece.speed != 1 or piece.ramp
+        paced = _tempo(piece.speed) + (_on_time(piece.speed, lead_in) if changed else "")
     exact = f"apad,atrim=end_sample={_samples(piece.duration)}," if changed else ""
     return (
         f"[{index}:{piece.stream_index}]"

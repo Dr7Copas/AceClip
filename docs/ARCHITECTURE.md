@@ -184,7 +184,7 @@ Ver `RENDER_ENGINE.md`. Na abertura, uma tarefa testa de verdade o codificador (
 
 ## Velocidade (implementada na Fase 3.6)
 - Constante, de 0,25× a 4× (painel do clipe). `set_speed` mantém o início e o trecho usado: duração = trecho ÷ velocidade, limitada pelo próximo clipe e pelo fim da mídia; vale para o grupo vinculado, encurta fades e remove transições ligadas. Um passo de desfazer.
-- Exportação: `setpts` antes do `fps` no vídeo; `atempo` (encadeado abaixo de 0,5) no áudio, mantendo o tom, com a contagem de amostras completada e cortada no tamanho da timeline.
+- Exportação: `setpts` antes do `fps` no vídeo; `atempo` (encadeado abaixo de 0,5) no áudio, mantendo o tom, com a contagem de amostras completada e cortada no tamanho da timeline. O `atempo` adianta o som em cerca de 20 ms do arquivo (25 ms abaixo de 0,5x); a leitura começa até 0,2 s antes e o excesso é cortado (`tempo_early`, 9.21).
 - Preview: `setPlaybackRate` com compensação de tom quando disponível. O clipe na timeline mostra a velocidade. Medido em gravação 1080p HEVC de taxa variável: de 0,25× a 4× sem reposicionamentos. A roda do mouse sobre um controle do painel sem foco rola o painel em vez de alterar o clipe.
 
 ## Rampa de velocidade (Fase 9.21)

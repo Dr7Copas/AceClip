@@ -11,7 +11,7 @@
 - Conferido na exportação real, quadro a quadro, também em partes, com cortes no meio, no preview e no quadro pausado. O som ficou a até 40 ms do lugar, sem atraso acumulado nem buracos nos cortes.
 - Limites: ao tocar no preview, o som acompanha em pequenos degraus e pode ficar até cerca de 0,16 s fora da imagem (a exportação não tem isso). Em trechos muito rápidos, sons de poucos milésimos podem sumir, como já acontecia em 4x fixo. Tons puros e longos podem oscilar um pouco de volume nas mudanças de ritmo. A câmera lenta repete quadros: grave em 60 fps para ficar lisa. Mudar a rampa tira as transições ligadas ao clipe. Fotos não têm rampa, e os presets não a guardam. Projetos da versão 10 salvos em versões de desenvolvimento antes desta etapa não abrem (nenhum instalador saiu com ela).
 - Ao testar com a 1.0.0 ainda instalada: as duas usam os mesmos dados. Se a 1.0.0 alterar a Biblioteca, ela regrava a lista sem os vídeos, favoritos e licenças postos pela versão nova.
-- Visto de passagem, **não corrigido**: na velocidade **fixa**, o som exportado sai um pouco adiantado (cerca de 40 ms em 0,5x e 100 ms em 0,25x). Já era assim na 1.0.0.
+- **Corrigido na velocidade fixa:** o som exportado saía adiantado (em média 27 ms em 0,75x, 39 ms em 0,5x e 100 ms em 0,25x), desde a 1.0.0. Agora a média fica a menos de 15 ms do lugar, também depois de um corte. Projetos antigos ganham a correção ao exportar de novo.
 
 ### Fase 9 — Etapa 9.20 (Sugestões e relatório final)
 - Botão **Sugestões…** na timeline, com três tipos. Cada um mostra uma lista com o motivo; você marca o que quer, vê antes e aplica num só Desfazer. Nada entra sozinho.

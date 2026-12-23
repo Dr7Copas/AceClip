@@ -45,7 +45,7 @@ from app.ui.style import HEADING_STYLE, MUTED_STYLE
 
 VALUE_WIDTH = 46  # cabe "200%", "vários" e "-100"
 SCROLLBAR_GAP = 12  # para a barra de rolagem não cobrir os valores
-EXPORT_HINT = "Exporte em MP4 com o botão Exportar. Placa de vídeo ou processador: em Configurações."
+EXPORT_HINT = "Exporte em MP4 com o botão Exportar. Placa de vídeo ou processador: Configurações."
 
 
 class _WheelGuard(QObject):

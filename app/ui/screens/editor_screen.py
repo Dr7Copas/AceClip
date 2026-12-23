@@ -37,7 +37,7 @@ class EditorScreen(QWidget):
         self.preview_panel = PreviewPanel()
         self.inspector = Inspector()
         self.timeline_panel = TimelinePanel()
-        self.left_tabs.setMinimumWidth(250)
+        self.left_tabs.setMinimumWidth(316)  # cabem os quatro botões da aba Legendas
         self.preview_panel.setMinimumWidth(320)
         self.inspector.setMinimumWidth(220)
 

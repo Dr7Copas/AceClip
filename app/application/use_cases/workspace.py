@@ -7,6 +7,7 @@ Cancelar. Falhas são mostradas via ``UserPrompts.show_error`` e os métodos dev
 """
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from app.application.commands.timeline import TimelineCommand, execute
@@ -317,6 +318,16 @@ class Workspace:
         return self._edit(
             "editar legenda",
             lambda project: project.update_caption(edit_text(_caption(project, caption_id), text)),
+            "Legendas",
+        )
+
+    def set_caption_emphasis(self, caption_id: str, emphasis: tuple[int, ...]) -> bool:
+        """Palavras em destaque de uma legenda, pela posição no texto."""
+        return self._edit(
+            "destacar palavras",
+            lambda project: project.update_caption(
+                replace(_caption(project, caption_id), emphasis=emphasis)
+            ),
             "Legendas",
         )
 

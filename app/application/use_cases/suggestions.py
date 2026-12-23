@@ -1,19 +1,23 @@
-"""Sugestões pelo conteúdo: transição conforme o movimento da imagem em cada corte, e zoom com
-tremida nos momentos de impacto (som muito acima do normal, mais forte se a imagem também muda).
+"""Sugestões pelo conteúdo: transição conforme o movimento da imagem em cada corte, zoom com
+tremida nos momentos de impacto (som muito acima do normal, mais forte se a imagem também muda)
+e uma palavra de destaque por legenda.
 
 São contas simples sobre som e imagem, não entendimento da cena: tudo passa pela lista em que o
 usuário escolhe antes de aplicar."""
 
 import itertools
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from app.application.ports import PEAKS_PER_SECOND
+from app.application.ports import PEAKS_PER_SECOND, FrameReader
+from app.application.use_cases.captions import placed_captions
 from app.application.use_cases.silence_cut import LevelKey, on_timeline
+from app.domain.captions import Caption, EmphasisSuggestion, suggest_emphasis
 from app.domain.motion import MotionSettings, loud_events
-from app.domain.movement import RATE, Movement, movement, sudden_change
+from app.domain.movement import RATE, Movement, PictureMotion, measure
 from app.domain.project import AceClipProject
+from app.domain.silence import LEVEL_RANGE_DB
 from app.domain.timeline import Clip, Direction, Transition, TransitionKind
 from app.domain.timeline.track_transitions import CutTransitions, set_cut_transitions
 
@@ -32,9 +36,10 @@ class FrameWindow:
     start_ms: int
     length_ms: int
     rate_milli: int
+    direction: bool = True  # procurar também para onde a imagem corre
 
 
-Frames = Mapping[FrameWindow, Sequence[bytes]]
+Measured = Mapping[FrameWindow, PictureMotion]
 
 
 class CutReason(StrEnum):
@@ -74,6 +79,26 @@ class Impact:
         return str(self.frame)
 
 
+def look(
+    reader: FrameReader,
+    project: AceClipProject,
+    windows: Sequence[FrameWindow],
+    check_cancelled: Callable[[], None] = lambda: None,
+    on_progress: Callable[[float], None] = lambda _done: None,
+) -> dict[FrameWindow, PictureMotion]:
+    """Lê e mede cada trecho. Bloqueia: chamar em background. Levanta ``ThumbnailError``."""
+    sources = project.media_by_id
+    measured = {}
+    for number, w in enumerate(windows, 1):
+        frames = reader.read(
+            sources[w.media_id], w.start_ms / 1000, w.length_ms / 1000, w.rate_milli / 1000,
+            check_cancelled,
+        )  # fmt: skip
+        measured[w] = measure(frames, w.direction)
+        on_progress(number / len(windows))
+    return measured
+
+
 def cut_windows(project: AceClipProject, track_id: str) -> tuple[FrameWindow, ...]:
     """O que ler para sugerir transições nessa trilha."""
     windows = []
@@ -83,17 +108,12 @@ def cut_windows(project: AceClipProject, track_id: str) -> tuple[FrameWindow, ..
     return tuple(dict.fromkeys(windows))
 
 
-def suggest_transitions(project: AceClipProject, track_id: str, frames: Frames) -> CutSuggestions:
+def suggest_transitions(
+    project: AceClipProject, track_id: str, measured: Measured
+) -> CutSuggestions:
     found = []
     cuts = _cuts(project, track_id)
     unclear = continuous = 0
-    known: dict[FrameWindow, Movement | None] = {}
-
-    def seen(window: FrameWindow) -> Movement | None:
-        if window not in known:
-            known[window] = movement(frames[window])
-        return known[window]
-
     for left, right in cuts:
         if _continues(project, left, right):
             continuous += 1
@@ -101,7 +121,8 @@ def suggest_transitions(project: AceClipProject, track_id: str, frames: Frames) 
         if not _moves(project, left, right):
             unclear += 1
             continue
-        before, after = seen(_ending(project, left)), seen(_starting(project, right))
+        before = measured[_ending(project, left)].movement
+        after = measured[_starting(project, right)].movement
         chosen = _choose(before, after)
         if chosen is None:
             unclear += 1
@@ -173,7 +194,8 @@ def impact_window(project: AceClipProject, track_id: str, frame: int) -> FrameWi
     if clip is None or _still(project, clip):
         return None
     reach = round(AROUND_SECONDS * project.frame_rate.as_float())
-    return _window(project, clip, max(clip.start, frame - reach), min(clip.end, frame + reach))
+    window = _window(project, clip, max(clip.start, frame - reach), min(clip.end, frame + reach))
+    return replace(window, direction=False)
 
 
 def find_impacts(
@@ -181,12 +203,12 @@ def find_impacts(
     track_id: str,
     moments: Sequence[tuple[int, float]],
     above_db: int,
-    frames: Frames,
+    measured: Measured,
 ) -> tuple[Impact, ...]:
     result = []
     for frame, above in moments:
         window = impact_window(project, track_id, frame)
-        visual = window is not None and sudden_change(frames[window])
+        visual = window is not None and measured[window].sudden
         result.append(Impact(frame, round(above, 1), visual or above >= above_db + STRONG_DB,
                              visual))  # fmt: skip
     return tuple(result)
@@ -200,7 +222,64 @@ def impact_motion(impact: Impact, force: int) -> MotionSettings:
     return MotionSettings(max(1, min(100, round(12 * force / 100))), 0, 400)
 
 
+@dataclass(frozen=True)
+class WordSuggestion:
+    caption: Caption
+    start: int  # quadros da timeline
+    end: int
+    found: EmphasisSuggestion
+
+
+@dataclass(frozen=True)
+class WordSuggestions:
+    found: tuple[WordSuggestion, ...]
+    captions: int  # na timeline
+    marked: int  # já têm palavra marcada: ficam como estão
+
+
+def suggest_words(
+    project: AceClipProject, levels: Mapping[LevelKey, bytes], sound_track_id: str | None
+) -> WordSuggestions:
+    """Uma palavra por legenda da timeline. O volume da fala só conta onde a legenda tem o
+    tempo de cada palavra."""
+    streams = {c.media_id: c.stream_index for c in _clips(project, sound_track_id or "")}
+    seen: set[str] = set()
+    found, marked = [], 0
+    for placed in placed_captions(project):
+        caption = placed.caption
+        if caption.caption_id in seen:
+            continue
+        seen.add(caption.caption_id)
+        if caption.emphasis:
+            marked += 1
+            continue
+        heard = levels.get((caption.media_id, streams.get(caption.media_id, -1)))
+        suggestion = suggest_emphasis(caption, _loudness(caption, heard) if heard else None)
+        if suggestion is not None:
+            found.append(WordSuggestion(caption, placed.start, placed.end, suggestion))
+    return WordSuggestions(tuple(found), len(seen), marked)
+
+
+def with_words(
+    captions: Sequence[Caption], chosen: Collection[WordSuggestion]
+) -> tuple[Caption, ...]:
+    marks = {item.caption.caption_id: (item.found.index,) for item in chosen}
+    return tuple(
+        replace(c, emphasis=marks[c.caption_id]) if c.caption_id in marks else c for c in captions
+    )
+
+
 # --- interno ---
+def _loudness(caption: Caption, levels: bytes) -> list[float]:
+    """dB de cada palavra: o trecho mais alto dela."""
+    result = []
+    for word in caption.words:
+        first = word.start_ms * PEAKS_PER_SECOND // 1000
+        part = levels[first : max(first + 1, word.end_ms * PEAKS_PER_SECOND // 1000)]
+        result.append((max(part, default=0) / 255 - 1) * LEVEL_RANGE_DB)
+    return result
+
+
 def _choose(before: Movement | None, after: Movement | None) -> tuple[CutReason, Movement] | None:
     if before is not None and after is not None:
         if before.direction is not after.direction:

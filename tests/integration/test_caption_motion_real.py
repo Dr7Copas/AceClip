@@ -1,6 +1,7 @@
 """Legendas animadas gravadas pelo libass: o mesmo quadro na exportação, no trecho do preview e
 no quadro pausado, com a legenda atravessando divisas; quebra de linha e empilhamento firmes."""
 
+from dataclasses import replace
 from fractions import Fraction
 
 import pytest
@@ -22,7 +23,7 @@ from app.domain.captions import (
     CaptionWord,
     new_caption_id,
 )
-from app.domain.export.plan import CaptionCue, RenderPlan, VideoSegment
+from app.domain.export.plan import CaptionCue, CueWord, RenderPlan, VideoSegment
 from app.domain.project import AceClipProject, FrameRate, Resolution
 from app.infrastructure.ffmpeg import FFmpegRenderer, FFprobeMediaProber
 
@@ -206,3 +207,19 @@ def test_the_dialog_sample_moves(binaries, make, tmp_path):
     count = sample_pictures(plan)
     strip = ExportService(renderer(binaries)).strip(plan, count, tmp_path / "amostras")
     assert strip.is_file() and build_render_plan(project).captions
+
+
+@pytest.mark.parametrize("position", list(CaptionPosition))
+def test_a_marked_word_elsewhere_does_not_move_the_other_boxes(binaries, tmp_path, position):
+    """Com uma palavra marcada, a caixa e as letras são desenhadas em separado. Quem não tem
+    marca precisa sair igual, porque cada parte da exportação só conhece as suas legendas."""
+    first, second = CaptionCue(0, 10, "Uma legenda sem marca"), CaptionCue(0, 10, "ao mesmo tempo")
+    spoken = replace(first, words=tuple(
+        CueWord(3 * n, 3 * n + 3, w) for n, w in enumerate(first.text.split())))  # fmt: skip
+    marked = CaptionCue(15, 25, "outra com marca", emphasis=(0,))
+    style = {"background": CaptionBackground.BOX, "position": position}
+    for cues in ([first], [spoken], [first, second]):
+        alone = drawn(binaries, tmp_path, cues, 30, **style)
+        together = drawn(binaries, tmp_path, [*cues, marked], 30, **style)
+        assert max(alone[5]) > 60
+        assert difference(alone[5], together[5]) < 0.05

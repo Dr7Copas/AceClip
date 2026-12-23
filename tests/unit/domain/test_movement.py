@@ -60,6 +60,11 @@ def test_scoreboard_and_black_bars_do_not_hide_the_movement():
     assert movement(pan(0, -2, bars=20)).direction is Direction.UP
 
 
+def test_diagonal_and_perspective_still_have_a_main_direction():
+    assert movement(pan(-4, 1)).direction is Direction.LEFT
+    assert movement(pan(-0.5, -1.5, hud=True)).direction is Direction.UP
+
+
 def test_no_movement_when_there_is_none_or_it_is_not_the_whole_picture():
     assert movement(pan(0, 0)) is None
     assert movement(pan(0.3, 0)) is None  # devagar demais

@@ -579,6 +579,9 @@
           "end_ms": 21100,
           "text": "jogada!"
         }
+      ],
+      "emphasis": [
+        1
       ]
     },
     {
@@ -587,7 +590,8 @@
       "start_ms": 21500,
       "end_ms": 23250,
       "text": "Vamos nessa —\n2º round",
-      "words": []
+      "words": [],
+      "emphasis": []
     }
   ],
   "beat_corrections": [
@@ -623,7 +627,8 @@
     "offset_y": -10,
     "spacing": 5,
     "glow": "#00E5FF",
-    "shadow": 40
+    "shadow": 40,
+    "emphasis": "#00E676"
   },
   "overlays": [
     {

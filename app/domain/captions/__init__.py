@@ -1,6 +1,7 @@
 """Legendas do projeto (presas ao tempo da gravação) e onde aparecem na timeline."""
 
 from app.domain.captions.build import CaptionParams, captions_from_transcript, edit_text, retime
+from app.domain.captions.emphasis import EmphasisReason, EmphasisSuggestion, suggest_emphasis
 from app.domain.captions.model import (
     MAX_TEXT_LENGTH,
     Caption,
@@ -38,6 +39,8 @@ __all__ = [
     "CaptionSize",
     "CaptionStyle",
     "CaptionWord",
+    "EmphasisReason",
+    "EmphasisSuggestion",
     "PlacedCaption",
     "PlacedWord",
     "captions_from_transcript",
@@ -46,5 +49,6 @@ __all__ = [
     "new_caption_id",
     "retime",
     "sorted_captions",
+    "suggest_emphasis",
     "validate_caption_text",
 ]

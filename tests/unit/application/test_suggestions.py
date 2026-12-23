@@ -27,6 +27,7 @@ from app.domain.media import (
     MediaSource,
     VideoStreamInfo,
 )
+from app.domain.movement import measure
 from app.domain.project import AceClipProject, FrameRate
 from app.domain.timeline import (
     Clip,
@@ -84,7 +85,7 @@ def answers(project, *moves):
     """Um movimento por janela, na ordem dos cortes."""
     windows = cut_windows(project, V)
     assert len(windows) == len(moves)
-    return dict(zip(windows, moves, strict=True))
+    return {w: measure(m) for w, m in zip(windows, moves, strict=True)}
 
 
 STILL = pan(0, 0)
@@ -188,11 +189,11 @@ def test_strength_comes_from_the_sound_and_the_picture(noisy):
     moments = loud_impacts(project, levels, V, A, 8, 500)
     assert [frame for frame, _db in moments] == [60, 120]
     assert moments[0][1] == pytest.approx(10, abs=0.5) and moments[1][1] > 20
-    calm = {impact_window(project, V, f): STILL for f, _db in moments}
+    calm = {impact_window(project, V, f): measure(STILL) for f, _db in moments}
     weak, strong = find_impacts(project, V, moments, 8, calm)
     assert (weak.strong, strong.strong) == (False, True)
     flash = [*STILL[:6], bytes([250]) * len(STILL[0]), *STILL[7:]]
-    calm[impact_window(project, V, 60)] = flash
+    calm[impact_window(project, V, 60)] = measure(flash)
     assert find_impacts(project, V, moments, 8, calm)[0] == Impact(60, 10.0, True, True)
 
 

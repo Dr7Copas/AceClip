@@ -144,6 +144,10 @@ class CaptionStyleDialog(QDialog):
         self.position_combo = _combo(POSITIONS)
         self.color_combo = _combo(TEXT_COLORS)
         self.highlight_combo = _combo(HIGHLIGHTS)
+        self.emphasis_combo = _combo([c for c in HIGHLIGHTS if c[1] is not None])
+        self.emphasis_combo.setToolTip(
+            "Cor das palavras que você marcar na aba Legendas ou em Sugestões…"
+        )
         self.background_combo = _combo(BACKGROUNDS)
         self.uppercase_check = QCheckBox("Tudo em maiúsculas")
         note = QLabel(FONT_NOTE)
@@ -166,7 +170,8 @@ class CaptionStyleDialog(QDialog):
         for title, control in (
             ("Fonte", self.font_combo), ("Tamanho", self.size_combo),
             ("Posição", self.position_combo), ("Cor do texto", self.color_combo),
-            ("Palavra falada", self.highlight_combo), ("Fundo", self.background_combo),
+            ("Palavra falada", self.highlight_combo),
+            ("Palavras marcadas", self.emphasis_combo), ("Fundo", self.background_combo),
         ):  # fmt: skip
             form.addRow(title, control)
         form.addRow(self.uppercase_check)
@@ -195,7 +200,7 @@ class CaptionStyleDialog(QDialog):
     def _field_combos(self) -> tuple[QComboBox, ...]:
         return (
             self.font_combo, self.size_combo, self.position_combo, self.color_combo,
-            self.highlight_combo, self.background_combo,
+            self.highlight_combo, self.emphasis_combo, self.background_combo,
         )  # fmt: skip
 
     def show_style(self, style: CaptionStyle) -> None:
@@ -207,6 +212,7 @@ class CaptionStyleDialog(QDialog):
         select_data(self.position_combo, style.position)
         select_data(self.color_combo, style.text_color, lambda v: f"Outra ({v})")
         select_data(self.highlight_combo, style.highlight, lambda v: f"Outra ({v})")
+        select_data(self.emphasis_combo, style.emphasis, lambda v: f"Outra ({v})")
         select_data(self.background_combo, style.background)
         self.uppercase_check.setChecked(style.uppercase)
         self.motion.show_style(style)
@@ -222,6 +228,7 @@ class CaptionStyleDialog(QDialog):
             position=CaptionPosition(self.position_combo.currentData()),
             text_color=self.color_combo.currentData(),
             highlight=self.highlight_combo.currentData(),
+            emphasis=self.emphasis_combo.currentData(),
             background=CaptionBackground(self.background_combo.currentData()),
             uppercase=self.uppercase_check.isChecked(),
             font_path=path,

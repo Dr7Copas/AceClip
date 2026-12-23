@@ -16,6 +16,7 @@ from app.domain.errors import DomainValidationError
 CAPTION_FONTS = ("Anton", "Impact", "Arial Black", "Segoe UI Black", "Bahnschrift")
 DEFAULT_FONT = "Anton"
 GOLD = "#F2A81D"
+RED = "#FF3D3D"
 SCALE_RANGE = (50, 200)  # % sobre ``size``
 OFFSET_RANGE = (-50, 50)  # % da altura da tela sobre ``position`` (positivo desce)
 SPACING_RANGE = (-10, 50)  # % da altura da letra, entre as letras
@@ -74,6 +75,7 @@ class CaptionStyle:
     spacing: int = 0
     glow: str | None = None  # brilho de neon em volta das letras; None = sem brilho
     shadow: int | None = None  # %; None = a sombra de cada ``background``, como até a v9
+    emphasis: str = RED  # cor das palavras marcadas em ``Caption.emphasis``
 
     def __post_init__(self) -> None:
         if self.font_path is None:
@@ -94,6 +96,7 @@ class CaptionStyle:
             if not isinstance(getattr(self, name), kind):
                 raise DomainValidationError(f"Valor inválido em {name}: {getattr(self, name)!r}")
         object.__setattr__(self, "text_color", _color(self.text_color))
+        object.__setattr__(self, "emphasis", _color(self.emphasis))
         if self.highlight is not None:
             object.__setattr__(self, "highlight", _color(self.highlight))
         if not isinstance(self.uppercase, bool):

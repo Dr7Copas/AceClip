@@ -3,7 +3,7 @@
 from collections.abc import Callable, Iterable
 
 from app.application.ports import WaveformProvider
-from app.application.task_manager import TaskContext, TaskHandle
+from app.application.task_manager import TaskContext, TaskHandle, TaskProgress
 from app.application.use_cases.silence_cut import LevelKey
 from app.domain.media import ThumbnailError
 from app.domain.project import AceClipProject
@@ -26,7 +26,12 @@ class BackgroundCache:
     def busy(self) -> bool:
         return self._task is not None
 
-    def run(self, work: Callable[[TaskContext], dict], finished: Callable[[str | None], None]):
+    def run(
+        self,
+        work: Callable[[TaskContext], dict],
+        finished: Callable[[str | None], None],
+        progressed: Callable[[float], None] | None = None,
+    ) -> None:
         """``finished`` recebe a mensagem de erro, ou ``None`` para refazer a conta (também se
         a janela foi fechada e reaberta durante a leitura)."""
         session = self._session
@@ -46,8 +51,12 @@ class BackgroundCache:
             if session != self._session:
                 finished(None)
 
+        def moved(progress: TaskProgress) -> None:
+            if progressed and progress.fraction is not None and session == self._session:
+                progressed(progress.fraction)
+
         self._task = self._runner.run_with_context(
-            self._title, work, done, failed, on_cancel=cancelled
+            self._title, work, done, failed, on_cancel=cancelled, on_progress=moved
         )
 
     def reset(self) -> None:

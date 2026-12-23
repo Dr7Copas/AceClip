@@ -32,6 +32,8 @@ Exemplo completo: `tests/fixtures/projects/v10_reference.aceclip`. **Pode ser aj
 | | `spacing` | −10 a 50, % da altura da letra, entre as letras | 0 |
 | | `glow` | `#RRGGBB` do brilho de neon, ou `null` | `null` |
 | | `shadow` | 0 a 100, ou `null` = a sombra que cada `background` já tinha | `null` |
+| | `emphasis` | `#RRGGBB` das palavras marcadas | `#FF3D3D` |
+| `captions[]` | `emphasis` | posições, a partir de 0, das palavras marcadas em `text` separado por espaços | `[]` |
 | sobreposição | `kind` | aceita também `video` | |
 | sobreposição (`video`) | `media_id` | mídia do projeto, com vídeo (não pode ser removida enquanto usada) | `null` |
 | | `source_in` | fração, em segundos do arquivo, antes do fim dele | 0 |

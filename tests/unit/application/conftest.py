@@ -33,6 +33,7 @@ VALID_DOCUMENT = {
         "spacing": 0,
         "glow": None,
         "shadow": None,
+        "emphasis": "#FF3D3D",
     },
     "overlays": [],
 }

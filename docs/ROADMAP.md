@@ -53,6 +53,8 @@
   - 9.15 presets `.acepreset` ✅.
   - 9.16 importar pastas na Biblioteca ✅.
   - 9.19 batidas da música por botão: linhas na timeline, encaixe dos cortes, zoom e sons ✅.
+  - 9.20 sugestões (transições pelo movimento, zoom nos impactos, palavras de destaque) e relatório final ✅ (`docs/RELATORIO_1.1.md`).
+  - **Abertas:** 9.8 (instalador 1.1.0) e 9.18 (`.prfpset`, se houver arquivos do usuário).
   - **Plano:** Bloco A, automações sem mudar o formato (9.8 instalador 1.1.0). Bloco B, preview dos efeitos e formato v10 (9.10 a 9.14: transições, legendas animadas, efeitos, fotos como clipes). Bloco C, presets `.acepreset` e biblioteca (9.15 a 9.20).
   - 9.17 (antecipada, com a busca, os filtros e os favoritos da 9.16) biblioteca com 522 sons e 7 fontes de licença permissiva ✅ (`docs/ASSETS_FONTES.md`). Depois entraram 66 imagens transparentes da Brackeys ✅ (paradas). Com a 9.13, mais 11 animações em pixel art ✅.
   - A sincronização com batidas voltou só como botão opcional (decisão do usuário, 2026-12-22), sem o Music Edits nem modelos prontos.

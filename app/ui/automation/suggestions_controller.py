@@ -1,6 +1,7 @@
 """Liga a janela "Sugestões" às contas do projeto e à leitura do som e da imagem."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
 
 from app.application.ports import FrameReader, WaveformProvider
 from app.application.task_manager import TaskContext
@@ -11,16 +12,21 @@ from app.application.use_cases.suggestions import (
     CutSuggestions,
     FrameWindow,
     Impact,
+    WordSuggestion,
     apply_transitions,
     cut_windows,
     find_impacts,
     impact_motion,
     impact_window,
+    look,
     loud_impacts,
     suggest_transitions,
+    suggest_words,
+    with_words,
 )
 from app.application.use_cases.voice_mix import mix_tracks
-from app.domain.project import AceClipProject
+from app.domain.captions import EmphasisReason
+from app.domain.project import AceClipProject, ProjectState
 from app.domain.timeline import Direction, TransitionKind
 from app.domain.timing import frames_to_seconds
 from app.ui.automation.controller import TimelineAutomation, clip_count
@@ -35,7 +41,7 @@ from app.ui.formatting import format_clock
 TITLE = "Sugestões"
 NO_VIDEO = "Coloque um vídeo na timeline antes."
 UNAVAILABLE = "Leitura da imagem indisponível (o FFmpeg não foi encontrado)."
-LOOKING = "Olhando a imagem… (só os trechos perto de cada momento)"
+LOOKING = "Olhando a imagem perto de cada momento… ({} trechos, cerca de 1 segundo cada)"
 _NAMES = {TransitionKind.WHIP: "Chicote", TransitionKind.SLIDE: "Deslizar"}
 _WAYS = {
     Direction.LEFT: "a esquerda",
@@ -48,6 +54,19 @@ _REASONS = {
     CutReason.ENDING: "a imagem corre para esse lado antes do corte",
     CutReason.STARTING: "a imagem corre para esse lado depois do corte",
 }
+
+
+_WHY = {
+    EmphasisReason.NUMBER: "número",
+    EmphasisReason.SHOUT: "exclamação",
+    EmphasisReason.STRONG: "palavra forte",
+    EmphasisReason.LOUD: "dita mais alto",
+}
+
+
+@dataclass(frozen=True)
+class _Words:
+    chosen: tuple[WordSuggestion, ...]
 
 
 class SuggestionsController(TimelineAutomation):
@@ -65,13 +84,17 @@ class SuggestionsController(TimelineAutomation):
         if not videos or self.frames is None:
             self._prompts.show_error(TITLE, UNAVAILABLE if videos else NO_VIDEO)
             return None
-        dialog = SuggestionsDialog(videos, mix_tracks(project), self._window)
+        dialog = SuggestionsDialog(
+            videos, mix_tracks(project), self._window, has_captions=bool(project.captions)
+        )
         dialog.go_to.connect(self._view.set_playhead)
         return dialog
 
     def _calculate(self, project: AceClipProject, settings: SuggestionChoice) -> None:
         if settings.kind is SuggestionKind.TRANSITIONS:
             self._transitions(project, settings)
+        elif settings.kind is SuggestionKind.WORDS:
+            self._words(project, settings)
         else:
             self._impacts(project, settings)
 
@@ -126,26 +149,56 @@ class SuggestionsController(TimelineAutomation):
             _impacts_summary(found, result), result.timeline != project.timeline
         )
 
+    # --- palavras ---
+    def _words(self, project: AceClipProject, settings: SuggestionChoice) -> None:
+        voice = settings.sound_track_id
+        # sem FFmpeg ou sem trilha de voz, valem só as regras do texto
+        if voice and self.loader.waveforms and not self._levels_ready(project, {voice}):
+            return
+        found = suggest_words(project, self.loader.levels, voice)
+        checked = self.dialog.show_rows([_word_row(project, item) for item in found.found])
+        chosen = [item for item in found.found if item.caption.caption_id in checked]
+        message = f"{_words(len(chosen))} em destaque."
+        self._show(_Words(tuple(chosen)), [(i.start, i.end) for i in chosen], message)
+        text = f"{len(found.found)} de {_captions(found.captions)} com sugestão."
+        if found.marked:
+            text += f" {_captions(found.marked)} com palavra já marcada: sem mudança."
+        self.dialog.show_result(text, bool(chosen))
+
+    def _change(self, result) -> Callable[[ProjectState], ProjectState]:
+        if isinstance(result, _Words):
+            return lambda state: replace(state, captions=with_words(state.captions, result.chosen))
+        return super()._change(result)
+
     def _frames_ready(self, project: AceClipProject, windows: Sequence[FrameWindow]) -> bool:
         """``False`` se começou a ler o que falta (a conta é refeita no fim)."""
         missing = [w for w in dict.fromkeys(windows) if w not in self.loader.found]
         if not missing:
             return True
-        self.dialog.show_busy(LOOKING)
+        self.dialog.show_busy(LOOKING.format(len(missing)))
         reader = self.frames
-        wanted = [(w, project.media_by_id[w.media_id]) for w in missing]
 
         def work(context: TaskContext) -> dict:
-            return {
-                w: reader.read(
-                    source, w.start_ms / 1000, w.length_ms / 1000, w.rate_milli / 1000,
-                    context.raise_if_cancelled,
-                )
-                for w, source in wanted
-            }  # fmt: skip
+            return look(
+                reader, project, missing, context.raise_if_cancelled, context.report_progress
+            )
 
-        self.loader.run(work, self._loaded)
+        self.loader.run(work, self._loaded, self.dialog.show_progress)
         return False
+
+
+def _word_row(project: AceClipProject, item: WordSuggestion) -> SuggestionRow:
+    text = " ".join(item.caption.text.split())
+    text = f"{_clock(project, item.start)}  “{item.found.word}” ({_WHY[item.found.reason]}): {text}"
+    return SuggestionRow(item.caption.caption_id, item.start, text)
+
+
+def _words(count: int) -> str:
+    return "1 palavra" if count == 1 else f"{count} palavras"
+
+
+def _captions(count: int) -> str:
+    return "1 legenda" if count == 1 else f"{count} legendas"
 
 
 def _cut_row(project: AceClipProject, item: CutSuggestion) -> SuggestionRow:

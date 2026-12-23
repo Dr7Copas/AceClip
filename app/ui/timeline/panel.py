@@ -65,7 +65,7 @@ class TimelinePanel(QWidget):
         self.sounds_button.setToolTip("Põe sons da Biblioteca nos cortes ou nos marcadores")
         self.suggestions_button = QPushButton("Sugestões…")
         self.suggestions_button.setToolTip(
-            "Sugere transições conforme o movimento e zoom nos momentos de impacto"
+            "Sugere transições, zoom nos impactos e palavras de destaque; você escolhe"
         )
         self.beats_button = QPushButton("Batidas…")
         self.beats_button.setToolTip("Mostra as batidas de uma música e encaixa os cortes nelas")

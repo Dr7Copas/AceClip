@@ -75,6 +75,7 @@ def project_to_document(project: AceClipProject, base_dir: Path | None = None) -
                     {"start_ms": w.start_ms, "end_ms": w.end_ms, "text": w.text}
                     for w in caption.words
                 ],
+                "emphasis": list(caption.emphasis),
             }
             for caption in project.captions
         ],
@@ -150,6 +151,7 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
                 Caption(
                     c.caption_id, c.media_id, c.start_ms, c.end_ms, c.text,
                     tuple(CaptionWord(w.start_ms, w.end_ms, w.text) for w in c.words),
+                    tuple(c.emphasis),
                 )
                 for c in document.captions
             ),

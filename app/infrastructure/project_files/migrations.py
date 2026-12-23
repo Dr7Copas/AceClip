@@ -115,7 +115,7 @@ def _v8_to_v9(document: Document) -> Document:
 
 _V10_STYLE_DEFAULTS = {
     "animation": "none", "animation_speed": 100, "animation_intensity": 50, "scale": 100,
-    "offset_y": 0, "spacing": 0, "glow": None, "shadow": None,
+    "offset_y": 0, "spacing": 0, "glow": None, "shadow": None, "emphasis": "#FF3D3D",
 }  # fmt: skip
 _V10_OVERLAY_DEFAULTS = {
     "media_id": None, "source_in": {"numerator": 0, "denominator": 1}, "loop": False,
@@ -131,6 +131,8 @@ def _v9_to_v10(document: Document) -> Document:
     for track in document["timeline"]["tracks"]:
         for clip in track["clips"]:
             _add_defaults(clip, {"effects": []}, version=9)
+    for caption in document["captions"]:
+        _add_defaults(caption, {"emphasis": []}, version=9)
     _add_defaults(document["caption_style"], _V10_STYLE_DEFAULTS, version=9)
     for overlay in document["overlays"]:
         _add_defaults(overlay, _V10_OVERLAY_DEFAULTS, version=9)

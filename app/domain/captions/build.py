@@ -8,6 +8,7 @@ vertical. Cada legenda tem no máximo ``max_chars`` (cerca de duas linhas curtas
 import unicodedata
 from dataclasses import dataclass, replace
 
+from app.domain.captions.emphasis import carried
 from app.domain.captions.model import Caption, CaptionWord, new_caption_id
 from app.domain.speech import Transcript, TranscriptWord
 
@@ -40,7 +41,10 @@ def captions_from_transcript(
 def edit_text(caption: Caption, text: str) -> Caption:
     """Novo texto. As palavras com tempo só ficam se continuarem as mesmas (ignorando
     maiúsculas e pontuação); senão a legenda fica com o tempo inteiro, sem palavras."""
-    edited = replace(caption, text=text, words=())
+    edited = replace(caption, text=text, words=(), emphasis=())
+    if caption.emphasis:  # a marca segue a palavra
+        kept = carried(caption.text, edited.text, caption.emphasis)
+        edited = replace(edited, emphasis=kept)
     tokens = edited.text.split()
     same = len(tokens) == len(caption.words) and [_key(t) for t in tokens] == [
         _key(w.text) for w in caption.words

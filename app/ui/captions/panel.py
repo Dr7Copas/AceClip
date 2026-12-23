@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
@@ -47,6 +48,7 @@ class CaptionsPanel(QWidget):
     text_requested = Signal(object, str)  # PlacedCaption, texto
     retime_requested = Signal(object, float, float)  # PlacedCaption, início e fim (s timeline)
     remove_requested = Signal(object)  # PlacedCaption
+    emphasis_requested = Signal(object, object)  # PlacedCaption, posições das palavras
     remove_outside_requested = Signal()
     style_requested = Signal()
 
@@ -127,7 +129,14 @@ class CaptionsPanel(QWidget):
         self.seek_button.clicked.connect(self._seek)
         self.remove_button = QPushButton("Remover")
         self.remove_button.clicked.connect(self._remove)
-        for button in (self.apply_button, self.seek_button, self.remove_button):
+        self.words_button = QPushButton("Destacar")
+        self.words_button.setToolTip("Palavras desta legenda que saem noutra cor (Estilo…)")
+        self.words_menu = QMenu(self.words_button)
+        self.words_menu.aboutToShow.connect(self._fill_words)
+        self.words_button.setMenu(self.words_menu)
+        for button in (
+            self.apply_button, self.seek_button, self.words_button, self.remove_button,
+        ):  # fmt: skip
             actions.addWidget(button)
         actions.addStretch()
         layout.addLayout(actions)
@@ -208,7 +217,7 @@ class CaptionsPanel(QWidget):
         placed = self.current()
         enabled = placed is not None
         for widget in (self.text_edit, self.start_spin, self.end_spin, self.apply_button,
-                       self.seek_button, self.remove_button):  # fmt: skip
+                       self.seek_button, self.words_button, self.remove_button):  # fmt: skip
             widget.setEnabled(enabled)
         if placed is None:
             self.text_edit.setPlainText("")
@@ -234,6 +243,20 @@ class CaptionsPanel(QWidget):
             self.text_requested.emit(placed, text)
         if moved:
             self.retime_requested.emit(placed, float(start), float(end))
+
+    def _fill_words(self) -> None:
+        self.words_menu.clear()
+        placed = self.current()
+        if placed is None:
+            return
+        for index, word in enumerate(placed.caption.text.split()):
+            action = self.words_menu.addAction(word.replace("&", "&&"))
+            action.setCheckable(True)
+            action.setChecked(index in placed.caption.emphasis)
+            action.triggered.connect(lambda _c, i=index: self._toggle_word(placed, i))
+
+    def _toggle_word(self, placed: PlacedCaption, index: int) -> None:
+        self.emphasis_requested.emit(placed, tuple({index} ^ set(placed.caption.emphasis)))
 
     def _seek(self) -> None:
         placed = self.current()

@@ -122,3 +122,14 @@ Medido em 2026-12-21 com as gravações do usuário (duas de jogo editadas, 79 s
 **No app (Etapa 6.2):** as regras acima, em `domain/footage` e `infrastructure/ffmpeg/footage.py`, só quando o usuário marca a opção no diálogo da montagem. Na mesma montagem da 5.9 com o material do usuário: 2 planos pretos sem a opção, nenhum com ela; os planos com algum quadro abaixo de 12 que sobram são escurecimentos de menos de 1 s e cinemáticas escuras (brilho 8–11), que a regra mantém de propósito. Contagem completa (31 planos, três pontos de cada plano medidos na origem): "algum ponto com brilho < 12" foi de 8 planos sem a opção para 5 com ela; "plano preto" (2 dos 3 pontos com brilho < 5, a mesma noção da 5.9) foi de 2 para 0. Dos 5 que sobram, um começa num quadro de brilho 1 de um escurecimento de menos de 1 s (a regra exige 1 s seguido, de propósito) e os outros são cenas escuras com brilho 8–11.
 
 **Conclusão para a 6.2:** o FFmpeg sozinho basta; nenhum modelo nem biblioteca nova. "Escuro" é confiável e pode excluir trechos da montagem (com folga de ~0,5 s antes e depois, a resolução das amostras). "Parado" acerta ~70% dos trechos que marca (por trecho, não por duração) e deve só baixar a preferência por um trecho, não excluí-lo. Leitura recomendada: 2 por segundo com `-skip_frame noref` pelo processador (~2 min por hora na live; até ~4 min em arquivos que não ganham com isso), em segundo plano e com cache.
+
+## Sugestões pelo conteúdo (Etapa 9.20)
+Sem modelo novo: são regras. Medido em 2026-12-23.
+
+| O quê | Resultado |
+|---|---|
+| Direção do movimento em 144 trechos montados com quadros reais e placar fixo | 142 certos, 2 sem resposta, 0 errados |
+| 80 trechos espalhados em três gravações | 3 com direção; as 3 não foram conferidas por uma pessoa |
+| 57 cortes montados com as mesmas gravações | 3 com sugestão de transição |
+| Conta por trecho | cerca de 0,25 s, fora 0,3 a 0,5 s de leitura |
+| Palavras de destaque | só frases de teste; não medido em legendas reais |

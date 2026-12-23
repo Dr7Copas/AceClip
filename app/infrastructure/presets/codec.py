@@ -80,6 +80,7 @@ class CaptionStyleV1(_Strict):
     spacing: StrictInt
     glow: StrictStr | None
     shadow: StrictInt | None
+    emphasis: StrictStr
 
 
 class PresetV1(_Strict):
@@ -173,6 +174,6 @@ def _to_preset(document: PresetV1, preset_id: str, trusted: bool) -> Preset:
             style.text_color, style.highlight, CaptionBackground(style.background),
             style.uppercase, file(style.font_file), CaptionAnimation(style.animation),
             style.animation_speed, style.animation_intensity, style.scale, style.offset_y,
-            style.spacing, style.glow, style.shadow,
+            style.spacing, style.glow, style.shadow, style.emphasis,
         ),
     )  # fmt: skip

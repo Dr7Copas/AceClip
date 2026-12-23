@@ -1,18 +1,20 @@
 # Expansão de efeitos e automações: auditoria, pesquisa e plano
 
+> **O resultado está em `RELATORIO_1.1.md`.** As seções 1 e 2 são a auditoria de antes do trabalho, atualizada em parte. Abertas: 9.8 (instalador) e 9.18 (`.prfpset`).
+
 Feito em 2026-12-22, a partir do pedido do usuário. **Nada daqui está pronto por constar neste documento:** é o levantamento (Etapas 1 e 2 do pedido) e o plano. Nenhum recurso externo foi baixado.
 
 ## 1. O que o AceClip já tem
 
 | Resultado pedido | Hoje | O que falta |
 |---|---|---|
-| Efeitos visuais (VFX) | Brilho, contraste, saturação, zoom e foco com keyframes | Tremida, giro, glitch, VHS, desfoque, LUT, vídeos por cima (fogo, fumaça, luz) |
+| Efeitos visuais (VFX) | Brilho, contraste, saturação, zoom e foco com keyframes | Feitos: tremida, glitch, VHS, desfoque, vinheta, LUT e vídeos por cima. Falta: fogo e fumaça realistas |
 | Efeitos sonoros (SFX) | 4 sons gerados pelo app; o usuário soma os seus arquivos; ouvir antes de usar; 522 sons de licença permissiva; categorias, busca, favoritos e importar pasta | — |
 | Transições | 15 tipos, duração, direção em 5 deles, amostra visual, aplicar em todos os cortes | — |
 | Legendas animadas | Transcrição local com tempo por palavra, correção manual, palavra falada em destaque; fonte, tamanho, posição, cores, contorno ou caixa, 6 animações, brilho, sombra, espaçamento e 11 modelos prontos; estilos próprios guardados em presets | — |
 | Importar recursos | Mídia em lote; pastas inteiras na Biblioteca, com repetidos, transparência, origem e licença | — |
 | Presets `.acepreset` | 6 prontos; salvar, editar, duplicar, importar e exportar; aplicar por partes no clipe ou na trilha | — |
-| Automações | Destaques de gameplay, legendas pela fala, transição em todos os cortes | Silêncios, volume da música, zoom, sons nos cortes, sugestões |
+| Automações | Destaques de gameplay, legendas pela fala, transição em todos os cortes | Feitos da 9.3 à 9.20 |
 | Registro de licenças | Avisos de terceiros do programa; catálogo de modelos com licença e SHA-256; autor, licença e link por item da Biblioteca | — |
 
 ### Limites encontrados no código
@@ -95,10 +97,10 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 |---|---|
 | 9.15 ✅ | Presets `.acepreset`: salvar, editar, exportar e importar; combinações como Gaming Impact, Cinematic Hit, Glitch e Viral Captions |
 | 9.16 ✅ | Importador de pastas: tipo, duração, resolução, transparência, duplicados, categoria, amostra; origem e licença por item no índice da Biblioteca; busca, filtros e favoritos |
-| 9.17 | Pacotes conferidos, baixados só com autorização. **Sons, fontes, imagens paradas e 11 animações em pixel art feitos** (com busca, filtros e favoritos) |
+| 9.17 ✅ | Pacotes conferidos, baixados só com autorização. **Sons, fontes, imagens paradas e 11 animações em pixel art feitos** (com busca, filtros e favoritos) |
 | 9.18 | Conversor de `.prfpset` simples, se houver arquivos do usuário para medir |
 | 9.19 ✅ | **Batidas da música** por botão: analisar, mostrar na timeline e encaixar cortes, zoom e sons nelas |
-| 9.20 | Sugestões pelo conteúdo: transição conforme o movimento, palavras de ênfase, momentos de impacto; relatório final |
+| 9.20 ✅ | Sugestões pelo conteúdo: transição conforme o movimento, palavras de ênfase, momentos de impacto; relatório final |
 
 ### Decidido pelo usuário
 - **Sincronização com a música volta como botão opcional** (2026-12-22): marcar as batidas de uma música e, por escolha, encaixar cortes, zoom e sons nelas (etapa 9.19). O Music Edits, a montagem automática e os modelos prontos continuam fora. O código antigo de análise está no Git antes de `fad41da`.

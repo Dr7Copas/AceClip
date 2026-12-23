@@ -28,6 +28,8 @@ from app.ui.automation.voice_dialog import spin_box
 HINTS = {
     "transitions": "Olha a imagem dos dois lados de cada corte. Se ela corre para um lado, "
     "sugere uma transição nessa direção; sem movimento claro, o corte seco fica.",
+    "words": "Procura números, exclamações, palavras fortes (nunca, melhor, ganhei…) e palavras "
+    "ditas mais alto. As marcadas saem na cor escolhida em Legendas → Estilo…",
     "impacts": "Procura sons muito acima do normal e olha se a imagem também muda de repente. "
     "Os mais fortes ganham zoom com tremida; os outros, um zoom leve.",
 }
@@ -38,6 +40,7 @@ FROM_USER = Qt.ItemDataRole.UserRole
 class SuggestionKind(StrEnum):
     TRANSITIONS = "transitions"
     IMPACTS = "impacts"
+    WORDS = "words"
 
 
 @dataclass(frozen=True)
@@ -69,6 +72,8 @@ class SuggestionsDialog(QDialog):
         videos: list[tuple[str, str]],
         sounds: list[MixTrack],
         parent: QWidget | None = None,
+        *,
+        has_captions: bool = False,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Sugestões")
@@ -80,16 +85,22 @@ class SuggestionsDialog(QDialog):
         self.kind.addItem("Transições conforme o movimento", SuggestionKind.TRANSITIONS)
         if sounds:
             self.kind.addItem("Zoom nos momentos de impacto", SuggestionKind.IMPACTS)
+        if has_captions:
+            self.kind.addItem("Palavras importantes nas legendas", SuggestionKind.WORDS)
         form.addRow("Sugerir", self.kind)
         layout.addLayout(form)
         self.hint = muted_label("")
         layout.addWidget(self.hint)
-        form = QFormLayout()
+        self.video_box = QWidget()
+        form = QFormLayout(self.video_box)
         self.video = QComboBox()
+        voices = [t.track_id for t in sounds if t.role is TrackRole.VOICE]
+        self._voice = voices[0] if voices else None
         for track_id, name in videos:
             self.video.addItem(name, track_id)
         form.addRow("Trilha de vídeo", self.video)
-        layout.addLayout(form)
+        form.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.video_box)
 
         self.impact_box = QWidget()
         form = QFormLayout(self.impact_box)
@@ -172,10 +183,11 @@ class SuggestionsDialog(QDialog):
 
     # --- escolhas ---
     def settings(self) -> SuggestionChoice:
+        kind = SuggestionKind(self.kind.currentData())
         return SuggestionChoice(
-            SuggestionKind(self.kind.currentData()),
+            kind,
             self.video.currentData(),
-            self.sound.currentData(),
+            self._voice if kind is SuggestionKind.WORDS else self.sound.currentData(),
             self.above.value(),
             round(self.interval.value() * 1000),
             self.force.currentData(),
@@ -201,7 +213,12 @@ class SuggestionsDialog(QDialog):
             self._update_buttons()
         return {row.key for row in rows if self._choices.get(row.key, row.checked)}
 
+    def show_progress(self, fraction: float) -> None:
+        self.progress.setRange(0, 100)
+        self.progress.setValue(round(fraction * 100))
+
     def show_busy(self, text: str) -> None:
+        self.progress.setRange(0, 0)
         self.progress.setVisible(True)
         self.result.setText(text)
         self.apply_button.setEnabled(False)
@@ -233,6 +250,7 @@ class SuggestionsDialog(QDialog):
     def _update_kind(self) -> None:
         kind = SuggestionKind(self.kind.currentData())
         self.hint.setText(HINTS[kind.value])
+        self.video_box.setVisible(kind is not SuggestionKind.WORDS)
         self.impact_box.setVisible(kind is SuggestionKind.IMPACTS)
 
     def _search_changed(self, *_args) -> None:

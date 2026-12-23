@@ -170,3 +170,7 @@
 - **Batidas calculadas, não guardadas como marcadores** (2026-12-22, Etapa 9.19): uma música de 3 minutos poria 360 marcadores na régua, misturados aos do usuário e parados se a música mudasse de lugar. O projeto guarda só a correção (`beat_corrections`, que já existia no formato).
 - **Encaixar cortes rola os que existem, não cria nem escolhe trechos** (2026-12-22, Etapa 9.19): a montagem automática continua fora, como o usuário pediu na 9.2.
 - **Sem drops nem começo do compasso** (2026-12-22, Etapa 9.19): nunca foram conferidos em músicas reais. O usuário escolhe de ouvido a partir de qual batida contar.
+- **Movimento por blocos, não pelo perfil de colunas e linhas** (2026-12-23, Etapa 9.20): a primeira versão comparava somas de faixas inteiras e não achou nada em 57 cortes de gravações reais (provavelmente pelo placar, pela perspectiva e pelo movimento em diagonal); por blocos saíram 3 nos mesmos cortes. Em teste controlado, 142 de 144 trechos saíram certos e nenhum errado.
+- **Palavra marcada pela posição no texto, não na palavra com tempo** (2026-12-23, Etapa 9.20): corrigir o texto apaga os tempos, e a marca se perderia junto.
+- **Campos `emphasis` dentro da v10 e do `.acepreset` 1** (2026-12-23, Etapa 9.20): nenhum instalador saiu com esses formatos, então não há arquivos de usuários para migrar.
+- **Nenhuma compra recomendada** (2026-12-23, Etapa 9.20): os pacotes pagos são feitos sobretudo para programas da Adobe, e nenhum foi testado aqui. Preços e datas em `RELATORIO_1.1.md`.

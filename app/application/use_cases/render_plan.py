@@ -91,6 +91,7 @@ def _cues(placed, total: int) -> tuple[CaptionCue, ...]:
             item.caption.text,
             tuple(CueWord(w.start, w.end, w.text) for w in item.words),
             None if item.full is None else _whole_cue(item.full),
+            item.caption.emphasis,
         ).shifted(0, total)
         if cue is not None:
             cues.append(cue)
@@ -99,7 +100,9 @@ def _cues(placed, total: int) -> tuple[CaptionCue, ...]:
 
 def _whole_cue(item: PlacedCaption) -> CaptionCue:
     words = tuple(CueWord(w.start, w.end, w.text) for w in item.words)
-    return CaptionCue(item.start, item.end, item.caption.text, words)
+    return CaptionCue(
+        item.start, item.end, item.caption.text, words, emphasis=item.caption.emphasis
+    )
 
 
 def video_segments(

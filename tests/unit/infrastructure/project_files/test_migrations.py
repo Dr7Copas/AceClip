@@ -299,7 +299,9 @@ def _without_v10_fields(document):
     for track in document["timeline"]["tracks"]:
         for clip in track["clips"]:
             assert clip.pop("effects") == []
+    assert all(caption.pop("emphasis") == [] for caption in document["captions"])
     style = document["caption_style"]
+    assert style.pop("emphasis") == "#FF3D3D"
     assert [style.pop(name) for name in ("animation", "scale", "offset_y", "spacing")] == [
         "none", 100, 0, 0,
     ]  # fmt: skip

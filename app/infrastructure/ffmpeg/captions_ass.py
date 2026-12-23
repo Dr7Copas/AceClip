@@ -8,8 +8,10 @@ deitado e em pé.
 
 import itertools
 import re
+from collections.abc import Mapping
 from fractions import Fraction
 from math import floor
+from types import MappingProxyType
 
 from app.domain.captions import (
     CaptionAnimation,
@@ -92,6 +94,7 @@ def caption_box(plan: RenderPlan, style: CaptionStyle) -> CaptionBox:
         _inline(style.text_color),
         None if style.highlight is None else _inline(style.highlight),
         None if style.glow is None else _inline(style.glow),
+        _inline(style.emphasis),
     )
 
 
@@ -114,7 +117,7 @@ def _style_lines(plan: RenderPlan, style: CaptionStyle, box: CaptionBox) -> list
         f"Style: Default,{style.font},{box.size},{text},{text},{edge},{back},0,0,0,0,100,100,"
         f"{spacing},0,{border},{box.outline},{box.shadow},{places}"
     ]
-    if style.background is CaptionBackground.BOX and _moves(style):
+    if style.background is CaptionBackground.BOX and _by_frame(plan):
         lines.append(
             f"Style: Letras,{style.font},{box.size},{text},{text},{BLACK},{BLACK},0,0,0,0,"
             f"100,100,{spacing},0,1,0,0,{places}"
@@ -135,6 +138,14 @@ def _moves(style: CaptionStyle) -> bool:
         or style.glow is not None
         or (style.position is CaptionPosition.MIDDLE and style.offset_y != 0)
     )
+
+
+def _by_frame(plan: RenderPlan) -> bool:
+    """Com a caixa, uma cor fixa no meio do texto dividiria a caixa em faixas: ali a caixa e
+    as letras vão em eventos separados."""
+    style = plan.caption_style
+    boxed = style.background is CaptionBackground.BOX
+    return _moves(style) or (boxed and any(cue.emphasis for cue in plan.captions))
 
 
 def ass_document(plan: RenderPlan) -> str:
@@ -167,7 +178,7 @@ def ass_document(plan: RenderPlan) -> str:
             f"Dialogue: 0,{ass_time(cue.start, rate)},{ass_time(cue.end, rate)},"
             f"Sobre{number},,0,0,0,,{_anchor(plan, cue)}{text}"
         )
-    moving = plan.captions if _moves(style) else ()
+    moving = plan.captions if _by_frame(plan) else ()
     for cue, shared in zip(moving, shared_frames(moving), strict=True):
         for layer, start, end, name, margins, text in animated_events(
             cue, style, box, float(rate), escape, shared
@@ -177,7 +188,7 @@ def ass_document(plan: RenderPlan) -> str:
                 f"{name},,"
                 f"{margins},,{text}"
             )
-    for cue in () if _moves(style) else plan.captions:
+    for cue in () if _by_frame(plan) else plan.captions:
         for start, end, text in cue_events(cue, style):
             lines.append(
                 f"Dialogue: 0,{ass_time(start, rate)},{ass_time(end, rate)},Default,,0,0,0,,{text}"
@@ -232,15 +243,16 @@ def cue_events(cue: CaptionCue, style: CaptionStyle | None = None) -> list[tuple
     timed = (cue.full or cue).words  # cortada, a legenda continua sabendo o tempo de todas
     words = timed if len(timed) == len(tokens) else ()
     highlight = None if style.highlight is None else _inline(style.highlight)
+    marks = dict.fromkeys(cue.emphasis, _inline(style.emphasis))
     if not words or highlight is None:
-        return [(cue.start, cue.end, _render(pieces, None, highlight))]
+        return [(cue.start, cue.end, _render(pieces, None, highlight, marks))]
     edges = sorted({cue.start, cue.end} | {w.start for w in words} | {w.end for w in words})
     events: list[tuple[int, int, str]] = []
     for start, end in itertools.pairwise(edges):
         if not cue.start <= start < end <= cue.end:
             continue
         active = next((i for i, w in enumerate(words) if w.start <= start < w.end), None)
-        rendered = _render(pieces, active, highlight)
+        rendered = _render(pieces, active, highlight, marks)
         if events and events[-1][2] == rendered and events[-1][1] == start:
             events[-1] = (events[-1][0], end, rendered)
         else:
@@ -253,13 +265,21 @@ def _inline(hex_color: str) -> str:
     return f"&H{ass_color(hex_color)[4:]}&"
 
 
-def _render(pieces: list[str], active: int | None, highlight: str | None = HIGHLIGHT) -> str:
+def _render(
+    pieces: list[str],
+    active: int | None,
+    highlight: str | None = HIGHLIGHT,
+    marks: Mapping[int, str] = MappingProxyType({}),
+) -> str:
+    """``marks``: cor das palavras em destaque; a que está sendo dita fica com a cor dela."""
     out = []
     for index, piece in enumerate(pieces):
         if index % 2:  # separador
             out.append("\\N" if "\n" in piece else " ")
-        elif index // 2 == active and highlight is not None:
-            out.append(f"{{\\c{highlight}}}{escape(piece)}{{\\r}}")
+            continue
+        color = highlight if index // 2 == active and highlight else marks.get(index // 2)
+        if color is not None:
+            out.append(f"{{\\c{color}}}{escape(piece)}{{\\r}}")
         else:
             out.append(escape(piece))
     return "".join(out)

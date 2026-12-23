@@ -74,6 +74,7 @@ VALID_DOCUMENT = {
         "spacing": 0,
         "glow": None,
         "shadow": None,
+        "emphasis": "#FF3D3D",
     },
     "overlays": [],
 }
@@ -374,6 +375,7 @@ def reference_v10_project(reference_v9_project):
     style = replace(
         project.caption_style, animation=CaptionAnimation.BOUNCE, animation_speed=150,
         animation_intensity=80, scale=120, offset_y=-10, spacing=5, glow="#00e5ff", shadow=40,
+        emphasis="#00E676",
     )  # fmt: skip
     overlay = Overlay(
         "0b6d6a52-4f7e-4c8b-9a51-3f1d2e7c8a03", OverlayKind.VIDEO, 10, 160, opacity=70,
@@ -384,6 +386,9 @@ def reference_v10_project(reference_v9_project):
         project,
         media=(*project.media, photo, smoke),
         timeline=timeline,
+        captions=tuple(
+            replace(c, emphasis=(1,)) if n == 0 else c for n, c in enumerate(project.captions)
+        ),
         caption_style=style,
         overlays=(*project.overlays, overlay),
     )

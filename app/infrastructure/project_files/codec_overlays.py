@@ -34,6 +34,7 @@ def caption_style_to_document(style: CaptionStyle, base_dir: Path | None = None)
         "spacing": style.spacing,
         "glow": style.glow,
         "shadow": style.shadow,
+        "emphasis": style.emphasis,
     }
 
 
@@ -44,7 +45,7 @@ def to_caption_style(document: CaptionStyleV10, base_dir: Path | None) -> Captio
         document.uppercase, resolve_file(document.font_file, base_dir),
         CaptionAnimation(document.animation), document.animation_speed,
         document.animation_intensity, document.scale, document.offset_y, document.spacing,
-        document.glow, document.shadow,
+        document.glow, document.shadow, document.emphasis,
     )  # fmt: skip
 
 

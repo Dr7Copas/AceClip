@@ -34,6 +34,7 @@ class CaptionBox:
     text_color: str  # &HBBGGRR&
     highlight: str | None
     glow: str | None
+    emphasis: str = "&HFFFFFF&"
 
 
 def shared_frames(cues: Sequence[CaptionCue]) -> list[list[tuple[int, int]]]:
@@ -96,14 +97,18 @@ def animated_events(
                 place
                 + edge
                 + _scaled(pose)
-                + _body(pieces, active, pose, style, box, escape, False)
+                + _body(pieces, active, pose, style, box, escape, False, cue.emphasis)
             )
             lines.append((1, start, end, "Letras", margins, body))
             continue
         if box.glow is not None and not crowded:
             body = place + _glow(pose, box) + _body(pieces, None, pose, style, box, escape, True)
             lines.append((0, start, end, "Brilho", margins, body))
-        body = place + _size(pose, box) + _body(pieces, active, pose, style, box, escape, False)
+        body = (
+            place
+            + _size(pose, box)
+            + _body(pieces, active, pose, style, box, escape, False, cue.emphasis)
+        )
         layer = 0 if box.glow is None else 1
         lines.append((layer, start, end, "Default", margins, body))
     return lines
@@ -161,6 +166,7 @@ def _body(
     box: CaptionBox,
     escape: Escape,
     glowing: bool,
+    emphasis: Sequence[int] = (),
 ) -> str:
     out = []
     left = pose.letters
@@ -176,9 +182,10 @@ def _body(
         if pose.words is not None and pose.words[word] < 1:
             # as palavras à mostra vêm sempre antes: nada volta a aparecer depois desta
             out.append(_hide(HIDDEN - round(HIDDEN * pose.words[word]), style, glowing))
-        colored = word == active and shown
+        color = box.highlight if word == active else box.emphasis if word in emphasis else None
+        colored = color is not None and shown
         if colored:
-            out.append(f"{{\\c{box.highlight}}}")
+            out.append(f"{{\\c{color}}}")
         out.append(escape(shown))
         if colored:  # um \r apagaria também o tamanho e as letras escondidas
             out.append(f"{{\\c{box.text_color}}}")

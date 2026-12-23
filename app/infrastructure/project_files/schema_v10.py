@@ -54,6 +54,10 @@ class TimelineV10(_Strict):
     tracks: list[TrackV10]
 
 
+class CaptionV10(CaptionV5):
+    emphasis: list[StrictInt]
+
+
 class CaptionStyleV10(CaptionStyleV9):
     animation: Literal[
         "none", "word_by_word", "bounce", "beat", "shake", "zoom", "typewriter"
@@ -65,6 +69,7 @@ class CaptionStyleV10(CaptionStyleV9):
     spacing: StrictInt
     glow: StrictStr | None
     shadow: StrictInt | None
+    emphasis: StrictStr
 
 
 class OverlayV10(OverlayV9):
@@ -88,7 +93,7 @@ class ProjectDocumentV10(_Strict):
     media: list[MediaV10]
     timeline: TimelineV10
     markers: list[MarkerV3]
-    captions: list[CaptionV5]
+    captions: list[CaptionV10]
     beat_corrections: list[BeatCorrectionV6]
     caption_style: CaptionStyleV10
     overlays: list[OverlayV10]

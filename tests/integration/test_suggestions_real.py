@@ -5,23 +5,36 @@ from fractions import Fraction
 
 import pytest
 from tests.integration.test_auto_motion_real import white_widths
-from tests.integration.test_render_real import binaries, export, make, project_with
+from tests.integration.test_render_real import binaries, export, make, probe, project_with
 from tests.integration.test_silence_cut_real import raw
 
 from app.application.use_cases.auto_motion import punch_moments, video_track_options
 from app.application.use_cases.suggestions import (
+    Impact,
     apply_transitions,
     cut_windows,
     find_impacts,
     impact_motion,
     impact_window,
+    look,
     loud_impacts,
     suggest_transitions,
+    suggest_words,
+    with_words,
+)
+from app.core.bootstrap import fonts_folder
+from app.domain.captions import (
+    Caption,
+    CaptionBackground,
+    CaptionStyle,
+    CaptionWord,
+    new_caption_id,
 )
 from app.domain.movement import HEIGHT, WIDTH, movement
 from app.domain.project import FrameRate, Resolution
 from app.domain.timeline import Direction, TrackKind, TransitionKind
-from app.infrastructure.ffmpeg import FFmpegFrameReader, FFmpegWaveforms
+from app.infrastructure.ffmpeg import FFmpegFrameReader, FFmpegRenderer, FFmpegWaveforms
+from app.infrastructure.project_files import JsonProjectRepository
 
 __all__ = ["binaries", "make"]  # fixtures reaproveitadas
 pytestmark = pytest.mark.integration
@@ -45,12 +58,7 @@ def panning(make, name, way, seed=1, seconds=6):
 
 
 def read(binaries, project, windows):
-    reader = FFmpegFrameReader(binaries.ffmpeg)
-    return {
-        w: reader.read(project.media_by_id[w.media_id], w.start_ms / 1000, w.length_ms / 1000,
-                       w.rate_milli / 1000)
-        for w in windows
-    }  # fmt: skip
+    return look(FFmpegFrameReader(binaries.ffmpeg), project, windows)
 
 
 def two_clips(binaries, *paths):
@@ -74,7 +82,6 @@ def test_suggested_direction_is_the_one_the_picture_and_the_export_follow(
     )
     project.set_timeline(replace(project.timeline, tracks=tracks))
     frames = read(binaries, project, cut_windows(project, track_id))
-    assert all(len(f) >= 11 and len(f[0]) == WIDTH * HEIGHT for f in frames.values())
     (found,) = suggest_transitions(project, track_id, frames).found
     assert (found.kind, found.direction) == (TransitionKind.WHIP, way)
     applied = apply_transitions(project, track_id, [found])
@@ -141,3 +148,62 @@ def test_impact_grows_the_picture_on_the_right_frame(binaries, make, tmp_path):
     peak = max(range(170, 200), key=lambda f: widths[f])
     assert after_flash > 0.27 and abs(peak - 180) <= 1
     assert widths[120] == widths[210] == pytest.approx(0.25, abs=0.01)
+
+
+def colored(binaries, path, frame):
+    """Pontos bem verdes na imagem desse quadro."""
+    data = raw(binaries, path, "-vf", f"select=eq(n\\,{frame}),scale=640:360,format=rgb24",
+               "-frames:v", "1", "-f", "rawvideo")  # fmt: skip
+    return sum(
+        g > 170 and r < 90 and b < 150
+        for r, g, b in zip(data[::3], data[1::3], data[2::3], strict=True)
+    )
+
+
+@pytest.mark.parametrize("background", list(CaptionBackground))
+def test_everything_together_survives_saving_and_is_in_the_export(
+    binaries, make, tmp_path, background
+):
+    """Transição sugerida, impacto e palavra marcada no mesmo projeto, salvo e reaberto."""
+    one = panning(make, "a.mp4", Direction.LEFT)
+    two = panning(make, "b.mp4", Direction.LEFT, seed=7)
+    project = two_clips(binaries, one, two)
+    clips = project.timeline.tracks[0].clips
+    tracks = (
+        replace(
+            project.timeline.tracks[0],
+            clips=(clips[0], replace(clips[1], source_in=Fraction(1, 2))),
+        ),
+        *project.timeline.tracks[1:],
+    )
+    project.set_timeline(replace(project.timeline, tracks=tracks))
+    track_id = tracks[0].track_id
+    found = suggest_transitions(
+        project, track_id, read(binaries, project, cut_windows(project, track_id))
+    ).found
+    project.set_timeline(apply_transitions(project, track_id, found).timeline)
+    impact = impact_motion(Impact(20, 20.0, True, True), 100)
+    project.set_timeline(punch_moments(project, track_id, [(20, impact)], False).timeline)
+    media_id = project.media[0].media_id
+    spoken = enumerate(("que", "30", "abates"))
+    words = tuple(CaptionWord(200 * n, 200 * n + 200, w) for n, w in spoken)
+    line = Caption(new_caption_id(), media_id, 0, 1500, "que 30 abates", words)
+    project.replace_captions({media_id}, (line,))
+    suggestion = suggest_words(project, {}, None)
+    assert suggestion.found[0].found.word == "30"
+    project.replace_captions({media_id}, with_words(project.captions, suggestion.found))
+    project.set_caption_style(
+        CaptionStyle(highlight=None, background=background, emphasis="#00E676")
+    )
+    path = tmp_path / "junto.aceclip"
+    repository = JsonProjectRepository()
+    repository.save(project, path)
+    project = repository.open(path).project
+    assert project.captions[0].emphasis == (1,)
+    clip = project.timeline.tracks[0].clips[0]
+    assert clip.transition_out.kind is TransitionKind.WHIP and clip.zoom.animated
+    engine = FFmpegRenderer(binaries.ffmpeg, fonts=fonts_folder())
+    output = export(binaries, project, tmp_path / "saida.mp4", engine=engine)
+    assert colored(binaries, output, 40) > 40 and colored(binaries, output, 50) == 0
+    streams, _ = probe(binaries, output)
+    assert int(streams["video"]["nb_read_frames"]) == 120

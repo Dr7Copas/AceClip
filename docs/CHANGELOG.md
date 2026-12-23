@@ -2,6 +2,16 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.20 (Sugestões e relatório final)
+- Botão **Sugestões…** na timeline, com três tipos. Cada um mostra uma lista com o motivo; você marca o que quer, vê antes e aplica num só Desfazer. Nada entra sozinho.
+  - **Transições conforme o movimento:** olha a imagem perto de cada corte. Os dois lados correndo para o mesmo lado viram Chicote; só um, Deslizar. Sem movimento claro, a sugestão é o corte seco.
+  - **Zoom nos momentos de impacto:** sons muito acima do normal, mais fortes quando a imagem também muda de repente.
+  - **Palavras importantes nas legendas:** no máximo uma por legenda: número, exclamação, palavra forte de uma lista curta ou palavra dita mais alto.
+- Aba **Legendas**, botão **Destacar**: marca ou desmarca à mão qualquer palavra da legenda. A cor é escolhida em **Estilo…** (Palavras marcadas). Ao corrigir o texto, a marca segue a palavra.
+- Relatório final da expansão em `RELATORIO_1.1.md`.
+- Conferido na exportação real: transição sugerida, zoom e palavra marcada no mesmo vídeo, depois de salvar e reabrir, com os três fundos de legenda.
+- Limites: são regras simples de som, imagem e palavras, não entendimento da cena. Em gameplay com a imagem quase parada saem poucas transições. "Gerar da fala" de novo troca as legendas e apaga as marcas. Projetos da versão 10 salvos em versões de desenvolvimento antes desta etapa não abrem (nenhum instalador saiu com ela).
+
 ### Fase 9 — Etapa 9.19 (Batidas da música, por botão)
 - Botão **Batidas…** na timeline: ouve uma música que já está nela, mostra o andamento e desenha as batidas como linhas. Nada é analisado ao importar e nada aparece sem o botão.
 - **Correções:** ×2, ÷2, meia batida, ajuste em milissegundos ou andamento digitado. Dá para usar uma batida a cada 2, 4 ou 8, a partir da que você escolher. As correções ficam salvas no projeto; a escolha de quantas em quantas vale até fechá-lo.

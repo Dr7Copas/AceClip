@@ -37,6 +37,7 @@ class Caption:
     end_ms: int
     text: str
     words: tuple[CaptionWord, ...] = ()  # vazio depois de editar o texto
+    emphasis: tuple[int, ...] = ()  # posições (no texto) das palavras em destaque
 
     def __post_init__(self) -> None:
         for name in ("caption_id", "media_id"):
@@ -57,6 +58,12 @@ class Caption:
         if any(b.start_ms < a.start_ms for a, b in pairwise(words)):
             raise DomainValidationError("Palavras da legenda fora de ordem")
         object.__setattr__(self, "words", words)
+        marked = tuple(self.emphasis)
+        if any(isinstance(i, bool) or not isinstance(i, int) for i in marked):
+            raise DomainValidationError("Palavra em destaque inválida")
+        if any(not 0 <= i < len(self.text.split()) for i in marked):
+            raise DomainValidationError("Palavra em destaque fora do texto da legenda")
+        object.__setattr__(self, "emphasis", tuple(sorted(set(marked))))
 
 
 def validate_caption_text(value: object) -> str:

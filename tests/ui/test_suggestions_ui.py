@@ -12,6 +12,7 @@ from tests.ui.test_silence_ui import WAIT_MS
 from tests.unit.domain.test_movement import pan
 
 from app.application.commands.timeline import SplitClip
+from app.domain.captions import Caption, CaptionWord, new_caption_id
 from app.domain.media import ThumbnailError
 from app.domain.timeline import TrackKind, TransitionKind
 from app.ui.automation.suggestions_dialog import SuggestionKind
@@ -134,3 +135,68 @@ def test_impacts_use_sound_and_picture(qtbot, cut):
     assert videos(cut)[0].zoom.animated and videos(cut)[0].transition_out is None
     cut.undo_action.trigger()
     assert not videos(cut)[0].zoom.animated
+
+
+def with_captions(window, *lines):
+    source = window.workspace.document.project.media[0].media_id
+    captions = []
+    for number, text in enumerate(lines):
+        start = number * 1000
+        words = tuple(
+            CaptionWord(start + 200 * i, start + 200 * i + 200, word)
+            for i, word in enumerate(text.split())
+        )
+        captions.append(Caption(new_caption_id(), source, start, start + 900, text, words))
+    window.workspace.replace_captions({source}, tuple(captions))
+
+
+def lines(window):
+    return [(c.text, c.emphasis) for c in window.workspace.document.project.captions]
+
+
+def test_words_are_suggested_marked_and_undone(qtbot, cut):
+    dialog = open_dialog(qtbot, cut)
+    assert dialog.kind.findData(SuggestionKind.WORDS) < 0  # sem legendas não há o que sugerir
+    dialog.reject()
+    with_captions(cut, "fiz 30 abates", "eu vou ali")
+    cut.suggestions.loader.waveforms = Sound(bytes([200] * 2000))
+    dialog = open_dialog(qtbot, cut)
+    dialog.kind.setCurrentIndex(dialog.kind.findData(SuggestionKind.WORDS))
+    settle(qtbot, dialog)
+    assert dialog.video_box.isHidden() and dialog.list.count() == 1
+    assert "“30” (número): fiz 30 abates" in dialog.list.item(0).text()
+    dialog.apply_button.click()
+    assert lines(cut) == [("fiz 30 abates", (1,)), ("eu vou ali", ())]
+    dialog = open_dialog(qtbot, cut)
+    dialog.kind.setCurrentIndex(dialog.kind.findData(SuggestionKind.WORDS))
+    settle(qtbot, dialog)
+    assert "já marcada" in dialog.result.text() and not dialog.apply_button.isEnabled()
+    dialog.reject()
+    cut.undo_action.trigger()
+    assert lines(cut)[0] == ("fiz 30 abates", ())
+
+
+def test_words_can_be_marked_by_hand_in_the_captions_tab(qtbot, cut):
+    with_captions(cut, "que jogada linda")
+    panel = cut.captions.panel
+    assert not panel.words_button.isEnabled()
+    panel.list.setCurrentRow(0)
+    panel.words_menu.aboutToShow.emit()
+    _first, second, _third = panel.words_menu.actions()
+    assert second.text() == "jogada" and not second.isChecked()
+    second.trigger()
+    assert lines(cut) == [("que jogada linda", (1,))]
+    panel.words_menu.aboutToShow.emit()
+    assert [a.isChecked() for a in panel.words_menu.actions()] == [False, True, False]
+    panel.words_menu.actions()[1].trigger()
+    assert lines(cut) == [("que jogada linda", ())]
+    assert cut.undo_action.text() == "&Desfazer: destacar palavras"
+
+
+def test_reading_shows_how_far_it_is(qtbot, cut):
+    dialog = open_dialog(qtbot, cut)
+    dialog.show_busy("lendo")
+    assert dialog.progress.maximum() == 0  # ainda sem saber quanto falta
+    dialog.show_progress(0.4)
+    assert (dialog.progress.value(), dialog.progress.maximum()) == (40, 100)
+    dialog.reject()

@@ -403,6 +403,13 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - Conferido quadro a quadro contra a exportação (cor, fade entre pedaços, zoom animado, transição, texto, velocidade, 30 e 29,97). Num vídeo de taxa variável, um pedaço que começa no meio do clipe conta os tempos do seu primeiro quadro: a imagem pode sair deslocada em até um intervalo entre quadros da gravação (maior onde a captura engasgou).
 - Limites: imagem menos nítida que o original; logo depois de uma edição aparece o vídeo sem efeitos; os sons continuam no máximo dois; a caixa "Efeitos ao tocar" volta ligada ao abrir o app.
 
+## Sugestões pelo conteúdo (Fase 9.20)
+- Domínio: `movement.py` acha para onde a imagem corre, com blocos de quadros de 96×54 procurados no quadro seguinte (só vale quando boa parte anda junto), e mudanças repentinas; `motion.py::loud_events` mede quanto cada som passa do normal; `captions/emphasis.py` pontua palavras e leva as marcas de um texto para outro.
+- Aplicação: `use_cases/suggestions.py` diz quais trechos olhar, `look` lê e mede (em background), e as funções `suggest_*` montam a lista. Aplicar reaproveita `track_transitions` e `auto_motion`.
+- Infraestrutura: porta `FrameReader`, em `ffmpeg/frames.py`; lê só o trecho pedido.
+- Palavras marcadas: `Caption.emphasis` guarda posições no texto e `CaptionStyle.emphasis`, a cor. Com a caixa escura, a caixa e as letras vão em eventos separados do ASS, para ela não se dividir em faixas. Sem palavra marcada, o ASS é o mesmo de antes.
+- UI: `ui/automation/suggestions_controller.py` e `suggestions_dialog.py`; menu Destacar em `ui/captions/panel.py`.
+
 ## Batidas da música (Fase 9.19)
 - Domínio: `domain/music` (sinal de ataque, andamento, batidas e `BeatCorrection`), recuperado da 5.2 sem drops nem volume por batida.
 - Aplicação: porta `MusicAnalyzer`; `use_cases/beats.py` leva as batidas do arquivo para quadros, por clipe; `use_cases/beat_cuts.py` rola os cortes (confere sobra do arquivo, vizinhos, vinculados e transições; o que não chega na batida fica). `plan_auto_motion` e `plan_cut_sounds` recebem os quadros das batidas prontos.

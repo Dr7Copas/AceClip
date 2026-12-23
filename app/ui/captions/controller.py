@@ -62,6 +62,7 @@ class CaptionsController(QObject):
         panel.text_requested.connect(self.edit_text)
         panel.retime_requested.connect(self.retime)
         panel.remove_requested.connect(self.remove)
+        panel.emphasis_requested.connect(self.emphasize)
         panel.style_requested.connect(self.choose_style)
 
     def use_samples(self, samples: CaptionSamples, pause: Callable[[], object]) -> None:
@@ -204,6 +205,9 @@ class CaptionsController(QObject):
             return max(0, round(clip.source_at(frame, rate) * 1000))
 
         self._workspace.retime_caption(placed.caption.caption_id, source_ms(start), source_ms(end))
+
+    def emphasize(self, placed: PlacedCaption, words: tuple[int, ...]) -> None:
+        self._workspace.set_caption_emphasis(placed.caption.caption_id, words)
 
     def remove(self, placed: PlacedCaption) -> None:
         self._workspace.remove_caption(placed.caption.caption_id)

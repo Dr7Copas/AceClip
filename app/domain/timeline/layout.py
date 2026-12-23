@@ -2,8 +2,9 @@
 "Empilhado" (dois recortes, um em cima do outro: a webcam e o jogo).
 
 Um recorte é medido em décimos de milésimo da imagem, então vale para qualquer resolução. Ele
-tem sempre a proporção do lugar onde vai aparecer: nada é esticado. "Cheia" é guardada no zoom e
-no foco do clipe, como sempre foi; "Empilhado", em ``Clip.stack``.
+tem a proporção do lugar onde vai aparecer: nada é esticado. Só "Cheia" pode mostrar mais do que
+cabe (até a imagem inteira); o que sobra da tela recebe o fundo borrado. "Cheia" é guardada no
+zoom e no foco do clipe, como sempre foi; "Empilhado", em ``Clip.stack``.
 """
 
 from dataclasses import dataclass, replace
@@ -16,6 +17,7 @@ SCALE = 10_000  # a largura (ou a altura) inteira da imagem
 MIN_SIDE = 400  # 4%: menor que isso é só borrão
 SPLIT_RANGE = (150, 850)  # milésimos da altura da tela que ficam para a parte de cima
 DEFAULT_SPLIT = 320
+SNAP = 250  # 2,5%: perto de cobrir a tela, o recorte cobre (em vez de sobrar um fio)
 
 Size = tuple[int, int]
 
@@ -74,6 +76,7 @@ class Layout:
     zoom: int = FIT_ZOOM.base
     focus_x: int = CENTER_FOCUS.base
     focus_y: int = CENTER_FOCUS.base
+    blur_background: bool = False  # a própria imagem borrada no lugar das bordas pretas
 
 
 def split_heights(split: int, canvas_height: int) -> tuple[int, int]:
@@ -146,16 +149,66 @@ def smallest_full(source: Size, canvas: Size) -> float:
 
 def full_crop(layout: Layout, source: Size, canvas: Size) -> Crop:
     """O que aparece com esse zoom e foco (o que passa da imagem é desconsiderado)."""
-    width, _height = _shown(source, canvas, layout.zoom)
-    center = (layout.focus_x * SCALE / 1000, layout.focus_y * SCALE / 1000)
-    return placed(center, width, shape_for(canvas, source))
+    width, height = _shown(source, canvas, layout.zoom)
+    x, y = layout.focus_x * SCALE / 1000, layout.focus_y * SCALE / 1000
+    return _around((x, y), _side(width), _side(height))
 
 
-def full_layout(crop: Crop, source: Size, canvas: Size) -> Layout:
-    """Zoom e foco que mostram o recorte, sem deixar borda preta por arredondamento."""
+def leaves_bars(crop: Crop, source: Size, canvas: Size) -> bool:
+    """O recorte mostra mais do que cabe: sobra tela em cima e embaixo (ou dos lados)."""
+    return _reach(crop, shape_for(canvas, source)) > _covering(source, canvas) + SNAP / 2
+
+
+def resized_full(
+    crop: Crop, corner: tuple[int, int], point: tuple[float, float], source: Size, canvas: Size
+) -> Crop:
+    """Puxa um canto em "Cheia". Até a imagem acabar num dos lados, mantém a proporção da tela;
+    daí em diante continua só no outro, até a imagem inteira."""
+    shape = shape_for(canvas, source)
+    right, down = corner[0] > 0, corner[1] > 0
+    anchor_x = crop.x if right else crop.x + crop.width
+    anchor_y = crop.y if down else crop.y + crop.height
+    room_x = SCALE - anchor_x if right else anchor_x
+    room_y = SCALE - anchor_y if down else anchor_y
+    across = min(max(0.0, (point[0] - anchor_x) * corner[0]), room_x)
+    along = min(max(0.0, (point[1] - anchor_y) * corner[1]), room_y)
+    smallest, cover = smallest_full(source, canvas), _covering(source, canvas)
+    # o lado que ainda cresce depois de cobrir para na borda; no outro, o canto oposto cede
+    room = room_x if shape <= 1 else room_y * shape
+    width = min(max(across, along * shape, smallest), room)
+    if width < smallest:
+        return crop
+    if cover < width < cover + SNAP:
+        width = cover
+    w, h = _side(width), _side(width / shape)
+    return _around((anchor_x + corner[0] * w / 2, anchor_y + corner[1] * h / 2), w, h)
+
+
+def _around(center: tuple[float, float], width: int, height: int) -> Crop:
+    x = min(max(round(center[0] - width / 2), 0), SCALE - width)
+    y = min(max(round(center[1] - height / 2), 0), SCALE - height)
+    return Crop(x, y, width, height)
+
+
+def _covering(source: Size, canvas: Size) -> float:
+    """Largura do maior recorte que ainda cobre a tela."""
+    return min(SCALE, SCALE * shape_for(canvas, source))
+
+
+def _reach(crop: Crop, shape: float) -> float:
+    """Largura da tela em unidades da imagem (passa de ``SCALE`` quando sobra dos lados)."""
+    return max(crop.width, crop.height * shape)
+
+
+def full_layout(crop: Crop, source: Size, canvas: Size, blur: bool = True) -> Layout:
+    """Zoom e foco que mostram o recorte, sem deixar borda preta por arredondamento.
+
+    ``blur``: fundo borrado quando o recorte não cobre a tela."""
+    bars = leaves_bars(crop, source, canvas)
     fit_width = _shown(source, canvas, 100)[0]
-    zoom = round(100 * fit_width / crop.width)
-    zoom = min(max(zoom, cover_zoom(*source, *canvas)), ZOOM_RANGE[1])
+    zoom = round(100 * fit_width / _reach(crop, shape_for(canvas, source)))
+    lowest = FIT_ZOOM.base if bars else cover_zoom(*source, *canvas)
+    zoom = min(max(zoom, lowest), ZOOM_RANGE[1])
     shown = _shown(source, canvas, zoom)
     focus = []
     for center, side in zip(crop.center, shown, strict=True):
@@ -163,7 +216,7 @@ def full_layout(crop: Crop, source: Size, canvas: Size) -> Layout:
         low, high = ceil(half - 1e-6), floor(1000 - half + 1e-6)
         wanted = round(center * 1000 / SCALE)
         focus.append(min(max(wanted, low), high) if low <= high else CENTER_FOCUS.base)
-    return Layout(None, zoom, *focus)
+    return Layout(None, zoom, *focus, blur_background=bars and blur)
 
 
 def centered_full(source: Size, canvas: Size) -> Layout:

@@ -30,6 +30,7 @@ from app.domain.timeline import (
     move_clip,
     new_id,
     set_animated,
+    set_blur_background,
     set_color,
     set_effects,
     set_fades,
@@ -390,6 +391,17 @@ class SetFraming:
 
     def apply(self, project: AceClipProject) -> Timeline:
         return set_framing(project.timeline, self.clip_id, self.zoom, self.focus_x, self.focus_y)
+
+
+@dataclass(frozen=True)
+class SetBlurBackground:
+    label: ClassVar[str] = "fundo borrado"
+
+    clip_id: str
+    blur: bool
+
+    def apply(self, project: AceClipProject) -> Timeline:
+        return set_blur_background(project.timeline, self.clip_id, self.blur)
 
 
 @dataclass(frozen=True)

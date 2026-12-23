@@ -218,7 +218,7 @@ def test_phase6_features_by_clicks_survive_reopening_and_reach_the_export(
         assert workspace.close_project()
         prompts.open_paths.append(saved)
         assert workspace.open_project()
-        assert json.loads(saved.read_text(encoding="utf-8"))["format_version"] == 11
+        assert json.loads(saved.read_text(encoding="utf-8"))["format_version"] == 12
         project = workspace.document.project
         assert (project.timeline, project.caption_style, project.overlays,
                 project.captions) == before  # fmt: skip

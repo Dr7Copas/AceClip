@@ -45,15 +45,15 @@ def test_save_and_load_round_trip(repo, tmp_path, reference_project):
 
 
 def test_saved_document_matches_reference_format(
-    reference_v11_project, reference_v11_path, project_dir
+    reference_v12_project, reference_v12_path, project_dir
 ):
-    """Protege o formato v11: mudar a saída exige nova versão e migração, depois que um
+    """Protege o formato v12: mudar a saída exige nova versão e migração, depois que um
     instalador sair com ele.
 
     Usa uma pasta de projeto fixa para o caminho relativo não depender da máquina.
     """
-    data = encode_project(reference_v11_project, project_dir)
-    assert data == reference_v11_path.read_bytes().replace(b"\r\n", b"\n")
+    data = encode_project(reference_v12_project, project_dir)
+    assert data == reference_v12_path.read_bytes().replace(b"\r\n", b"\n")
 
 
 def test_reference_v10_loads_with_every_new_field(repo, reference_v10_project, reference_v10_path):
@@ -62,9 +62,17 @@ def test_reference_v10_loads_with_every_new_field(repo, reference_v10_project, r
 
 
 def test_reference_v11_loads_with_the_stacked_clip(repo, reference_v11_project, reference_v11_path):
-    loaded = repo.load(reference_v11_path)
+    loaded = repo.open(reference_v11_path).project
     assert loaded.state() == reference_v11_project.state()
     assert next(iter(loaded.timeline.clips())).stack.split == 296
+
+
+def test_reference_v12_loads_with_the_blurred_background(
+    repo, reference_v12_project, reference_v12_path
+):
+    loaded = repo.load(reference_v12_path)
+    assert loaded.state() == reference_v12_project.state()
+    assert [c.blur_background for c in loaded.timeline.clips()].count(True) == 1
 
 
 def test_color_table_is_found_when_the_project_folder_moves(repo, tmp_path, reference_v10_project):

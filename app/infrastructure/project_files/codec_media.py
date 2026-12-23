@@ -34,7 +34,8 @@ from app.infrastructure.project_files.file_refs import file_ref, relative_path, 
 from app.infrastructure.project_files.schema_v2 import FractionV2
 from app.infrastructure.project_files.schema_v3 import AnimatedValueV3
 from app.infrastructure.project_files.schema_v10 import MediaV10, TransitionV10
-from app.infrastructure.project_files.schema_v11 import CropV11, StackV11, TimelineV11
+from app.infrastructure.project_files.schema_v11 import CropV11, StackV11
+from app.infrastructure.project_files.schema_v12 import TimelineV12
 
 
 def media_to_document(source: MediaSource, base_dir: Path | None) -> dict[str, Any]:
@@ -164,6 +165,7 @@ def _clip_to_document(clip: Clip, base_dir: Path | None) -> dict[str, Any]:
             {"time": _fraction(point.time), "percent": point.percent} for point in clip.ramp
         ],
         "stack": _stack_to_document(clip.stack),
+        "blur_background": clip.blur_background,
     }
 
 
@@ -194,7 +196,7 @@ def _animated_to_document(value: AnimatedValue) -> dict[str, Any]:
     }
 
 
-def document_to_timeline(document: TimelineV11, base_dir: Path | None) -> Timeline:
+def document_to_timeline(document: TimelineV12, base_dir: Path | None) -> Timeline:
     tracks = []
     for track in document.tracks:
         kind = TrackKind(track.kind)
@@ -230,6 +232,7 @@ def document_to_timeline(document: TimelineV11, base_dir: Path | None) -> Timeli
                     for e in c.effects
                 ),
                 stack=_to_stack(c.stack),
+                blur_background=c.blur_background,
             )
             for c in track.clips
         )

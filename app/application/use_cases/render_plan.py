@@ -202,6 +202,7 @@ def clip_segment(
         focus_y_keys=clip.focus_y.keyframes,
         effects=tuple(effect for effect in clip.effects if effect.visible),
         stack=clip.stack,
+        blur_background=clip.blur_background and clip.stack is None,  # empilhado cobre a tela
     )
 
 
@@ -280,6 +281,7 @@ def looks_different(segment: VideoSegment, size: Resolution) -> bool:
         or bool(segment.brightness_keys or segment.contrast_keys or segment.saturation_keys)
         or segment.framed
         or segment.stack is not None
+        or segment.blur_background
         or bool(segment.effects)
         or bool(segment.ramp)  # o player só acompanha a velocidade aos saltos
         or width * size.height != height * size.width

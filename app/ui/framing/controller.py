@@ -251,8 +251,9 @@ def _moving(clip: Clip) -> bool:
 def _layout_at(clip: Clip, frame: int, project: AceClipProject) -> Layout:
     if clip.stack is not None:
         return Layout(clip.stack)
+    blur = clip.blur_background
     if not _moving(clip):
-        return Layout(None, clip.zoom.base, clip.focus_x.base, clip.focus_y.base)
+        return Layout(None, clip.zoom.base, clip.focus_x.base, clip.focus_y.base, blur)
     now = clip.source_at(Fraction(frame), project.frame_rate)
     values = (round(v.value_at(now)) for v in (clip.zoom, clip.focus_x, clip.focus_y))
-    return Layout(None, *values)
+    return Layout(None, *values, blur)

@@ -22,11 +22,12 @@ from app.domain.timeline.layout import (
     first_stack,
     full_crop,
     full_layout,
+    leaves_bars,
     moved,
     placed,
     resized,
+    resized_full,
     shape_for,
-    smallest_full,
     stack_shapes,
     with_split,
 )
@@ -64,7 +65,10 @@ class FramingStage(QWidget):
         self._ready = False
 
         self.full_button = QPushButton("Cheia")
-        self.full_button.setToolTip("Uma parte da gravação cobre a tela toda")
+        self.full_button.setToolTip(
+            "Uma parte da gravação na tela toda. Puxe um canto além da altura para mostrar mais "
+            "dos lados: em cima e embaixo fica a imagem borrada"
+        )
         self.stack_button = QPushButton("Empilhado")
         self.stack_button.setToolTip(
             "Duas partes da gravação, uma em cima da outra: por exemplo, a webcam e o jogo"
@@ -215,10 +219,10 @@ class FramingStage(QWidget):
         source, canvas = self._sizes
         stack = self._layout.stack
         if stack is None:
-            shape, smallest = shape_for(canvas, source), smallest_full(source, canvas)
+            crop = resized_full(self._crop(name), (right, down), (x, y), source, canvas)
         else:
-            shape, smallest = stack_shapes(stack.split, source, canvas)[name == BOTTOM], 0
-        crop = resized(self._crop(name), (right, down), (x, y), shape, smallest)
+            shape = stack_shapes(stack.split, source, canvas)[name == BOTTOM]
+            crop = resized(self._crop(name), (right, down), (x, y), shape)
         self._set_crop(name, crop)
 
     def _set_crop(self, name: str, crop: Crop) -> None:
@@ -236,8 +240,13 @@ class FramingStage(QWidget):
             self._change(Layout(with_split(stack, split, *self._sizes)))
 
     def _change_full(self, crop: Crop) -> None:
+        """Ao passar do que cabe na tela, o fundo é borrado; quem já deixou bordas pretas num
+        clipe assim continua com elas."""
+        before, full = self._before
+        had_bars = before.stack is None and leaves_bars(full, *self._sizes)
+        blur = before.blur_background if self.dragging and had_bars else True
         self._full = crop
-        self._change(full_layout(crop, *self._sizes))
+        self._change(full_layout(crop, *self._sizes, blur))
 
     def _change(self, layout: Layout) -> None:
         self._layout = layout

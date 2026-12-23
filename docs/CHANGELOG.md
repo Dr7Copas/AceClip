@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.24 (Cheia com fundo borrado)
+- Na tela de enquadramento, a caixa de **Cheia** passa do que cabe na tela: ao chegar na altura da gravação, continua alargando até mostrar a imagem inteira. O que sobra em cima e embaixo (ou dos lados, num projeto deitado) recebe a própria imagem **borrada**, tirada do meio da parte escolhida.
+- Voltando a caixa para perto do tamanho que cobre a tela, ela encaixa e o fundo sai.
+- Caixa **Fundo borrado** no Enquadramento do painel do clipe: liga e desliga em qualquer clipe de vídeo ou foto, em qualquer formato. Nada muda sozinho em clipes que já existem.
+- **Formato do projeto: versão 12.** Os anteriores abrem com o fundo desligado (bordas pretas, como antes).
+- Conferido na exportação real, pela cor: fundo com zoom fixo e animado, zoom 100%, transição e quadro parado.
+- Limites: tocando na tela de enquadramento, o borrão é uma aproximação; pausado, é o da exportação. A intensidade é fixa. A caixa sempre usa a altura toda antes de alargar.
+
 ### Fase 9 — Etapa 9.23 (Tela de enquadramento, no estilo do editor de clipes da Twitch)
 - No Gameplay Clips, o preview mostra a **gravação inteira** à esquerda, com caixas no que aparece, e o **resultado em pé** à direita. Parado ou tocando.
 - **Cheia:** uma caixa; arraste para escolher a parte, puxe um canto para aproximar. **Empilhado:** duas caixas (a webcam em cima, o jogo embaixo); a alça entre as partes muda quanto cada uma ocupa. As caixas mantêm a proporção do lugar delas: nada estica, e elas não saem da gravação.

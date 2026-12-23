@@ -48,7 +48,7 @@ REFERENCE_V1 = FIXTURES / "v1_reference.aceclip"
 
 VALID_DOCUMENT = {
     "format_name": "AceClip",
-    "format_version": 11,
+    "format_version": 12,
     "project_id": "6f1c2b7e-3d7a-4c39-9b1e-2a8d5f0c4e11",
     "name": "Projeto",
     "created_at": "2026-12-05T12:00:00Z",
@@ -108,6 +108,7 @@ REFERENCE_V8 = FIXTURES / "v8_reference.aceclip"
 REFERENCE_V9 = FIXTURES / "v9_reference.aceclip"
 REFERENCE_V10 = FIXTURES / "v10_reference.aceclip"
 REFERENCE_V11 = FIXTURES / "v11_reference.aceclip"
+REFERENCE_V12 = FIXTURES / "v12_reference.aceclip"
 PROJECT_DIR = Path(r"C:\Projetos\AceClip")
 
 
@@ -448,3 +449,17 @@ def reference_v2_path():
 @pytest.fixture
 def project_dir():
     return PROJECT_DIR
+
+
+@pytest.fixture
+def reference_v12_project(reference_v11_project):
+    """A referência v11 com um clipe de fundo borrado."""
+    video, *others = reference_v11_project.timeline.tracks
+    *rest, last = video.clips
+    video = replace(video, clips=(*rest, replace(last, blur_background=True)))
+    return replace(reference_v11_project, timeline=Timeline((video, *others)))
+
+
+@pytest.fixture
+def reference_v12_path():
+    return REFERENCE_V12

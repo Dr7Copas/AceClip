@@ -51,6 +51,7 @@ class VideoSegment:
     focus_y_keys: tuple[Keyframe, ...] = ()
     effects: tuple[ClipEffect, ...] = ()  # só os que mudam a imagem, em ordem
     stack: Stack | None = None  # dois recortes empilhados, montados antes do zoom e do foco
+    blur_background: bool = False  # a imagem borrada atrás, no lugar do preto
 
     def source_after(self, seconds: Fraction) -> Fraction:
         """O instante do arquivo ``seconds`` de tela depois do começo do trecho."""

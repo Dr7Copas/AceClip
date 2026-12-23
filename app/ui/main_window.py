@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 from app.application.commands.timeline import (
     AddManyToTimeline,
     SetAnimation,
+    SetBlurBackground,
     SetColor,
     SetFades,
     SetFraming,
@@ -499,6 +500,12 @@ class MainWindow(QMainWindow):
                 inspector.refresh()
 
         inspector.framing_changed.connect(change_framing)
+
+        def change_blur(clip_id: str, blur: bool) -> None:
+            if not self.workspace.run_timeline(SetBlurBackground(clip_id, blur)):
+                inspector.refresh()
+
+        inspector.blur_changed.connect(change_blur)
         connect_effects(
             inspector.effects, self.workspace, self._prompts, inspector.refresh,
             lambda text: self.statusBar().showMessage(text, 15_000),

@@ -9,8 +9,10 @@ from tests.unit.application.test_gameplay_clips import highlight, vertical_works
 from app.application.commands.timeline import (
     AddMediaToTimeline,
     SetAnimation,
+    SetBlurBackground,
     SetLayout,
     SetTrackFlags,
+    SplitClip,
 )
 from app.application.use_cases import build_still_plan, gameplay_clips
 from app.application.use_cases.render_plan import looks_different, video_segments
@@ -112,3 +114,31 @@ def test_a_photo_is_refused(workspace, prompts, prober, tmp_path):
     clip = videos(workspace)[-1]
     assert not workspace.run_timeline(SetLayout(clip.clip_id, STACKED))
     assert "fotos" in prompts.errors[-1][1]
+
+
+def test_blurred_background_follows_the_clip(workspace):
+    wide = Layout(None, 178, 400, 500, blur_background=True)
+    first, second = make(workspace, wide)
+    assert first.blur_background and second.blur_background
+    project = workspace.document.project
+    assert build_still_plan(project, 5).video[0].blur_background
+    kept = fill_canvas(project.timeline, project.media_by_id, (1080, 1920), (1920, 1080))
+    assert kept == project.timeline
+    assert workspace.run_timeline(SplitClip(first.clip_id, 30))
+    assert all(c.blur_background for c in videos(workspace))
+    workspace.run_timeline(SetBlurBackground(second.clip_id, False))
+    assert [c.blur_background for c in videos(workspace)] == [True, True, False]
+    workspace.undo()
+    workspace.run_timeline(SetLayout(first.clip_id, STACKED))
+    assert not videos(workspace)[0].blur_background
+    audio = next(c for c in project.timeline.clips() if c.kind is TrackKind.AUDIO)
+    with pytest.raises(DomainValidationError):
+        replace(audio, blur_background=True)
+
+
+def test_blurred_background_works_on_a_photo(workspace, prober, tmp_path):
+    photo = prober.probe(tmp_path / "foto.jpg")
+    workspace.add_media(workspace.document, (photo,))
+    workspace.run_timeline(AddMediaToTimeline(photo.media_id, duration=60))
+    assert workspace.run_timeline(SetBlurBackground(videos(workspace)[-1].clip_id, True))
+    assert videos(workspace)[-1].blur_background

@@ -15,9 +15,16 @@ Documento JSON UTF-8 com extensão `.aceclip`. Campos obrigatórios: `format_nam
 - **Versão 8 (Etapa 6.5):** estilo das legendas.
 - **Versão 9 (Etapa 6.6, a da 1.0.0):** sobreposições e fontes do usuário.
 - **Versão 10 (Etapa 9.10):** efeitos por clipe, transições novas, legendas animadas, vídeos por cima e fotos.
-- **Versão 11 (Etapa 9.23, atual):** enquadramento empilhado.
+- **Versão 11 (Etapa 9.23):** enquadramento empilhado.
+- **Versão 12 (Etapa 9.24, atual):** fundo borrado.
 
-## Versão 11 (atual)
+## Versão 12 (atual)
+
+Exemplo completo: `tests/fixtures/projects/v12_reference.aceclip`. Acrescenta à v11, em cada clipe, `blur_background` (obrigatório): `true` ou `false`. Ligado, a área que a imagem não cobre mostra ela mesma borrada em vez de preto. Só em clipes de vídeo e fotos (em áudio, `false`); com `stack`, não tem efeito.
+
+Migração v11→v12: acrescenta `false`; um v11 que já tenha o campo é recusado. O original é copiado para `<nome>.v11-backup.aceclip` antes de regravar.
+
+## Versão 11 (antiga, só leitura)
 
 Exemplo completo: `tests/fixtures/projects/v11_reference.aceclip`. Acrescenta à v10, em cada clipe, `stack` (obrigatório): `null` ou `{"top", "bottom", "split"}`.
 

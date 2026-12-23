@@ -12,11 +12,12 @@ from app.domain.timeline.layout import (
     first_stack,
     full_crop,
     full_layout,
+    leaves_bars,
     moved,
     placed,
     resized,
+    resized_full,
     shape_for,
-    smallest_full,
     stack_shapes,
     with_split,
 )
@@ -84,7 +85,8 @@ def test_pulling_a_corner_keeps_the_shape_and_the_opposite_corner(corner):
 def test_full_stops_at_the_maximum_zoom():
     shape = shape_for(CANVAS, SOURCE)
     crop = full_crop(centered_full(SOURCE, CANVAS), SOURCE, CANVAS)
-    least = resized(crop, (1, 1), (crop.x, crop.y), shape, smallest_full(SOURCE, CANVAS))
+    least = resized_full(crop, (1, 1), (crop.x, crop.y), SOURCE, CANVAS)
+    assert abs(least.width / least.height - shape) < 0.01
     assert full_layout(least, SOURCE, CANVAS).zoom == 400
 
 
@@ -112,6 +114,50 @@ def test_split_has_limits(split):
         Stack(crop, crop, split)
 
 
-def test_a_clip_that_shows_everything_gets_a_crop_inside_the_picture():
-    crop = full_crop(Layout(), SOURCE, CANVAS)  # zoom 100%, com bordas
-    assert crop.height == SCALE and abs(ratio(crop) - 9 / 16) < 0.002
+def test_a_clip_with_bars_shows_the_whole_picture_in_the_box():
+    crop = full_crop(Layout(), SOURCE, CANVAS)  # zoom 100%
+    assert crop == Crop(0, 0, SCALE, SCALE) and leaves_bars(crop, SOURCE, CANVAS)
+
+
+def test_pulling_past_the_height_widens_up_to_the_whole_picture():
+    crop = full_crop(centered_full(SOURCE, CANVAS), SOURCE, CANVAS)
+    wide = resized_full(crop, (1, 1), (crop.x + 5600, SCALE), SOURCE, CANVAS)
+    assert (wide.x, wide.width, wide.height) == (crop.x, 5600, SCALE)
+    layout = full_layout(wide, SOURCE, CANVAS)
+    assert layout.blur_background and layout.zoom == round(100 / 0.56)
+    again = full_crop(layout, SOURCE, CANVAS)
+    assert abs(again.width - wide.width) <= 40 and abs(again.x - wide.x) <= 30
+    assert not full_layout(wide, SOURCE, CANVAS, blur=False).blur_background
+    whole = resized_full(moved(wide, -SCALE, 0), (1, 1), (99_999, 99_999), SOURCE, CANVAS)
+    assert whole == Crop(0, 0, SCALE, SCALE)
+    assert full_layout(whole, SOURCE, CANVAS) == Layout(blur_background=True)
+
+
+@pytest.mark.parametrize("corner", [(-1, -1), (1, -1), (-1, 1), (1, 1)])
+def test_a_small_box_grows_to_the_full_height_before_widening(corner):
+    start = placed((5000, 5000), 2600, shape_for(CANVAS, SOURCE))
+    fixed = (start.x, start.x + start.width)[corner[0] < 0]
+    last = 0
+    for step in range(0, 5000, 100):
+        point = (fixed + corner[0] * step, 5000)
+        crop = resized_full(start, corner, point, SOURCE, CANVAS)
+        assert crop.width >= last and fixed == (crop.x, crop.x + crop.width)[corner[0] < 0]
+        assert crop.height == SCALE or abs(ratio(crop) - 9 / 16) < 0.01
+        last = crop.width
+    assert last > 4500 and crop.height == SCALE
+
+
+def test_almost_covering_snaps_to_covering():
+    crop = full_crop(centered_full(SOURCE, CANVAS), SOURCE, CANVAS)
+    near = resized_full(crop, (1, 1), (crop.x + 3300, SCALE), SOURCE, CANVAS)
+    layout = full_layout(near, SOURCE, CANVAS)
+    assert (layout.zoom, layout.blur_background) == (317, False)
+
+
+def test_a_vertical_recording_grows_upwards_in_a_wide_project():
+    source, canvas = (1080, 1920), (1920, 1080)
+    crop = full_crop(centered_full(source, canvas), source, canvas)
+    tall = resized_full(crop, (1, 1), (SCALE, crop.y + 6000), source, canvas)
+    assert (tall.y, tall.width, tall.height) == (crop.y, SCALE, 6000)
+    again = full_crop(full_layout(tall, source, canvas), source, canvas)
+    assert leaves_bars(tall, source, canvas) and abs(again.height - 6000) <= 40

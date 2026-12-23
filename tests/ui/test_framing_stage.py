@@ -247,3 +247,47 @@ def test_opening_the_highlights_brings_the_side_panels_back(window):
     window._open_highlights(window.workspace.document.project.media[0].media_id)
     assert not window.editor_screen.left_tabs.isHidden()
     assert not window.framing.stage.wide_button.isChecked()
+
+
+def test_pulling_past_the_height_shows_more_with_a_blurred_background(qtbot, window, prompts):
+    make_clip(qtbot, window, prompts)
+    stage = window.framing.stage
+    view, box = stage.source_view, stage.source_view.box("bottom")
+    drag(view, box.bottomRight(), box.width() * 0.8, 0)
+    first = videos(window)[0]
+    assert first.blur_background and 165 <= first.zoom.base <= 185
+    wide = view.box("bottom")
+    assert wide.width() == pytest.approx(box.width() * 1.8, rel=0.02)
+    assert wide.height() == pytest.approx(view.picture_rect.height(), abs=1)
+    image = QImage(192, 108, QImage.Format.Format_RGB32)
+    image.fill(QColor("red"))
+    stage.set_picture(image)
+    result = stage.result_view
+    assert result.exact is None
+    shot, area = result.grab().toImage(), result.canvas_rect
+    ratio = shot.width() / result.width()
+    above = shot.pixelColor(round(area.center().x() * ratio), round((area.y() + 8) * ratio))
+    assert above.red() > 200  # sem o fundo seria preto
+    drag(view, wide.center(), 20, 0)  # mover não muda o tamanho nem tira o fundo
+    assert videos(window)[0].blur_background and videos(window)[0].zoom.base == first.zoom.base
+    now = view.box("bottom")
+    drag(view, now.bottomRight(), -now.width() * 0.45, 0)
+    assert not videos(window)[0].blur_background and videos(window)[0].zoom.base == 317
+
+
+def test_the_choice_of_black_bars_in_the_clip_panel_is_kept(qtbot, window, prompts):
+    make_clip(qtbot, window, prompts)
+    view = window.framing.stage.source_view
+    box = view.box("bottom")
+    drag(view, box.bottomRight(), box.width() * 0.8, 0)
+    clip = videos(window)[0]
+    window.editor_screen.timeline_panel.view.select(clip.clip_id)
+    framing = window.editor_screen.inspector.framing
+    qtbot.waitUntil(framing.blur_box.isChecked, timeout=WAIT_MS)
+    framing.blur_box.click()
+    assert not videos(window)[0].blur_background
+    qtbot.waitUntil(lambda: not window.framing.stage.layout_shown.blur_background, timeout=WAIT_MS)
+    drag(view, view.box("bottom").center(), 15, 0)
+    assert not videos(window)[0].blur_background
+    window.framing.stage.stack_button.click()
+    qtbot.waitUntil(lambda: not framing.blur_box.isEnabled(), timeout=WAIT_MS)

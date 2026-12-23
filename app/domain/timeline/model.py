@@ -77,6 +77,8 @@ class Clip:
     effects: tuple[ClipEffect, ...] = field(default=(), kw_only=True)  # só vídeo, em ordem
     # dois recortes, um em cima do outro; zoom e foco valem sobre a tela já montada
     stack: Stack | None = field(default=None, kw_only=True)  # só vídeo
+    # a própria imagem borrada no lugar das bordas pretas (sem efeito quando ela cobre a tela)
+    blur_background: bool = field(default=False, kw_only=True)  # só vídeo
 
     def __post_init__(self) -> None:
         for field_name in ("clip_id", "media_id"):
@@ -123,6 +125,7 @@ class Clip:
             or self.framed
             or self.effects
             or self.stack is not None
+            or self.blur_background
         ):
             raise TimelineError(
                 "Cor, enquadramento, transição e efeitos são ajustes de clipe de vídeo"
@@ -131,6 +134,8 @@ class Clip:
             raise TimelineError("Transição inválida")
         if self.stack is not None and not isinstance(self.stack, Stack):
             raise TimelineError("Enquadramento empilhado inválido")
+        if not isinstance(self.blur_background, bool):
+            raise TimelineError("O fundo borrado é ligado ou desligado")
 
     @property
     def end(self) -> int:

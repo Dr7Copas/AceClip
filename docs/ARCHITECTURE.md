@@ -490,3 +490,4 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - `ui/framing/`: `views.py` desenha e traduz o mouse, `stage.py` guarda o rascunho e avisa ao soltar, `controller.py` liga ao cursor e ao projeto. Sem clipes na timeline, mostra um quadro da gravação (`ThumbnailProvider.picture`) e guarda a escolha em memória, por gravação.
 - Imagem: os mesmos quadros do player (`set_picture_handler`, só o ativo da `VideoLane`), convertidos em outra thread (`feed.py`), uma de cada vez, pulando os atrasados. Medido com 1080p60 na máquina de desenvolvimento: 33 a 59 imagens por segundo, conforme o resto do computador. Pausado, o resultado é o quadro exato da exportação.
 - Com a tela aberta, os trechos com efeitos não são preparados.
+- Cheia além da tela (9.24): `resized_full` alarga a caixa até a imagem inteira. Continua sendo zoom e foco (zoom menor que o de cobrir a tela), com `Clip.blur_background` dizendo o que vai nas bordas.

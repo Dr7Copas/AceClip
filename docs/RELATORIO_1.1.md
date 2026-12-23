@@ -1,6 +1,8 @@
 # Relatório final da expansão (rumo à 1.1.0)
 
-Escrito em 2026-12-23, no fim da Etapa 9.20. Responde ao pedido de expansão de efeitos, biblioteca e automações, item por item. **Atualização da Etapa 9.23 (2026-12-23):** o Gameplay Clips ganhou a tela de enquadramento (Cheia ou Empilhado); o formato do projeto passou à versão 11.
+Escrito em 2026-12-23, no fim da Etapa 9.20. Responde ao pedido de expansão de efeitos, biblioteca e automações, item por item. **Atualização da Etapa 9.24 (2026-12-23):** fundo borrado em Cheia; o formato do projeto passou à versão 12.
+
+**Atualização da Etapa 9.23 (2026-12-23):** o Gameplay Clips ganhou a tela de enquadramento (Cheia ou Empilhado); o formato do projeto passou à versão 11.
 
 **Atualização da Etapa 9.22 (2026-12-23):** as 66 imagens paradas e as 11 animações citadas abaixo saíram da Biblioteca a pedido do usuário; ficaram 522 sons e 7 fontes. O histórico de cada etapa, com medidas e limites, está em `CHANGELOG.md`; o plano, em `EXPANSAO_1.1.md`.
 

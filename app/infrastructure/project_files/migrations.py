@@ -147,6 +147,14 @@ def _v10_to_v11(document: Document) -> Document:
     return {**document, "format_version": 11}
 
 
+def _v11_to_v12(document: Document) -> Document:
+    """A v12 só acrescenta o fundo borrado (desligado: as bordas continuam pretas)."""
+    for track in document["timeline"]["tracks"]:
+        for clip in track["clips"]:
+            _add_defaults(clip, {"blur_background": False}, version=11)
+    return {**document, "format_version": 12}
+
+
 def _add_defaults(target: Document, defaults: Document, version: int = 2) -> None:
     present = sorted(key for key in defaults if key in target)
     if present:  # versões antigas recusavam campos desconhecidos: não sobrescrever em silêncio
@@ -166,6 +174,7 @@ MIGRATIONS: Mapping[int, Migration] = {
     8: _v8_to_v9,
     9: _v9_to_v10,
     10: _v10_to_v11,
+    11: _v11_to_v12,
 }
 
 

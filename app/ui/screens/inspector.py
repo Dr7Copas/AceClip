@@ -97,6 +97,7 @@ class Inspector(QWidget):
     animation_changed = Signal(str, str, object)  # clip_id, propriedade, AnimatedValue
     color_changed = Signal(str, int, int, int)  # clip_id, brilho, contraste, saturação
     framing_changed = Signal(str, int, int, int)  # clip_id, zoom, foco x, foco y
+    blur_changed = Signal(str, bool)  # clip_id, fundo borrado
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -254,6 +255,7 @@ class Inspector(QWidget):
         form.addRow(self.color_box)
         self.framing = FramingSection()
         self.framing.framing_changed.connect(self.framing_changed)
+        self.framing.blur_changed.connect(self.blur_changed)
         self.framing.animation_changed.connect(self.animation_changed)
         form.addRow(self.framing)
 

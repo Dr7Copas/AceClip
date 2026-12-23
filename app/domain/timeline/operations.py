@@ -351,7 +351,18 @@ def with_layout(clip: Clip, layout: Layout) -> Clip:
         zoom=AnimatedValue(layout.zoom),
         focus_x=AnimatedValue(layout.focus_x),
         focus_y=AnimatedValue(layout.focus_y),
+        blur_background=layout.blur_background,
     )
+
+
+def set_blur_background(timeline: Timeline, clip_id: str, blur: bool) -> Timeline:
+    """Fundo borrado ou bordas pretas no vídeo do grupo."""
+    videos = [c for c in timeline.group(clip_id) if c.kind is TrackKind.VIDEO]
+    if not videos:
+        raise TimelineError("Esse clipe não tem imagem")
+    if any(_track_of(timeline, c).locked for c in videos):
+        raise TimelineError(LOCKED)
+    return _rebuild(timeline, {c.clip_id: replace(c, blur_background=blur) for c in videos})
 
 
 def set_effects(

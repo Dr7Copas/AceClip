@@ -15,6 +15,7 @@ MARGIN = 7  # as alças dos cantos passam da imagem
 HANDLE = 10
 REACH = 12  # distância do canto em que o mouse já pega a alça
 GRIP = QSize(58, 18)
+BLUR = QSize(12, 12)  # quanto menor, mais borrado
 CORNERS = ((-1, -1), (1, -1), (-1, 1), (1, 1))
 
 
@@ -233,6 +234,8 @@ class ResultView(_View):
             fit = min(self.canvas[0] / wide, self.canvas[1] / tall)
             scale = fit * shown.zoom / 100 * area.width() / self.canvas[0]
             center = QPointF(shown.focus_x / 1000, shown.focus_y / 1000)
+            if shown.blur_background:
+                painter.drawImage(area, _blurred(self.image, self.canvas, center))
             self._draw(painter, area, scale, center)
             return
         crops = (shown.stack.top, shown.stack.bottom)
@@ -270,6 +273,17 @@ class ResultView(_View):
             for row in (-1, 1):
                 dot = QPointF(grip.center().x() + (column - 1.5) * 6, grip.center().y() + row * 3)
                 painter.drawEllipse(dot, 1.4, 1.4)
+
+
+def _blurred(image: QImage, canvas: Size, center: QPointF) -> QImage:
+    """Parecido com o fundo da exportação e leve para cada quadro: encolher bem e ampliar."""
+    shown = fitted(canvas, QRectF(image.rect()))
+    shown.moveCenter(QPointF(image.width() * center.x(), image.height() * center.y()))
+    shown.moveLeft(min(max(shown.left(), 0), image.width() - shown.width()))
+    shown.moveTop(min(max(shown.top(), 0), image.height() - shown.height()))
+    smooth = Qt.TransformationMode.SmoothTransformation
+    tiny = image.copy(shown.toRect()).scaled(BLUR, Qt.AspectRatioMode.KeepAspectRatio, smooth)
+    return tiny.scaled(tiny.size() * 16, Qt.AspectRatioMode.IgnoreAspectRatio, smooth)
 
 
 def _corner(box: QRectF, corner: tuple[int, int]) -> QPointF:

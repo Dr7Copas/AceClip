@@ -42,8 +42,8 @@ def test_real_v1_to_v2_adds_empty_media_and_timeline(v1_document):
 
     result = migrate_to_current(v1_document)
 
-    assert (result.source_version, result.applied) == (1, (1, 2, 3, 4, 5, 6, 7, 8, 9, 10))
-    assert result.document["format_version"] == 11
+    assert (result.source_version, result.applied) == (1, (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11))
+    assert result.document["format_version"] == 12
     assert result.document["media"] == []
     assert result.document["timeline"] == {"tracks": []}
     assert result.document["markers"] == []
@@ -57,7 +57,7 @@ def test_v4_to_v5_adds_no_captions_and_refuses_an_unknown_field(valid_document):
     del valid_document["caption_style"], valid_document["overlays"]
     valid_document["format_version"] = 4
     result = migrate_to_current(valid_document)
-    assert result.applied == (4, 5, 6, 7, 8, 9, 10) and result.document["captions"] == []
+    assert result.applied == (4, 5, 6, 7, 8, 9, 10, 11) and result.document["captions"] == []
     valid_document["captions"] = []
     with pytest.raises(ProjectFormatError, match="campo desconhecido na versão 4: captions"):
         migrate_to_current(valid_document)
@@ -68,7 +68,7 @@ def test_v5_to_v6_adds_no_corrections_and_refuses_an_unknown_field(valid_documen
     del valid_document["overlays"]
     valid_document["format_version"] = 5
     result = migrate_to_current(valid_document)
-    assert result.applied == (5, 6, 7, 8, 9, 10) and result.document["beat_corrections"] == []
+    assert result.applied == (5, 6, 7, 8, 9, 10, 11) and result.document["beat_corrections"] == []
     valid_document["beat_corrections"] = []
     with pytest.raises(
         ProjectFormatError, match="campo desconhecido na versão 5: beat_corrections"
@@ -200,7 +200,7 @@ def test_v2_to_v3_adds_neutral_values_without_touching_the_original():
 
     result = migrate_to_current(v2)
 
-    assert result.applied == (2, 3, 4, 5, 6, 7, 8, 9, 10)
+    assert result.applied == (2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
     clip = result.document["timeline"]["tracks"][0]["clips"][0]
     assert clip["speed"] == {"numerator": 1, "denominator": 1}
     assert clip["volume"] == {"base": 100, "keyframes": []}
@@ -230,8 +230,8 @@ def test_v3_to_v4_adds_neutral_framing_without_touching_the_original():
 
     result = migrate_to_current(v3)
 
-    assert (result.source_version, result.applied) == (3, (3, 4, 5, 6, 7, 8, 9, 10))
-    assert result.document["format_version"] == 11
+    assert (result.source_version, result.applied) == (3, (3, 4, 5, 6, 7, 8, 9, 10, 11))
+    assert result.document["format_version"] == 12
     for track in result.document["timeline"]["tracks"]:
         for clip in track["clips"]:
             assert clip["zoom"] == {"base": 100, "keyframes": []}
@@ -258,7 +258,7 @@ def test_v6_to_v7_keeps_everything_and_only_bumps_the_version():
 def test_v7_to_v8_adds_the_default_caption_style_and_refuses_an_unknown_field():
     v7 = json.loads((FIXTURES / "v7_reference.aceclip").read_text(encoding="utf-8"))
     result = migrate_to_current(v7)
-    assert (result.source_version, result.applied) == (7, (7, 8, 9, 10))
+    assert (result.source_version, result.applied) == (7, (7, 8, 9, 10, 11))
     loaded = JsonProjectRepository().open(FIXTURES / "v7_reference.aceclip").project
     assert loaded.caption_style == DEFAULT_CAPTION_STYLE
     v7["caption_style"] = {}
@@ -300,6 +300,7 @@ def _without_v10_fields(document):
         for clip in track["clips"]:
             assert clip.pop("effects") == [] and clip.pop("speed_ramp") == []
             assert clip.pop("stack") is None  # da v11
+            assert clip.pop("blur_background") is False  # da v12
     assert all(caption.pop("emphasis") == [] for caption in document["captions"])
     style = document["caption_style"]
     assert style.pop("emphasis") == "#FF3D3D"
@@ -319,8 +320,8 @@ def test_v9_to_v10_is_neutral_and_keeps_everything():
     v9 = json.loads((FIXTURES / "v9_reference.aceclip").read_text(encoding="utf-8"))
     original = copy.deepcopy(v9)
     result = migrate_to_current(v9)
-    assert (result.source_version, result.applied) == (9, (9, 10)) and v9 == original
-    assert _without_v10_fields(result.document) == {**original, "format_version": 11}
+    assert (result.source_version, result.applied) == (9, (9, 10, 11)) and v9 == original
+    assert _without_v10_fields(result.document) == {**original, "format_version": 12}
 
 
 @pytest.mark.parametrize(
@@ -343,10 +344,24 @@ def test_v10_to_v11_adds_no_stack_and_refuses_the_field():
     v10 = json.loads((FIXTURES / "v10_reference.aceclip").read_text(encoding="utf-8"))
     original = copy.deepcopy(v10)
     result = migrate_to_current(v10)
-    assert (result.source_version, result.applied) == (10, (10,)) and v10 == original
+    assert (result.source_version, result.applied) == (10, (10, 11)) and v10 == original
     clips = [c for t in result.document["timeline"]["tracks"] for c in t["clips"]]
     assert clips and all(clip.pop("stack") is None for clip in clips)
-    assert result.document == {**original, "format_version": 11}
+    assert all(clip.pop("blur_background") is False for clip in clips)
+    assert result.document == {**original, "format_version": 12}
     v10["timeline"]["tracks"][0]["clips"][0]["stack"] = None
     with pytest.raises(ProjectFormatError, match="campo desconhecido na versão 10: stack"):
         migrate_to_current(v10)
+
+
+def test_v11_to_v12_keeps_the_bars_and_refuses_the_field():
+    v11 = json.loads((FIXTURES / "v11_reference.aceclip").read_text(encoding="utf-8"))
+    original = copy.deepcopy(v11)
+    result = migrate_to_current(v11)
+    assert (result.source_version, result.applied) == (11, (11,)) and v11 == original
+    clips = [c for t in result.document["timeline"]["tracks"] for c in t["clips"]]
+    assert clips and all(clip.pop("blur_background") is False for clip in clips)
+    assert result.document == {**original, "format_version": 12}
+    v11["timeline"]["tracks"][0]["clips"][0]["blur_background"] = True
+    with pytest.raises(ProjectFormatError, match="na versão 11: blur_background"):
+        migrate_to_current(v11)

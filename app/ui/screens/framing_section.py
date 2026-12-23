@@ -8,6 +8,7 @@ from fractions import Fraction
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
@@ -44,6 +45,7 @@ def _describe(name: str, value: int) -> str:
 
 class FramingSection(QWidget):
     framing_changed = Signal(str, int, int, int)  # clip_id, zoom, foco x, foco y (fixos)
+    blur_changed = Signal(str, bool)  # clip_id, fundo borrado
     animation_changed = Signal(str, str, object)  # clip_id, propriedade, AnimatedValue
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -88,6 +90,12 @@ class FramingSection(QWidget):
                 label,
                 key,
             )
+        self.blur_box = QCheckBox("Fundo borrado")
+        self.blur_box.setToolTip(
+            "Onde a imagem não cobre a tela, mostra ela mesma borrada em vez de bordas pretas"
+        )
+        self.blur_box.clicked.connect(self._on_blur)
+        form.addRow(self.blur_box)
         buttons = QHBoxLayout()
         buttons.setContentsMargins(0, 0, 0, 0)
         self.fill_button = QPushButton("Preencher a tela")
@@ -147,6 +155,8 @@ class FramingSection(QWidget):
                 self._key_time is not None and value.keyframe_at(self._key_time) is not None
             )
             key.setEnabled(inside and not locked)
+        self.blur_box.setChecked(clip.blur_background)
+        self.blur_box.setEnabled(not locked and clip.stack is None)  # empilhado cobre a tela
         self.fill_button.setEnabled(not locked and (inside or not clip.zoom.animated))
         self.reset_button.setEnabled(not locked)
         self._values = self._current()
@@ -183,6 +193,10 @@ class FramingSection(QWidget):
         if current.animated and self._key_time is not None:
             return current.with_keyframe(self._key_time, value)
         return AnimatedValue(value)
+
+    def _on_blur(self, checked: bool) -> None:
+        if self._clip_id is not None:
+            self.blur_changed.emit(self._clip_id, checked)
 
     def _fill(self) -> None:
         self.sliders["zoom"].setValue(self._cover)  # vale como mexer o controle

@@ -167,3 +167,6 @@
 - **Origem e licença dos arquivos do usuário no `index.json`, não no `asset_manifest.json`** (2026-12-22, Etapa 9.16): o manifesto é do programa e é trocado a cada atualização. O plano dizia manifesto; o registro por recurso é o mesmo, em outro lugar.
 - **Repetidos aparecem desmarcados, não escondidos** (2026-12-22, Etapa 9.16): o usuário vê por que ficaram de fora e pode marcar mesmo assim.
 - **Uma fonte por família ao importar pasta** (2026-12-22, Etapa 9.16): as legendas procuram a fonte pela família, e dois pesos teriam o mesmo nome. Vem marcado o Regular, se houver.
+- **Batidas calculadas, não guardadas como marcadores** (2026-12-22, Etapa 9.19): uma música de 3 minutos poria 360 marcadores na régua, misturados aos do usuário e parados se a música mudasse de lugar. O projeto guarda só a correção (`beat_corrections`, que já existia no formato).
+- **Encaixar cortes rola os que existem, não cria nem escolhe trechos** (2026-12-22, Etapa 9.19): a montagem automática continua fora, como o usuário pediu na 9.2.
+- **Sem drops nem começo do compasso** (2026-12-22, Etapa 9.19): nunca foram conferidos em músicas reais. O usuário escolhe de ouvido a partir de qual batida contar.

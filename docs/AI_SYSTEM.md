@@ -90,6 +90,8 @@ Medido em 2026-12-20 com áudio sintético gerado na hora (batidas com tempo exa
 
 **No app (Etapa 5.2):** o código está em `app/domain/music` (números iguais aos de cima) e `infrastructure/ffmpeg/music.py`. Conferido nas mesmas 3 músicas: mesmo BPM e as mesmas batidas do protótipo (todas a menos de 12 ms). Uma mudança, só nas sugestões de drop: a entrada é a batida com o maior salto de volume dentro da subida quase igual (até 0,5 dB), porque o protótipo escolhia até 3 batidas depois numa subida em degrau; nas músicas, um drop sugerido ficou ~1,3 s mais cedo e outro ~0,5 s mais tarde. Arquivo longo sintético: 30 min em 23 s e 60 min em 47 s (FFmpeg ~78%, Python ~22%), tempo proporcional à duração; o app aceita até 60 min.
 
+**De volta na 9.19:** só andamento e batidas, com os mesmos números; drops, começo do compasso e volume por batida não voltaram. A análise vale para a faixa de áudio escolhida, e um som em silêncio não dá batidas. O andamento fixo (×2, ÷2) sai de uma reta ajustada às batidas ouvidas, e não do BPM arredondado: em 3 min, 0,1 BPM de erro já dá 0,15 s.
+
 ## Trechos inúteis nas gravações (Etapa 6.1, medição)
 Medido em 2026-12-21 com as gravações do usuário (duas de jogo editadas, 79 s e 59 s, 1080p30, quadro-chave a cada 3–5 s; uma live de 114 min, 1080p60, quadro-chave a cada 2 s), mesma máquina da 4.1. Protótipo fora do repositório, só com o FFmpeg; nada versionado. Rótulos feitos olhando miniaturas no computador do usuário (imagens temporárias, apagadas ao fim; nada enviado).
 

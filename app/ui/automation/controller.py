@@ -42,6 +42,7 @@ class TimelineAutomation(QObject):
     ) -> None:
         super().__init__(window)
         self.loader = self._make_loader(waveforms, runner)
+        self.beat_frames: Callable[[], Sequence[int]] = tuple  # batidas à mostra na timeline
         self._workspace = workspace
         self._view = view
         self._prompts = prompts

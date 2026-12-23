@@ -57,7 +57,12 @@ class CutSoundsController(TimelineAutomation):
         items = [i for i in self.library.items(LibraryKind.SOUND) if not self.library.missing(i)]
         self._items = {item.item_id: item for item in items}
         dialog = SoundDialog(
-            videos, items, self.library.favorites(), self._in_use(project), self._window
+            videos,
+            items,
+            self.library.favorites(),
+            self._in_use(project),
+            self._window,
+            has_beats=bool(self.beat_frames()),
         )
         dialog.listen_requested.connect(self._listen)
         dialog.finished.connect(lambda _result: self._stop())
@@ -68,8 +73,10 @@ class CutSoundsController(TimelineAutomation):
         if not chosen:
             self.dialog.show_result("Marque pelo menos um som.", False)
             return
-        if settings.cuts is CutRule.NONE and not settings.on_markers:
-            self.dialog.show_result("Escolha onde: nos cortes, nos marcadores ou nos dois.", False)
+        if settings.cuts is CutRule.NONE and not (settings.on_markers or settings.on_beats):
+            self.dialog.show_result(
+                "Escolha onde: nos cortes, nos marcadores ou nas batidas.", False
+            )
             return
         missing = [item for item in chosen if item.item_id not in self.loader.found]
         if missing:
@@ -80,7 +87,7 @@ class CutSoundsController(TimelineAutomation):
             ChosenSound(item.name, self.loader.found[item.item_id], item.sync_seconds)
             for item in chosen
         ]
-        result = plan_cut_sounds(project, sounds, settings)
+        result = plan_cut_sounds(project, sounds, settings, self.beat_frames())
         placed = f"{result.placed} {'som posto' if result.placed == 1 else 'sons postos'}."
         self._show(result, result.ranges, placed)
         self.dialog.show_result(_summary(result), result.timeline != project.timeline)
@@ -149,7 +156,7 @@ def _summary(result: CutSounds) -> str:
     elif result.kept:
         parts = []
     else:
-        parts = ["Nenhum corte ou marcador encontrado."] if not result.crowded else []
+        parts = ["Nenhum momento encontrado."] if not result.crowded else []
     if result.removed:
         parts.append(f"{clip_count(result.removed)} de antes saem.")
     if result.kept:

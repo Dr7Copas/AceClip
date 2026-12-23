@@ -19,7 +19,7 @@ from app.application.use_cases.auto_motion import MotionPlan
 from app.application.use_cases.voice_mix import MixTrack, TrackRole
 from app.domain.motion import MotionSettings
 from app.ui.automation.silence_dialog import RECALCULATE_MS, muted_label, seconds_spin
-from app.ui.automation.voice_dialog import spin_box
+from app.ui.automation.voice_dialog import beats_box, spin_box
 
 HINT = (
     "Os trechos em dourado na timeline são onde a imagem se mexe. Durante o play, o efeito "
@@ -37,6 +37,8 @@ class MotionDialog(QDialog):
         videos: list[tuple[str, str]],
         sounds: list[MixTrack],
         parent: QWidget | None = None,
+        *,
+        has_beats: bool = False,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Zoom e tremida")
@@ -53,6 +55,8 @@ class MotionDialog(QDialog):
         self.cuts = QCheckBox("Em cada corte")
         self.cuts.setChecked(True)
         form.addRow(self.cuts)
+        self.beats = beats_box(has_beats)
+        form.addRow(self.beats)
         self.loud = QCheckBox("Quando o som fica forte")
         self.loud.setEnabled(bool(sounds))
         self.loud.setToolTip(
@@ -131,7 +135,7 @@ class MotionDialog(QDialog):
             spin.valueChanged.connect(self._schedule)
         for combo in (self.video, self.sound):
             combo.currentIndexChanged.connect(self._schedule)
-        for box in (self.cuts, self.loud, self.zoom, self.shake, self.replace_animated):
+        for box in (self.cuts, self.beats, self.loud, self.zoom, self.shake, self.replace_animated):
             box.toggled.connect(self._schedule)
         self._update_sound()
 
@@ -148,6 +152,7 @@ class MotionDialog(QDialog):
                 round(self.duration.value() * 1000),
             ),
             self.replace_animated.isChecked(),
+            self.beats.isChecked(),
         )
 
     def show_busy(self, text: str) -> None:

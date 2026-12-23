@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from app.domain.captions import Caption, CaptionWord
 from app.domain.errors import DomainValidationError
+from app.domain.music import BeatCorrection
 from app.domain.project import AceClipProject, FrameRate, Marker, Resolution
 from app.infrastructure.project_files.codec_media import (
     document_to_media,
@@ -77,7 +78,15 @@ def project_to_document(project: AceClipProject, base_dir: Path | None = None) -
             }
             for caption in project.captions
         ],
-        "beat_corrections": [],  # o recurso saiu na 9.2; o campo continua no formato
+        "beat_corrections": [
+            {
+                "media_id": c.media_id,
+                "offset_ms": c.offset_ms,
+                "bpm_milli": c.bpm_milli,
+                "anchor_ms": c.anchor_ms,
+            }
+            for c in project.beat_corrections
+        ],
         "caption_style": caption_style_to_document(project.caption_style, base_dir),
         "overlays": [overlay_to_document(o, base_dir) for o in project.overlays],
     }
@@ -146,6 +155,10 @@ def document_to_project(data: object, path: Path | None = None) -> AceClipProjec
             ),
             caption_style=to_caption_style(document.caption_style, base_dir),
             overlays=tuple(to_overlay(o, base_dir) for o in document.overlays),
+            beat_corrections=tuple(
+                BeatCorrection(c.media_id, c.offset_ms, c.bpm_milli, c.anchor_ms)
+                for c in document.beat_corrections
+            ),
         )  # fmt: skip
     except DomainValidationError as error:
         raise ProjectFormatError(f"Projeto inválido: {error}", path) from error

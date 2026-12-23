@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from fractions import Fraction
+from itertools import pairwise
 
 import pytest
 from tests.unit.domain.test_timeline import media, project, run
@@ -121,3 +122,27 @@ def test_user_animation_is_kept_and_locked_track_is_refused(cut):
     run(target, SetTrackFlags(plan(target).track_id, locked=True))
     with pytest.raises(TimelineError, match="V1 está travada"):
         plan_auto_motion(target, {}, plan(target, replace_animated=True))
+
+
+def test_on_beats_the_peak_is_on_the_beat_and_the_interval_does_not_thin_them(cut):
+    target, _ = cut
+    beats = (15, 29, 44, 104, 150, 153, 299)  # 104: colada no corte de 105
+    choices = plan(target, on_cuts=False, on_beats=True, motion=MotionSettings(40))
+    result = plan_auto_motion(target, {}, choices, beats)
+    assert (result.beats, result.hurried, result.cuts) == (4, 3, 0)
+    peaks = [
+        clip.frame_at(key.time, target.frame_rate)
+        for clip in videos(result)
+        for key in clip.zoom.keyframes
+        if key.value == 140
+    ]
+    assert peaks == [15, 29, 44, 150]
+    assert all(end <= begin for (_, end), (begin, _) in pairwise(result.ranges))
+    assert plan_auto_motion(target, {}, replace(choices, on_beats=False), beats).beats == 0
+
+
+def test_a_cut_on_the_beat_has_one_effect_and_cuts_near_beats_wait(cut):
+    target, _ = cut
+    result = plan_auto_motion(target, {}, plan(target, on_beats=True, interval_ms=0), (90, 150))
+    assert (result.beats, result.cuts, result.crowded) == (2, 0, 1)
+    assert zoom_frames(target, videos(result)[1])[0] == (90, 115)

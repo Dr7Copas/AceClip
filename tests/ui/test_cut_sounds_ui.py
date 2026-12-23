@@ -2,6 +2,8 @@
 
 import pytest
 from PySide6.QtCore import Qt
+from tests.ui.test_beats_ui import Ears
+from tests.ui.test_beats_ui import open_dialog as open_beats
 from tests.ui.test_library_ui import FakeAudition, SoundProber
 from tests.ui.test_main_window import (
     clip_on_timeline,
@@ -114,7 +116,7 @@ def test_several_sounds_from_a_pack_stay_marked_while_searching(qtbot, cut):
     dialog.rule.setCurrentIndex(dialog.rule.findData(CutRule.NONE))
     wait_text(qtbot, dialog, "Escolha onde")
     dialog.markers.setChecked(True)
-    wait_text(qtbot, dialog, "Nenhum corte ou marcador")
+    wait_text(qtbot, dialog, "Nenhum momento")
     dialog.clear_button.click()
     wait_text(qtbot, dialog, "Marque pelo menos")
     dialog.reject()
@@ -156,3 +158,24 @@ def test_a_file_that_cannot_be_read_is_explained(qtbot, cut, monkeypatch):
 def test_without_video_the_window_does_not_open(window, new_requests):
     create_project(window, new_requests)
     assert not window.cut_sounds.open() and window.cut_sounds.dialog is None
+
+
+def test_sounds_on_the_beats_shown(qtbot, cut):
+    dialog = open_dialog(cut)
+    assert not dialog.beats.isEnabled()  # sem batidas à mostra
+    dialog.reject()
+    cut.beats.analyzer = Ears()  # uma por segundo: 25 quadros
+    open_beats(qtbot, cut).apply_button.click()
+    before = state(cut)
+    beats = cut.beats.session.frames()
+    dialog = open_dialog(cut)
+    check(dialog, "Whoosh curto")
+    dialog.rule.setCurrentIndex(dialog.rule.findData(CutRule.NONE))
+    dialog.beats.setChecked(True)
+    wait_text(qtbot, dialog, "sons")
+    qtbot.waitUntil(dialog.apply_button.isEnabled, timeout=WAIT_MS)
+    dialog.apply_button.click()
+    starts = [c.start for t in timeline(cut).tracks[len(before.timeline.tracks) :] for c in t.clips]
+    assert {b - 4 for b in beats if b >= 4} <= set(starts)  # 0,16 s antes de cada batida
+    cut.undo_action.trigger()
+    assert state(cut) == before

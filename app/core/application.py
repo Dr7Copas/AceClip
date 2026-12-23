@@ -54,6 +54,7 @@ def create_main_window(context: AppContext) -> MainWindow:
         thumbnails=context.thumbnails,
         thumbnail_tasks=context.thumbnail_tasks,
         waveforms=context.waveforms,
+        music=context.music,
         visual_tasks=context.visual_tasks,
         export=context.export,
         export_tasks=context.export_tasks,

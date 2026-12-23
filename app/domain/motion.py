@@ -5,6 +5,8 @@ cobrindo a tela, e um eixo que já tem bordas não treme. O movimento é sempre 
 mesmas escolhas (sem sorteio), então recalcular não muda nada.
 """
 
+from bisect import bisect_left
+from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import accumulate
 from math import ceil, cos, floor, sin
@@ -146,6 +148,18 @@ def spaced(frames: list[tuple[int, bool]], gap: int) -> list[tuple[int, bool]]:
     result: list[tuple[int, bool]] = []
     for frame, is_cut in sorted(set(frames), key=lambda item: (item[0], not item[1])):
         if not result or frame - result[-1][0] >= gap:
+            result.append((frame, is_cut))
+    return result
+
+
+def clear_of(
+    frames: list[tuple[int, bool]], taken: Sequence[int], gap: int
+) -> list[tuple[int, bool]]:
+    """Os momentos a pelo menos ``gap`` quadros de todos os de ``taken`` (em ordem)."""
+    result = []
+    for frame, is_cut in frames:
+        at = bisect_left(taken, frame)
+        if all(abs(other - frame) >= gap for other in taken[max(0, at - 1) : at + 1]):
             result.append((frame, is_cut))
     return result
 

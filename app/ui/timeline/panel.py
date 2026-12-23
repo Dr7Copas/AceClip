@@ -30,6 +30,7 @@ class TimelinePanel(QWidget):
     motion_requested = Signal()
     sounds_requested = Signal()
     presets_requested = Signal()
+    beats_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -49,7 +50,9 @@ class TimelinePanel(QWidget):
         self.snap_button = QPushButton("Encaixe")
         self.snap_button.setCheckable(True)
         self.snap_button.setChecked(True)
-        self.snap_button.setToolTip("Bordas grudam em outros clipes e no cursor (Alt: ignora)")
+        self.snap_button.setToolTip(
+            "Bordas grudam em outros clipes, no cursor, nos marcadores e nas batidas (Alt: ignora)"
+        )
         self.marker_button = QPushButton("Marcador")
         self.silence_button = QPushButton("Cortar silêncios…")
         self.silence_button.setToolTip("Tira as pausas da fala e junta o resto, com prévia")
@@ -59,6 +62,8 @@ class TimelinePanel(QWidget):
         self.motion_button.setToolTip("Zoom rápido ou tremida nos cortes e nos sons fortes")
         self.sounds_button = QPushButton("Sons nos cortes…")
         self.sounds_button.setToolTip("Põe sons da Biblioteca nos cortes ou nos marcadores")
+        self.beats_button = QPushButton("Batidas…")
+        self.beats_button.setToolTip("Mostra as batidas de uma música e encaixa os cortes nelas")
         self.presets_button = QPushButton("Presets…")
         self.presets_button.setToolTip(
             "Aplica, cria, importa e exporta conjuntos de ajustes (cor, efeitos, zoom, "
@@ -81,6 +86,7 @@ class TimelinePanel(QWidget):
         bar.addWidget(self.delete_button)
         bar.addWidget(self.delete_close_button)
         bar.addStretch()
+        bar.addWidget(self.beats_button)
         bar.addWidget(self.presets_button)
         layout.addLayout(bar)
         bar = QHBoxLayout()  # numa linha só, a janela não caberia em telas menores
@@ -110,6 +116,7 @@ class TimelinePanel(QWidget):
             self.voice_button,
             self.motion_button,
             self.sounds_button,
+            self.beats_button,
             self.presets_button,
             self.zoom_out_button,
             self.zoom_in_button,
@@ -139,6 +146,7 @@ class TimelinePanel(QWidget):
         self.motion_button.clicked.connect(self.motion_requested)
         self.sounds_button.clicked.connect(self.sounds_requested)
         self.presets_button.clicked.connect(self.presets_requested)
+        self.beats_button.clicked.connect(self.beats_requested)
         self.marker_button.clicked.connect(
             lambda: self.view.marker_requested.emit(self.view.playhead)
         )
@@ -228,6 +236,7 @@ class TimelinePanel(QWidget):
         self.voice_button.setEnabled(has_clips)
         self.motion_button.setEnabled(has_clips)
         self.sounds_button.setEnabled(has_clips)
+        self.beats_button.setEnabled(has_clips)
         self.hint_label.setText(self._message or ("" if has_clips else EMPTY_HINT))
         self.hint_label.setToolTip(self._message)
         self.position_label.setText(

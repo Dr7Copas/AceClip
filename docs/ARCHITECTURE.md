@@ -376,7 +376,7 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 
 ## Retirada do Music Edits e das batidas (Fase 9.2)
 - Saíram o fluxo Music Edits, a análise de andamento e batidas, as batidas na timeline, a montagem automática e a leitura de telas escuras que só ela usava. `ui/gameplay/wiring.py::build_gameplay_tools` continua montando destaques, legendas e o fluxo Gameplay Clips.
-- A 9.2 não mudou o formato (era a versão 9; hoje é a 10): `beat_corrections` é aceito na leitura, ignorado, e gravado sempre vazio. Projetos antigos abrem com os cortes que a montagem fez (são clipes comuns).
+- A 9.2 não mudou o formato (era a versão 9; hoje é a 10): da 9.2 à 9.16, `beat_corrections` era ignorado e gravado vazio; voltou a valer na 9.19, só com a parte descrita lá. Projetos antigos abrem com os cortes que a montagem fez (são clipes comuns).
 
 ## Cortar silêncios e corte que fecha o espaço (Fase 9.3)
 - `domain/timeline/ripple.py`: `RemovedRanges` (intervalos juntados e a posição nova de cada quadro) e `remove_ranges`, que monta todos os pedaços numa passada só. Vídeo e áudio vinculado são cortados; áudio solto acompanha o seu início e é encurtado no próximo clipe ou no novo fim. Fades e transições ficam só nas bordas originais. Serve também aos cortes rápidos da 9.4.
@@ -402,6 +402,12 @@ Timeline independente da UI. Preview separado da renderização final. Render em
 - Medido no app (1080p60): 58 quadros/s com os efeitos, imagem a até ~60 ms do original, sem voltar a ele entre um trecho e outro. Num teste à parte, na tela, 8 trocas entre original e trecho não mostraram quadro escuro. Preparar custa 0,25 a 0,7 s por segundo de vídeo; com 400 clipes e 3.000 legendas, 0,04 ms por tique e ~30 ms por edição.
 - Conferido quadro a quadro contra a exportação (cor, fade entre pedaços, zoom animado, transição, texto, velocidade, 30 e 29,97). Num vídeo de taxa variável, um pedaço que começa no meio do clipe conta os tempos do seu primeiro quadro: a imagem pode sair deslocada em até um intervalo entre quadros da gravação (maior onde a captura engasgou).
 - Limites: imagem menos nítida que o original; logo depois de uma edição aparece o vídeo sem efeitos; os sons continuam no máximo dois; a caixa "Efeitos ao tocar" volta ligada ao abrir o app.
+
+## Batidas da música (Fase 9.19)
+- Domínio: `domain/music` (sinal de ataque, andamento, batidas e `BeatCorrection`), recuperado da 5.2 sem drops nem volume por batida.
+- Aplicação: porta `MusicAnalyzer`; `use_cases/beats.py` leva as batidas do arquivo para quadros, por clipe; `use_cases/beat_cuts.py` rola os cortes (confere sobra do arquivo, vizinhos, vinculados e transições; o que não chega na batida fica). `plan_auto_motion` e `plan_cut_sounds` recebem os quadros das batidas prontos.
+- Infraestrutura: `ffmpeg/music.py`, cache em `cache/music` por arquivo, faixa e versão da análise (2).
+- UI: `ui/automation/beats_session.py` guarda, só enquanto o projeto está aberto, as músicas à mostra, e serve às janelas de zoom e de sons; `beats_controller.py`, `beats_dialog.py` e `ui/timeline/beats_layer.py` (batidas juntas demais no zoom atual não são desenhadas nem grudam).
 
 ## Importar pastas na Biblioteca (Fase 9.16)
 - Domínio: `library/folder.py` (`FoundAsset`, `FolderContents`); `AssetFacts` (duração, tamanho, transparência) e `AssetDetails` (categoria, autor, licença, link, crédito) em `items.py`.

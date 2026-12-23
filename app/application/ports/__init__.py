@@ -5,6 +5,7 @@ from app.application.ports.cache_store import CacheStore, CacheUsage
 from app.application.ports.media_analysis import MediaAnalyzer
 from app.application.ports.media_prober import MediaProber
 from app.application.ports.model_store import ModelStore
+from app.application.ports.music_analysis import MusicAnalyzer
 from app.application.ports.preferences_store import RecentProjectsStore, SettingsStore
 from app.application.ports.preset_store import PresetStore
 from app.application.ports.project_store import LoadedProjectFile, ProjectStore
@@ -24,6 +25,7 @@ __all__ = [
     "MediaAnalyzer",
     "MediaProber",
     "ModelStore",
+    "MusicAnalyzer",
     "PresetStore",
     "ProjectStore",
     "RecentProjectsStore",

@@ -96,19 +96,18 @@ def test_reference_v7_keeps_the_new_transition_kind(repo, tmp_path, reference_v7
     assert repo.load(tmp_path / "p.aceclip").timeline == loaded.timeline
 
 
-def test_project_with_beat_corrections_still_opens_and_saves_without_them(
+def test_beat_corrections_of_an_old_project_open_and_survive_saving(
     repo, tmp_path, reference_v6_project, reference_v6_path
 ):
-    assert json.loads(reference_v6_path.read_text(encoding="utf-8"))["beat_corrections"]
     loaded = repo.load(reference_v6_path)
     assert_same_project(loaded, reference_v6_project)
-    assert loaded.captions == reference_v6_project.captions
+    assert len(loaded.beat_corrections) == 2
+    assert loaded.beat_corrections == reference_v6_project.beat_corrections
 
     repo.save(loaded, tmp_path / "p.aceclip")
 
-    saved = json.loads((tmp_path / "p.aceclip").read_text(encoding="utf-8"))
-    assert saved["format_version"] == 10 and saved["beat_corrections"] == []
-    assert_same_project(repo.load(tmp_path / "p.aceclip"), reference_v6_project)
+    again = repo.load(tmp_path / "p.aceclip")
+    assert again.beat_corrections == reference_v6_project.beat_corrections
 
 
 def test_reference_v5_loads_with_captions(repo, reference_v5_project, reference_v5_path):

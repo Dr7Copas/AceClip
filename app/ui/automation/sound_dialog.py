@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 from app.application.use_cases.cut_sounds import CutRule, SoundPlan
 from app.domain.library import LibraryItem, filter_items
 from app.ui.automation.silence_dialog import RECALCULATE_MS, muted_label, seconds_spin
-from app.ui.automation.voice_dialog import spin_box
+from app.ui.automation.voice_dialog import beats_box, spin_box
 
 HINT = (
     "Marque um som, ou vários para se alternarem. O preview toca no máximo dois sons: com jogo, "
@@ -49,6 +49,8 @@ class SoundDialog(QDialog):
         favorites: frozenset[str],
         in_use: set[str],
         parent: QWidget | None = None,
+        *,
+        has_beats: bool = False,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Sons nos cortes")
@@ -101,6 +103,8 @@ class SoundDialog(QDialog):
         form.addRow("Cortes da trilha", self.video)
         self.markers = QCheckBox("Também nos marcadores da timeline")
         form.addRow(self.markers)
+        self.beats = beats_box(has_beats)
+        form.addRow(self.beats)
         self.interval = seconds_spin(0, 60_000, 1000)
         form.addRow("Tempo mínimo entre sons", self.interval)
         self.volume = spin_box(1, 200, 60, "%")
@@ -151,7 +155,7 @@ class SoundDialog(QDialog):
             spin.valueChanged.connect(self._schedule)
         for combo in (self.rule, self.video):
             combo.currentIndexChanged.connect(self._schedule)
-        for box in (self.markers, self.replace_existing):
+        for box in (self.markers, self.beats, self.replace_existing):
             box.toggled.connect(self._schedule)
         self.search.textChanged.connect(self._fill)
         self.category.currentIndexChanged.connect(self._fill)
@@ -172,6 +176,7 @@ class SoundDialog(QDialog):
             self.volume.value(),
             round(self.earlier.value() * 1000),
             self.replace_existing.isChecked(),
+            self.beats.isChecked(),
         )
 
     def show_busy(self, text: str) -> None:

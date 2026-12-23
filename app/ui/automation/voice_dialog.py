@@ -180,6 +180,14 @@ class VoiceDialog(QDialog):
         self._timer.start()
 
 
+def beats_box(available: bool) -> QCheckBox:
+    """Opção "nas batidas" das outras janelas: só com batidas à mostra na timeline."""
+    box = QCheckBox("Nas batidas da música" + ("" if available else " (use antes “Batidas…”)"))
+    box.setEnabled(available)
+    box.setToolTip("Em todas as linhas de batida da timeline; o tempo mínimo não vale para elas")
+    return box
+
+
 def spin_box(low: int, high: int, value: int, suffix: str) -> QSpinBox:
     spin = QSpinBox()
     spin.setRange(low, high)

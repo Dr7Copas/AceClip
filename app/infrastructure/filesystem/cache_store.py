@@ -27,7 +27,7 @@ QUICK_FOLDERS = (
     "preview_transitions",
     "preview_captions",
 )
-# "footage" e "music": de análises que saíram na 9.2; seguem na lista para poder limpá-las
+# "footage": de uma leitura que saiu na 9.2; segue na lista para poder limpá-la
 SLOW_FOLDERS = ("transcripts", "analysis", "footage", "music")
 CACHE_LIMIT_BYTES = 1024**3  # rede de segurança: pelos números da 7.1, quase nunca chega
 

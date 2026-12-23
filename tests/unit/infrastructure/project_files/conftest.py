@@ -22,6 +22,7 @@ from app.domain.media import (
     MediaSource,
     VideoStreamInfo,
 )
+from app.domain.music import BeatCorrection
 from app.domain.overlays import Overlay, OverlayBlend, OverlayKind, OverlayPosition
 from app.domain.project import AceClipProject, FrameRate, Marker, Resolution
 from app.domain.timeline import (
@@ -271,8 +272,15 @@ def reference_v5_path():
 
 @pytest.fixture
 def reference_v6_project(reference_v5_project):
-    """O arquivo v6 traz correções de batidas; o recurso saiu na 9.2 e elas são ignoradas."""
-    return reference_v5_project
+    """A referência v5 com correções de batidas (valores inventados): uma só deslocada,
+    outra com andamento fixo."""
+    project = reference_v5_project
+    first, second = (source.media_id for source in project.media[:2])
+    corrections = (
+        BeatCorrection(first, offset_ms=-35),
+        BeatCorrection(second, offset_ms=250, bpm_milli=128_500, anchor_ms=410),
+    )
+    return replace(project, beat_corrections=corrections)
 
 
 @pytest.fixture

@@ -12,7 +12,7 @@ from fractions import Fraction
 from app.application.use_cases.library import media_at
 from app.domain.errors import DomainValidationError
 from app.domain.media import MediaSource
-from app.domain.motion import spaced
+from app.domain.motion import clear_of, spaced
 from app.domain.project import AceClipProject, ProjectState
 from app.domain.timeline import AnimatedValue, Clip, Timeline, TimelineError, Track, TrackKind
 from app.domain.timeline.bulk import cut_frames
@@ -48,6 +48,7 @@ class SoundPlan:
     volume: int = 60
     earlier_ms: int = 0  # ajuste fino: adianta (ou atrasa, negativo) todos os sons
     replace_existing: bool = False  # tira antes os clipes dos sons escolhidos
+    on_beats: bool = False  # nas batidas mostradas na timeline
 
 
 @dataclass(frozen=True)
@@ -68,9 +69,13 @@ class CutSounds:
 
 
 def plan_cut_sounds(
-    project: AceClipProject, sounds: Sequence[ChosenSound], plan: SoundPlan
+    project: AceClipProject,
+    sounds: Sequence[ChosenSound],
+    plan: SoundPlan,
+    beats: Sequence[int] = (),
 ) -> CutSounds:
-    """Os sons se alternam na ordem escolhida. Levanta ``DomainValidationError``."""
+    """Os sons se alternam na ordem escolhida. O tempo mínimo não vale para ``beats`` (o usuário
+    já escolheu de quantas em quantas). Levanta ``DomainValidationError``."""
     if not sounds:
         raise DomainValidationError("Marque pelo menos um som.")
     if not (0 <= plan.interval_ms <= 60_000 and -3000 <= plan.earlier_ms <= 3000):
@@ -87,14 +92,17 @@ def plan_cut_sounds(
     removed = 0
     if plan.replace_existing:
         timeline, removed = _without(timeline, chosen)
-    moments = _moments(project, plan)
+    on_beat = {f for f in beats if f < total} if plan.on_beats else set()
+    moments = sorted(on_beat.union(_moments(project, plan)))
     syncs = {s.media_id: sound.sync_seconds for s, sound in zip(known, sounds, strict=True)}
     reach = max(_NEAR_SECONDS, abs(plan.earlier_ms) / 1000 + 0.05) * fps
     taken = _with_sound(moments, timeline, syncs, project.frame_rate, reach)
     gap = max(1, round(plan.interval_ms / 1000 * fps))
     free = [(f, True) for f in moments if f not in taken]
-    apart = [m for m in free if all(abs(m[0] - f) >= gap for f in taken)]
-    kept = [frame for frame, _ in spaced(apart, gap)]
+    fixed = sorted(on_beat | taken)
+    others = [m for m in free if m[0] not in on_beat]
+    apart = spaced(clear_of(others, fixed, gap), gap)
+    kept = sorted([*(f for f in on_beat if f not in taken), *(f for f, _ in apart)])
 
     clips: list[Clip] = []
     shortened = 0

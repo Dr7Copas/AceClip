@@ -5,7 +5,7 @@ soma, e dá para voltar.
 """
 
 from bisect import bisect_right
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from app.application.ports import PEAKS_PER_SECOND
@@ -17,6 +17,7 @@ from app.domain.motion import (
     Framing,
     FramingKey,
     MotionSettings,
+    clear_of,
     fitted,
     loud_moments,
     pulse,
@@ -42,6 +43,7 @@ class MotionPlan:
     interval_ms: int = 2000  # tempo mínimo entre dois efeitos
     motion: MotionSettings = field(default_factory=MotionSettings)
     replace_animated: bool = False
+    on_beats: bool = False  # nas batidas mostradas na timeline
 
 
 @dataclass(frozen=True)
@@ -56,6 +58,9 @@ class AutoMotion:
     limited: int = 0  # efeitos em que o zoom parou no máximo
     skipped: int = 0  # clipes já animados, deixados como estavam
     crowded: int = 0  # cortes sem efeito por estarem perto demais de outro efeito
+    beats: int = 0
+    shortened: int = 0  # efeitos encurtados para caber antes do seguinte
+    hurried: int = 0  # batidas juntas demais para o efeito, ou perto demais de um corte
 
 
 def video_track_options(timeline: Timeline) -> list[tuple[str, str]]:
@@ -68,9 +73,14 @@ def video_track_options(timeline: Timeline) -> list[tuple[str, str]]:
 
 
 def plan_auto_motion(
-    project: AceClipProject, levels: Mapping[LevelKey, bytes], plan: MotionPlan
+    project: AceClipProject,
+    levels: Mapping[LevelKey, bytes],
+    plan: MotionPlan,
+    beats: Sequence[int] = (),
 ) -> AutoMotion:
-    """Levanta ``DomainValidationError`` (escolha inválida, trilha travada)."""
+    """``beats``: quadros das batidas; o tempo mínimo não vale para elas (o usuário já escolheu
+    de quantas em quantas). Entre batidas próximas, o efeito encurta. Levanta
+    ``DomainValidationError`` (escolha inválida, trilha travada)."""
     if not 1 <= plan.above_db <= 24 or not 0 <= plan.interval_ms <= 60_000:
         raise DomainValidationError("Sensibilidade ou intervalo fora do limite")
     fps = project.frame_rate.as_float()
@@ -85,24 +95,35 @@ def plan_auto_motion(
     ranges: list[FrameRange] = []
     counts = {True: 0, False: 0}
     skipped = set()
+    placed_beats = shortened = 0
     gap = max(round(plan.interval_ms / 1000 * fps), length + attack + 1)
     usable = []
     for frame, is_cut in moments:
         clip = _clip_at(clips, frame)
         if clip is not None and clip.end - frame >= shortest and _size(project, clip):
             usable.append((frame, is_cut))
-    kept = spaced(usable, gap)
+    on_beat, hurried = _on_beats(project, clips, beats if plan.on_beats else (), attack, shortest)
+    usable = [moment for moment in usable if moment[0] not in on_beat]
+    kept = spaced(clear_of(usable, on_beat, gap), gap)
     crowded = sum(is_cut for _frame, is_cut in set(usable) - set(kept))
-    for frame, is_cut in kept:
+    moments = sorted([*kept, *((frame, False) for frame in on_beat)])
+    for number, (frame, is_cut) in enumerate(moments):
         clip = _clip_at(clips, frame)
         if _animated(clip) and not plan.replace_animated:
             skipped.add(clip.clip_id)
             continue
         rise = 0 if is_cut else min(attack, frame - clip.start)
         end = min(clip.end, frame + length)
+        if number + 1 < len(moments):  # o seguinte começa a subir antes da hora dele
+            room = moments[number + 1][0] - attack - 1
+            shortened += room < end
+            end = min(end, room)
         placed.setdefault(clip.clip_id, []).append((frame - rise, end, rise))
         ranges.append((frame - rise, end))
-        counts[is_cut] += 1
+        if frame in on_beat:
+            placed_beats += 1
+        else:
+            counts[is_cut] += 1
     changes, limited = {}, 0
     for clip in clips:
         if clip.clip_id in placed:
@@ -112,8 +133,27 @@ def plan_auto_motion(
             changes[clip.clip_id] = _fixed(clip)
     return AutoMotion(
         with_clips(project.timeline, changes), tuple(ranges), len(placed), counts[True],
-        counts[False], limited, len(skipped), crowded,
+        counts[False], limited, len(skipped), crowded, placed_beats,
+        shortened, hurried,
     )  # fmt: skip
+
+
+def _on_beats(
+    project: AceClipProject, clips, beats: Sequence[int], attack: int, shortest: int
+) -> tuple[list[int], int]:
+    """As batidas com lugar para o efeito nesta trilha, e quantas ficaram sem."""
+    kept: list[int] = []
+    hurried = 0
+    for frame in beats:
+        clip = _clip_at(clips, frame)
+        if clip is None or not _size(project, clip):
+            continue
+        close = kept and frame - kept[-1] < shortest + attack + 1
+        if close or clip.end - frame < shortest:
+            hurried += 1
+        else:
+            kept.append(frame)
+    return kept, hurried
 
 
 def punch_clip(

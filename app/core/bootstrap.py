@@ -12,7 +12,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.application.ports import ThumbnailProvider, WaveformProvider
+from app.application.ports import MusicAnalyzer, ThumbnailProvider, WaveformProvider
 from app.application.task_manager import TaskManager
 from app.application.use_cases import (
     ExportService,
@@ -28,6 +28,7 @@ from app.application.use_cases.presets import PresetUseCases
 from app.core.logging_bootstrap import setup_logging
 from app.domain.models import CATALOG, WHISPER_TURBO, ModelSpec
 from app.infrastructure.ffmpeg import (
+    FFmpegMusicAnalyzer,
     FFmpegNotFoundError,
     FFmpegRenderer,
     FFmpegThumbnailer,
@@ -64,6 +65,7 @@ class AppContext:
     thumbnails: ThumbnailProvider | None
     thumbnail_tasks: TaskManager
     waveforms: WaveformProvider | None
+    music: MusicAnalyzer | None
     visual_tasks: TaskManager
     effect_tasks: TaskManager
     export: ExportService
@@ -87,6 +89,7 @@ class _MediaServices:
     waveforms: WaveformProvider | None
     highlights: HighlightFinder
     prober: FFprobeMediaProber | None = None
+    music: MusicAnalyzer | None = None
 
 
 _SOURCE_ROOT = Path(__file__).resolve().parents[2]  # rodando do código-fonte
@@ -205,6 +208,7 @@ def _media_services(
         FFmpegWaveforms(binaries.ffmpeg, paths.cache_dir),
         _highlights(binaries, models, paths),
         prober,
+        FFmpegMusicAnalyzer(binaries.ffmpeg, paths.cache_dir),
     )
 
 
@@ -245,6 +249,7 @@ def bootstrap_runtime(environ: Mapping[str, str] = os.environ) -> AppContext:
         thumbnails=media.thumbnails,
         thumbnail_tasks=TaskManager(max_workers=1),  # não disputa com importação e recentes
         waveforms=media.waveforms,
+        music=media.music,
         visual_tasks=TaskManager(max_workers=1),  # ondas e tiras: não atrasam miniaturas
         effect_tasks=TaskManager(max_workers=1),  # trechos do preview: não atrasam o resto
         export=media.export,

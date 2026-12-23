@@ -80,7 +80,8 @@ Exemplo completo: `tests/fixtures/projects/v6_reference.aceclip` (um teste garan
 - O mapa da música (batidas detectadas) **não** vai para o arquivo: fica no cache (`cache/music`). Sem andamento fixo, o deslocamento vale sobre o que a análise atual detectar; com andamento fixo, a grade não depende do cache.
 - Uma correção que não muda nada (deslocamento 0 e sem andamento fixo) não é gravada.
 - Remover uma mídia remove a correção dela no mesmo passo (desfazer traz de volta).
-- As batidas só ajudam a editar (desenho e encaixe na timeline): a exportação não muda.
+- As batidas só ajudam a editar (desenho, encaixe e escolha de onde pôr zoom e sons): sozinhas, não mudam a exportação.
+- Da Etapa 9.2 à 9.16 o app ignorava este campo e o gravava vazio; desde a 9.19 ele vale de novo.
 
 Migração v5→v6: acrescenta `beat_corrections: []`; um arquivo v5 que já tenha o campo é recusado. Antes de regravar um v5, o original é copiado para `<nome>.v5-backup.aceclip`.
 

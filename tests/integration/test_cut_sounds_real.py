@@ -41,7 +41,7 @@ def silent_project(binaries, make, seconds, cuts, rate):
     return project
 
 
-def put(binaries, library, project, names, **choices):
+def put(binaries, library, project, names, beats=(), **choices):
     items = {i.name: i for i in library.items(LibraryKind.SOUND)}
     prober = FFprobeMediaProber(binaries.ffprobe)
     sounds = [
@@ -49,7 +49,7 @@ def put(binaries, library, project, names, **choices):
         for n in names
     ]
     track = video_track_options(project.timeline)[0][0]
-    result = plan_cut_sounds(project, sounds, SoundPlan(track, **choices))
+    result = plan_cut_sounds(project, sounds, SoundPlan(track, **choices), beats)
     project.restore(result.applied_to(project.state()))
     return result
 

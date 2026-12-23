@@ -2,6 +2,15 @@
 
 ## Não lançado
 
+### Fase 9 — Etapa 9.19 (Batidas da música, por botão)
+- Botão **Batidas…** na timeline: ouve uma música que já está nela, mostra o andamento e desenha as batidas como linhas. Nada é analisado ao importar e nada aparece sem o botão.
+- **Correções:** ×2, ÷2, meia batida, ajuste em milissegundos ou andamento digitado. Dá para usar uma batida a cada 2, 4 ou 8, a partir da que você escolher. As correções ficam salvas no projeto; a escolha de quantas em quantas vale até fechá-lo.
+- As linhas acompanham o clipe da música (corte, posição e velocidade), e os outros clipes grudam nelas ao arrastar.
+- **Encaixar os cortes que já existem** (desmarcado): cada corte anda até a batida mais próxima, com prévia e um só Desfazer. Um clipe cresce o que o outro diminui; o vídeo não muda de duração, nenhum corte é criado e o som vinculado vai junto.
+- **Zoom e tremida** e **Sons nos cortes** ganharam "Nas batidas da música". O tempo mínimo dessas janelas não vale para as batidas.
+- Conferido na exportação real, com música gerada no teste: a imagem troca e o zoom chega ao pico a até 1 quadro da batida. Depois de ×2 ou ÷2, as linhas continuam a até 1 quadro no fim de 3 minutos, e um vídeo de 3 minutos com zoom e som em cada batida exporta com a duração certa. Uma música de 3 minutos é lida em cerca de 3 s; depois fica guardada.
+- Limites: o andamento pode sair pela metade ou em dobro (use ×2 ou ÷2, que passam a usar batidas iguais entre si: numa música que muda de andamento, prefira “Uma a cada 2”); o começo do compasso não é detectado; um corte sem sobra nos arquivos fica onde está, e a janela diz quantos. Zoom e sons já postos não acompanham um corte encaixado depois. Ao reabrir o projeto, as linhas voltam pelo botão. Até 60 minutos por música.
+
 ### Fase 9 — Etapa 9.16 (Importar pastas na Biblioteca)
 - Botão **Pasta…** na Biblioteca: lê uma pasta inteira, com as subpastas, e mostra sons, imagens, vídeos e fontes com duração, resolução e canal de transparência, com amostra ou "Ouvir". Nada entra sem clicar em Adicionar. Fechar a janela cancela a leitura.
 - **Repetidos** vêm sem marca, com o motivo: conteúdo igual ao de um item da Biblioteca ou da mesma pasta, ou outra fonte da mesma família.

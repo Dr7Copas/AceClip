@@ -590,7 +590,20 @@
       "words": []
     }
   ],
-  "beat_corrections": [],
+  "beat_corrections": [
+    {
+      "media_id": "11111111-1111-4111-8111-111111111111",
+      "offset_ms": -35,
+      "bpm_milli": null,
+      "anchor_ms": 0
+    },
+    {
+      "media_id": "22222222-2222-4222-8222-222222222222",
+      "offset_ms": 250,
+      "bpm_milli": 128500,
+      "anchor_ms": 410
+    }
+  ],
   "caption_style": {
     "font": "Minha Fonte",
     "font_file": {

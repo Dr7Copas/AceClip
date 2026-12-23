@@ -97,7 +97,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | 9.16 ✅ | Importador de pastas: tipo, duração, resolução, transparência, duplicados, categoria, amostra; origem e licença por item no índice da Biblioteca; busca, filtros e favoritos |
 | 9.17 | Pacotes conferidos, baixados só com autorização. **Sons, fontes, imagens paradas e 11 animações em pixel art feitos** (com busca, filtros e favoritos) |
 | 9.18 | Conversor de `.prfpset` simples, se houver arquivos do usuário para medir |
-| 9.19 | **Batidas da música** por botão: analisar, mostrar na timeline e encaixar cortes, zoom e sons nelas |
+| 9.19 ✅ | **Batidas da música** por botão: analisar, mostrar na timeline e encaixar cortes, zoom e sons nelas |
 | 9.20 | Sugestões pelo conteúdo: transição conforme o movimento, palavras de ênfase, momentos de impacto; relatório final |
 
 ### Decidido pelo usuário

@@ -46,6 +46,7 @@ from app.ui.style import (
     TEXT,
     VIDEO_CLIP,
 )
+from app.ui.timeline.beats_layer import BeatLayer
 from app.ui.timeline.curves import DrawnCurves
 from app.ui.timeline.geometry import (
     EDGE_GRIP,
@@ -117,6 +118,7 @@ class TimelineWidget(QWidget):
         self.visuals: ClipVisuals | None = None
         self.snapping_enabled = True
         self._snap_point: int | None = None  # linha-guia durante o arraste
+        self.beats = BeatLayer()
         self.cut_preview: tuple[tuple[int, int], ...] = ()  # trechos de uma prévia
         self._cut_preview_color = _CUT_PREVIEW
         self._curves = DrawnCurves()
@@ -125,6 +127,11 @@ class TimelineWidget(QWidget):
     def set_visuals(self, visuals: ClipVisuals) -> None:
         self.visuals = visuals
         visuals.changed.connect(self.update)
+
+    def set_beats(self, by_clip: dict[str, tuple[int, ...]]) -> None:
+        """Quadros das batidas por clipe de música (vêm da aplicação)."""
+        self.beats.replace_all(by_clip)
+        self.update()
 
     def set_cut_preview(
         self, ranges: tuple[tuple[int, int], ...], color: QColor = _CUT_PREVIEW
@@ -318,6 +325,7 @@ class TimelineWidget(QWidget):
         dragged = {member.clip_id for member in timeline.group(clip.clip_id)}
         threshold = int(SNAP_PIXELS / self.geometry_model.pixels_per_frame)
         points = [marker.frame for marker in self._project.markers]
+        points += self.beats.snap_points(dragged, self.geometry_model.pixels_per_frame)
         return snap_candidates(timeline, dragged, self.playhead, points), threshold
 
     def _update_drag(self, position: QPoint, modifiers=Qt.KeyboardModifier.NoModifier) -> None:
@@ -410,6 +418,7 @@ class TimelineWidget(QWidget):
             return
         self._paint_ruler(painter, area)
         self._paint_tracks(painter, area)
+        self.beats.paint(painter, self.geometry_model, area, self.height())
         for start, end in self.cut_preview:
             left, right = self.geometry_model.x_of(start), self.geometry_model.x_of(end)
             if right >= area.left() and left <= area.right():

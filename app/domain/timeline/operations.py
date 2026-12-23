@@ -127,7 +127,7 @@ def trim_start(timeline: Timeline, clip_id: str, new_start: int, frame_rate: Fra
                 start=start,
                 duration=c.duration - delta,
                 source_in=c.source_in + sign * c.source_seconds(abs(delta), frame_rate),
-                **_fitted_fades(c, c.duration - delta),
+                **fitted_fades(c, c.duration - delta),
             )
             for c in group
         },
@@ -158,7 +158,7 @@ def trim_end(
     return _rebuild(
         timeline,
         {
-            c.clip_id: replace(c, duration=end - c.start, **_fitted_fades(c, end - c.start))
+            c.clip_id: replace(c, duration=end - c.start, **fitted_fades(c, end - c.start))
             for c in group
         },
     )
@@ -373,7 +373,7 @@ def set_speed(
             speed=speed,
             duration=duration,
             transition_out=None,
-            **_fitted_fades(c, duration),
+            **fitted_fades(c, duration),
         )
         for c in group
     }
@@ -407,7 +407,7 @@ def set_track_flags(
     )
 
 
-def _fitted_fades(clip: Clip, duration: int) -> dict[str, int]:
+def fitted_fades(clip: Clip, duration: int) -> dict[str, int]:
     """Encurta os fades quando o clipe fica menor que eles."""
     fade_in = min(clip.fade_in, duration)
     return {"fade_in": fade_in, "fade_out": min(clip.fade_out, duration - fade_in)}

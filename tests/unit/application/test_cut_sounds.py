@@ -171,3 +171,13 @@ def test_a_new_cut_under_a_long_tail_still_gets_a_sound(cut):
     run(cut, SplitClip(clips[2].clip_id, 160))
     again = plan_cut_sounds(cut, [boom], plan(cut))
     assert (again.placed, again.kept) == (1, 3) and sounds_of(again)[0].start == 160
+
+
+def test_every_beat_gets_a_sound_even_closer_than_the_interval(cut):
+    beats = (0, 29, 59, 88, 150, 400)  # 400: depois do fim
+    result = plan_cut_sounds(cut, [HIT], plan(cut, on_beats=True, interval_ms=1000), beats)
+    assert [c.start for c in sounds_of(result)] == [0, 29, 59, 88, 120, 150, 285]
+    assert result.crowded == 1  # o corte de 90, colado na batida de 88
+    only = plan(cut, on_beats=True, cuts=CutRule.NONE)
+    assert plan_cut_sounds(cut, [HIT], only, beats).placed == 5
+    assert plan_cut_sounds(cut, [HIT], replace(only, on_beats=False), beats).placed == 0

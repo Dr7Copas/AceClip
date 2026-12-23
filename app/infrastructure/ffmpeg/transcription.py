@@ -55,7 +55,9 @@ GROUP_CHUNKS = 40  # trechos (≤ 30 s cada) por chamada do FFmpeg
 # 2: trechos cortados nos pontos baixos, tempos por palavra; 3: trechos de tempo duvidoso
 _CACHE_VERSION = 3
 SPANS_PER_CALL = 3  # trechos (≤ 28 escutas cada) por chamada ao acertar tempos
-SLOW_SPAN = 45.0  # segundos por trecho: sem placa de vídeo, acertar levaria horas
+# segundos, no total, para acertar tempos: numa live inteira na timeline seriam uns 14 minutos.
+# O que faltar fica como estava; gerar de novo continua daí (cada trecho fica em cache)
+ALIGN_SECONDS = 240.0
 _LEVELS_SHARE = 0.05  # parte da barra de progresso da medição de nível
 
 _logger = logging.getLogger(__name__)
@@ -71,7 +73,9 @@ class FFmpegTranscriber:
         language: str = "pt",
         group_chunks: int = GROUP_CHUNKS,
         streamer: Callable = run_streaming,
+        align_seconds: float = ALIGN_SECONDS,
     ) -> None:
+        self._align_seconds = align_seconds
         self._ffmpeg = ffmpeg
         self._model = model
         self._folder = cache_dir / "transcripts"
@@ -121,16 +125,16 @@ class FFmpegTranscriber:
                 ]
         missing = [span for span in wanted if span not in changed]
         before = len(changed)
+        began = time.monotonic()
         done = 0
         with tempfile.TemporaryDirectory(prefix="aceclip-transcribe-") as name:
             while done < len(missing):
-                # o primeiro sozinho, para medir a velocidade
+                # o primeiro sozinho: sem placa de vídeo, ele já pode esgotar o tempo
                 spans = missing[done : done + (SPANS_PER_CALL if done else 1)]
 
                 def report(fraction: float, done: int = done, size: int = len(spans)) -> None:
                     on_progress(min(1.0, (done + fraction * size) / len(missing)))
 
-                began = time.monotonic()
                 try:
                     lines = self._later_starts(source, spans, Path(name) / "tempos.json",
                                                report, check_cancelled)  # fmt: skip
@@ -142,8 +146,8 @@ class FFmpegTranscriber:
                 done += len(spans)
                 if check_cancelled is not None:
                     check_cancelled()
-                if (time.monotonic() - began) / len(spans) > SLOW_SPAN and done < len(missing):
-                    _logger.warning("Tempo das palavras: %d de %d trechos (lento demais)",
+                if time.monotonic() - began >= self._align_seconds and done < len(missing):
+                    _logger.warning("Tempo das palavras: %d de %d trechos (tempo esgotado)",
                                     done, len(missing))  # fmt: skip
                     break
         if len(changed) > before:

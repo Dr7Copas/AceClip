@@ -1,6 +1,8 @@
 """Arrastar e soltar: da aba Mídia e da Biblioteca para a timeline, e do Windows para a janela.
 Os eventos são os do Qt, entregues ao widget como o sistema entregaria."""
 
+import gc
+
 import pytest
 from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
 from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent
@@ -16,6 +18,7 @@ from tests.ui.test_main_window import (
 )
 
 from app.domain.timeline import TrackKind
+from app.ui.drag_items import LIBRARY_MIME, MEDIA_MIME, dragged_ids
 from app.ui.drops import NO_PROJECT
 from app.ui.timeline.geometry import RULER_HEIGHT, TRACK_HEIGHT
 from app.ui.transitions.finder import NO_CUT
@@ -184,3 +187,17 @@ def test_transitions_button_finds_the_cut_or_says_what_is_missing(editor):
     gallery.use_button.click()
     first = editor.workspace.document.project.timeline.tracks[0].clips[0]
     assert first.transition_out.kind is kind
+
+
+def test_the_lists_start_a_drag_through_the_model_like_qt_does(editor, library):
+    """O Qt pede os dados ao modelo, em C++: a lista tem de responder por esse caminho."""
+    media_list = editor.editor_screen.media_panel.media_list
+    media_list.item(1).setSelected(True)
+    library_list = editor.editor_screen.library_panel.list
+    library_list.setCurrentRow(0)
+    for lst, mime in ((media_list, MEDIA_MIME), (library_list, LIBRARY_MIME)):
+        assert lst.dragEnabled()
+        data = lst.model().mimeData(lst.selectedIndexes())
+        gc.collect()
+        ids = dragged_ids(data, mime)
+        assert ids and ids[0] in [i.data(Qt.ItemDataRole.UserRole) for i in lst.selectedItems()]

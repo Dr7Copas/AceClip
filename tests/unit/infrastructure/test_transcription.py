@@ -272,3 +272,19 @@ def test_failure_to_fix_the_times_keeps_the_captions(tmp_path, media):
     fake.fail_gpu = True
     after = subject.align(source(path, seconds=20), before, [(0.0, 15.0)])
     assert after == before
+
+
+def test_fixing_times_stops_at_the_limit_and_continues_next_time(tmp_path, media):
+    """Numa live inteira o acerto levaria mais que a transcrição: há um teto de tempo."""
+    path, model = media
+    raw = [line(n * 30000, n * 30000 + 9000, " Fala") for n in range(3)]
+    fake = FakeWhisper([raw], levels=loud(70))
+    recording = source(path, seconds=70)
+    subject = FFmpegTranscriber(Path("ffmpeg"), model, tmp_path / "cache", streamer=fake,
+                                align_seconds=0.0)  # fmt: skip
+    before = subject.transcribe(recording)
+    assert len(before.doubtful) == 3
+    first = subject.align(recording, before, [(0.0, 70.0)])
+    assert first.doubtful == before.doubtful[1:] and len(fake.calls) == 2
+    second = subject.align(recording, before, [(0.0, 70.0)])
+    assert second.doubtful == before.doubtful[2:] and len(fake.calls) == 3

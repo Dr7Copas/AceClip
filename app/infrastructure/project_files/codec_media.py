@@ -21,6 +21,7 @@ from app.domain.timeline import (
     EffectKind,
     Interpolation,
     Keyframe,
+    SpeedPoint,
     Timeline,
     Track,
     TrackKind,
@@ -156,6 +157,9 @@ def _clip_to_document(clip: Clip, base_dir: Path | None) -> dict[str, Any]:
             }
             for effect in clip.effects
         ],
+        "speed_ramp": [
+            {"time": _fraction(point.time), "percent": point.percent} for point in clip.ramp
+        ],
     }
 
 
@@ -184,6 +188,7 @@ def document_to_timeline(document: TimelineV10, base_dir: Path | None) -> Timeli
                 _to_fraction(c.source_in),
                 c.link_id,
                 speed=_to_fraction(c.speed),
+                ramp=tuple(SpeedPoint(_to_fraction(p.time), p.percent) for p in c.speed_ramp),
                 volume=_to_animated(c.volume),
                 brightness=_to_animated(c.brightness),
                 contrast=_to_animated(c.contrast),

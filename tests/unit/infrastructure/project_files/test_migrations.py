@@ -298,7 +298,7 @@ def _without_v10_fields(document):
             assert source["video"].pop("still") is False
     for track in document["timeline"]["tracks"]:
         for clip in track["clips"]:
-            assert clip.pop("effects") == []
+            assert clip.pop("effects") == [] and clip.pop("speed_ramp") == []
     assert all(caption.pop("emphasis") == [] for caption in document["captions"])
     style = document["caption_style"]
     assert style.pop("emphasis") == "#FF3D3D"

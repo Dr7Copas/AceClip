@@ -7,11 +7,13 @@ separados do mesmo trecho mostram duas vezes. A velocidade do clipe vale também
 from bisect import bisect_right
 from collections.abc import Iterable
 from dataclasses import dataclass
+from fractions import Fraction
 from math import ceil, floor
 
 from app.domain.captions.model import Caption
 from app.domain.frame_rate import FrameRate
 from app.domain.timeline import Clip, Timeline, TrackKind
+from app.domain.timeline.speed import speed_map
 
 MIN_VISIBLE_MS = 300  # pedaço de legenda menor que isso, cortado pela borda do clipe, some
 
@@ -81,6 +83,8 @@ class _Mapper:
     def __init__(self, clip: Clip, rate: FrameRate) -> None:
         scale = rate.as_fraction() / clip.speed / 1000  # quadros por milissegundo
         offset = clip.start - clip.source_in * rate.as_fraction() / clip.speed
+        self.times = speed_map(clip.ramp) if clip.ramp else None
+        self.clip, self.rate = clip, rate
         self.den = scale.denominator * offset.denominator
         self.num = scale.numerator * offset.denominator
         self.offset = offset.numerator * scale.denominator
@@ -89,8 +93,18 @@ class _Mapper:
         self.high_ms = (clip.source_in + clip.source_seconds(clip.duration, rate)) * 1000
         self.speed = clip.speed
 
+    def shown(self, start_ms: int, end_ms: int) -> Fraction:
+        """Milissegundos de tela entre os dois instantes da gravação."""
+        if self.times is None:
+            return (end_ms - start_ms) / self.speed
+        start, end = Fraction(start_ms, 1000), Fraction(end_ms, 1000)
+        return (self.times.to_screen(end) - self.times.to_screen(start)) * 1000
+
     def frame(self, ms: int, *, end: bool) -> int:
         """Arredonda para o quadro mais próximo (meio quadro: o início sobe, o fim desce)."""
+        if self.times is not None:
+            exact = self.clip.frame_at(Fraction(ms, 1000), self.rate)
+            return ceil(exact - Fraction(1, 2)) if end else floor(exact + Fraction(1, 2))
         value = self.num * ms + self.offset
         if end:  # ceil(x - 1/2)
             return -((-(2 * value - self.den)) // (2 * self.den))
@@ -102,8 +116,8 @@ def _place(clip: Clip, caption: Caption, mapper: _Mapper) -> PlacedCaption | Non
     end = min(caption.end_ms, floor(mapper.high_ms))
     if end <= start:
         return None
-    shown = (end - start) / mapper.speed  # o tempo de tela muda com a velocidade
-    whole = (caption.end_ms - caption.start_ms) / mapper.speed
+    shown = mapper.shown(start, end)  # o tempo de tela muda com a velocidade
+    whole = mapper.shown(caption.start_ms, caption.end_ms)
     if shown < min(MIN_VISIBLE_MS, whole):
         return None
     first, last = _frames(mapper, start, end)

@@ -5,7 +5,7 @@ Operações num clipe vinculado valem para o grupo inteiro.
 """
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from itertools import pairwise
 from math import floor
@@ -21,9 +21,9 @@ from app.domain.timeline.model import (
     Track,
     TrackKind,
     drop_invalid_transitions,
-    max_duration_frames,
     new_id,
 )
+from app.domain.timeline.speed import Ramp, checked_ramp
 
 LOCKED = "A trilha está travada"
 
@@ -110,7 +110,7 @@ def trim_start(timeline: Timeline, clip_id: str, new_start: int, frame_rate: Fra
     lowest = 0
     for member in group:
         # Quanto dá para estender para a esquerda sem passar do início do arquivo.
-        available = floor(member.source_in / member.speed * frame_rate.as_fraction())
+        available = floor(member.start - member.frame_at(Fraction(0), frame_rate))
         previous_end = max(
             (c.end for c in _track_of(timeline, member).clips if c.end <= member.start),
             default=0,
@@ -118,7 +118,6 @@ def trim_start(timeline: Timeline, clip_id: str, new_start: int, frame_rate: Fra
         lowest = max(lowest, member.start - available, previous_end)
     start = min(max(new_start, lowest), clip.end - 1)
     delta = start - clip.start
-    sign = 1 if delta >= 0 else -1
     return _rebuild(
         timeline,
         {
@@ -126,7 +125,7 @@ def trim_start(timeline: Timeline, clip_id: str, new_start: int, frame_rate: Fra
                 c,
                 start=start,
                 duration=c.duration - delta,
-                source_in=c.source_in + sign * c.source_seconds(abs(delta), frame_rate),
+                source_in=c.source_at(start, frame_rate),
                 **fitted_fades(c, c.duration - delta),
             )
             for c in group
@@ -150,9 +149,7 @@ def trim_end(
         source = media.get(member.media_id)
         if source is None:
             raise TimelineError("A timeline usa uma mídia que não está no projeto")
-        highest.append(
-            member.start + max_duration_frames(source, member.source_in, frame_rate, member.speed)
-        )
+        highest.append(member.start + member.longest(source, frame_rate))
         highest.extend(c.start for c in _track_of(timeline, member).clips if c.start >= member.end)
     end = max(min(new_end, *highest), clip.start + 1)
     return _rebuild(
@@ -341,39 +338,77 @@ def set_speed(
     media: Mapping[str, MediaSource],
     frame_rate: FrameRate,
 ) -> Timeline:
-    """Muda a velocidade do grupo mantendo o início e o trecho usado do arquivo.
+    """Velocidade constante do grupo (tira a rampa, se houver), com o mesmo trecho do arquivo.
 
-    A duração vira trecho ÷ velocidade, limitada pelo próximo clipe e pelo fim da mídia.
     Transições ligadas ao grupo saem (a sobra necessária muda)."""
     speed = validate_speed(speed)
     _require_unlocked(timeline, clip_id)
+    _, clip = timeline.find(clip_id)
+    if clip.speed == speed and not clip.ramp:
+        return timeline
+    return _retimed(timeline, clip_id, {"speed": speed, "ramp": ()}, media, frame_rate).timeline
+
+
+@dataclass(frozen=True)
+class RetimedClip:
+    timeline: Timeline
+    missing: int  # quadros que não couberam antes do clipe seguinte
+
+
+def set_ramp(
+    timeline: Timeline,
+    clip_id: str,
+    ramp: Ramp,
+    media: Mapping[str, MediaSource],
+    frame_rate: FrameRate,
+    *,
+    push: bool = False,
+) -> RetimedClip:
+    """Velocidade variável do grupo; sem pontos, volta a 1x. ``push``: o que vem depois nas
+    mesmas trilhas (e o que está vinculado a ele) anda junto, para nada ser cortado."""
+    _require_unlocked(timeline, clip_id)
+    ramp = checked_ramp(ramp)
+    if any(media[c.media_id].info.is_photo for c in timeline.group(clip_id)
+           if c.media_id in media):  # fmt: skip
+        raise TimelineError("Uma foto não tem velocidade")
+    return _retimed(
+        timeline, clip_id, {"speed": Fraction(1), "ramp": ramp}, media, frame_rate, push
+    )
+
+
+def _retimed(
+    timeline: Timeline,
+    clip_id: str,
+    pace: dict,
+    media: Mapping[str, MediaSource],
+    frame_rate: FrameRate,
+    push: bool = False,
+) -> RetimedClip:
     group = timeline.group(clip_id)
     _, clip = timeline.find(clip_id)
-    if clip.speed == speed:
-        return timeline
-    wanted = clip.duration * clip.speed / speed
-    limits = [floor(wanted + Fraction(1, 2))]
+    source_end = clip.source_at(clip.end, frame_rate)
+    paced = replace(clip, **pace)
+    wanted = floor(paced.frame_at(source_end, frame_rate) - clip.start + Fraction(1, 2))
+    moved = {c.clip_id for c in group}
     for member in group:
         source = media.get(member.media_id)
         if source is None:
             raise TimelineError("A timeline usa uma mídia que não está no projeto")
-        limits.append(max_duration_frames(source, member.source_in, frame_rate, speed))
-        limits.extend(
+        wanted = min(wanted, replace(member, **pace).longest(source, frame_rate))
+    limits = [wanted]
+    if not push:
+        limits += [
             c.start - member.start
+            for member in group
             for c in _track_of(timeline, member).clips
             if c.start >= member.end
-        )
+        ]
     duration = min(limits)
     if duration < 1:
         raise TimelineError("O clipe ficaria menor que um quadro")
-    moved = {c.clip_id for c in group}
     changes = {
         c.clip_id: replace(
-            c,
-            speed=speed,
-            duration=duration,
-            transition_out=None,
-            **fitted_fades(c, duration),
+            c, **pace, duration=duration, transition_out=None, **fitted_fades(c, duration)
         )
         for c in group
     }
@@ -381,7 +416,25 @@ def set_speed(
         for left, right in pairwise(track.clips):
             if right.clip_id in moved and left.clip_id not in moved:
                 changes[left.clip_id] = replace(left, transition_out=None)
-    return _rebuild(timeline, changes)
+    if push and duration != clip.duration:
+        changes |= _pushed(timeline, group, duration - clip.duration)
+    return RetimedClip(_rebuild(timeline, changes), wanted - duration)
+
+
+def _pushed(timeline: Timeline, group: tuple[Clip, ...], delta: int) -> dict[str, Clip]:
+    after = {
+        c.clip_id: c
+        for member in group
+        for c in _track_of(timeline, member).clips
+        if c.start >= member.end
+    }
+    for found in tuple(after.values()):
+        after |= {c.clip_id: c for c in timeline.group(found.clip_id)}
+    if any(_track_of(timeline, c).locked for c in after.values()):
+        raise TimelineError(LOCKED)
+    if any(c.start + delta < 0 for c in after.values()):
+        raise TimelineError("Não há espaço para puxar o que vem depois")
+    return {key: replace(c, start=c.start + delta) for key, c in after.items()}
 
 
 def set_track_flags(

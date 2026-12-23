@@ -32,6 +32,13 @@ from app.domain.timeline.adjustments import (
     validate_speed,
 )
 from app.domain.timeline.effects import ClipEffect, checked_effects
+from app.domain.timeline.speed import (
+    Ramp,
+    checked_ramp,
+    screen_between,
+    source_after,
+    speed_map,
+)
 from app.domain.timing import exact_seconds, frames_to_seconds
 
 
@@ -55,6 +62,7 @@ class Clip:
     source_in: Fraction = Fraction(0)
     link_id: str | None = None
     speed: Fraction = field(default=Fraction(1), kw_only=True)
+    ramp: Ramp = field(default=(), kw_only=True)  # se houver, vale no lugar de ``speed``
     volume: AnimatedValue = field(default=DEFAULT_VOLUME, kw_only=True)  # só áudio
     brightness: AnimatedValue = field(default=NEUTRAL_COLOR, kw_only=True)  # só vídeo
     contrast: AnimatedValue = field(default=NEUTRAL_COLOR, kw_only=True)
@@ -80,6 +88,9 @@ class Clip:
                 raise TimelineError(f"{field_name} inválido: {value!r}")
         object.__setattr__(self, "source_in", exact_seconds(self.source_in, "source_in"))
         object.__setattr__(self, "speed", validate_speed(self.speed))
+        object.__setattr__(self, "ramp", checked_ramp(self.ramp))
+        if self.ramp and self.speed != 1:
+            raise TimelineError("Um clipe tem velocidade fixa ou rampa, não as duas")
         self._check_adjustments()
 
     def _check_adjustments(self) -> None:
@@ -125,17 +136,30 @@ class Clip:
         return (self.zoom, self.focus_x, self.focus_y) != (FIT_ZOOM, CENTER_FOCUS, CENTER_FOCUS)
 
     def source_seconds(self, frames: int, frame_rate: FrameRate) -> Fraction:
-        """Quanto do arquivo ``frames`` quadros da timeline percorrem (com a velocidade)."""
-        return frames_to_seconds(frames, frame_rate) * self.speed
+        """Quanto do arquivo os primeiros ``frames`` quadros do clipe percorrem."""
+        return self._after(frames_to_seconds(frames, frame_rate)) - self.source_in
 
     def frame_at(self, seconds: Fraction, frame_rate: FrameRate) -> Fraction:
         """Posição exata (em quadros da timeline) onde ``seconds`` do arquivo aparece.
         Pode cair fora do clipe: quem chama confere."""
-        return self.start + (seconds - self.source_in) / self.speed * frame_rate.as_fraction()
+        elapsed = screen_between(self.source_in, seconds, self.speed, self.ramp)
+        return self.start + elapsed * frame_rate.as_fraction()
 
     def source_at(self, frame: Fraction, frame_rate: FrameRate) -> Fraction:
         """Inverso de ``frame_at``: o segundo do arquivo mostrado no quadro ``frame``."""
-        return self.source_in + (frame - self.start) / frame_rate.as_fraction() * self.speed
+        return self._after((frame - self.start) / frame_rate.as_fraction())
+
+    def speed_at(self, frame: Fraction, frame_rate: FrameRate) -> Fraction:
+        if not self.ramp:
+            return self.speed
+        return speed_map(self.ramp).speed_at(self.source_at(frame, frame_rate))
+
+    def longest(self, media: MediaSource, frame_rate: FrameRate) -> int:
+        """Quantos quadros completos cabem na mídia a partir do começo do clipe."""
+        return max(0, floor(self.frame_at(media.info.duration, frame_rate)) - self.start)
+
+    def _after(self, seconds: Fraction) -> Fraction:
+        return source_after(self.source_in, seconds, self.speed, self.ramp)
 
 
 @dataclass(frozen=True)
@@ -180,10 +204,11 @@ class Timeline:
         clip_ids = [clip.clip_id for clip in self.clips()]
         if len(track_ids) != len(set(track_ids)) or len(clip_ids) != len(set(clip_ids)):
             raise TimelineError("Identificadores repetidos na timeline")
-        groups: dict[str, set[tuple[str, int, int, Fraction, Fraction]]] = {}
+        groups: dict[str, set[tuple]] = {}
         for clip in self.clips():
             if clip.link_id is not None:
-                shape = (clip.media_id, clip.start, clip.duration, clip.source_in, clip.speed)
+                shape = (clip.media_id, clip.start, clip.duration, clip.source_in, clip.speed,
+                         clip.ramp)  # fmt: skip
                 groups.setdefault(clip.link_id, set()).add(shape)
         if any(len(shapes) > 1 for shapes in groups.values()):
             raise TimelineError("Clipes vinculados precisam estar alinhados e usar a mesma mídia")
@@ -268,17 +293,16 @@ def _check_handles(
     transition = left.transition_out
     if transition is None:
         return
-    left_end = left.source_in + left.source_seconds(
-        left.duration + transition.after_left, frame_rate
-    )
+    limit = media[left.media_id].info.duration
+    left_end = left.source_at(left.end + transition.after_left, frame_rate)
     problems = []
-    excess = left_end - media[left.media_id].info.duration
+    excess = left_end - limit
     if excess > 0:
-        missing = _frames_missing(excess, left.speed, frame_rate)
+        missing = ceil(left.end + transition.after_left - left.frame_at(limit, frame_rate))
         problems.append(f"o fim do primeiro em {missing} quadro(s)")
-    needed = right.source_seconds(transition.before_right, frame_rate) - right.source_in
-    if needed > 0:
-        missing = _frames_missing(needed, right.speed, frame_rate)
+    first = right.start - transition.before_right
+    if right.source_at(first, frame_rate) < 0:
+        missing = ceil(right.frame_at(Fraction(0), frame_rate) - first)
         problems.append(f"o começo do segundo em {missing} quadro(s)")
     if problems:
         # Os dois lados de uma vez: aparar um e só depois descobrir o outro frustra.
@@ -288,11 +312,6 @@ def _check_handles(
             + " e ".join(problems)
             + again
         )
-
-
-def _frames_missing(seconds: Fraction, speed: Fraction, frame_rate: FrameRate) -> int:
-    """Quadros da timeline que cobrem ``seconds`` do arquivo (arredondado para cima)."""
-    return ceil(seconds / speed * frame_rate.as_fraction())
 
 
 def _check_stream(clip: Clip, source: MediaSource) -> None:

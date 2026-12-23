@@ -6,6 +6,7 @@ quem aplica é ``Workspace.apply_edit``. A análise do Gameplay não é usada ne
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
+from fractions import Fraction
 from math import ceil, floor
 
 from app.application.ports import PEAKS_PER_SECOND
@@ -13,6 +14,7 @@ from app.domain.project import AceClipProject, FrameRate, ProjectState
 from app.domain.silence import SilenceSettings, silent_gaps, sound_intervals
 from app.domain.timeline import Clip, Timeline, TrackKind
 from app.domain.timeline.ripple import FrameRange, RemovedRanges, remove_ranges, track_name
+from app.domain.timeline.speed import speed_map
 
 LevelKey = tuple[str, int]  # (media_id, faixa do arquivo)
 
@@ -106,10 +108,19 @@ def on_timeline(
     clip: Clip, sounds: list[tuple[float, float]], fps: float
 ) -> list[tuple[float, float]]:
     source, per_second = float(clip.source_in), fps / float(clip.speed)
-    placed = (
-        (clip.start + (a - source) * per_second, clip.start + (b - source) * per_second)
-        for a, b in sounds
-    )
+    if clip.ramp:
+        times = speed_map(clip.ramp)
+        zero = times.to_screen(clip.source_in)
+
+        def place(seconds: float) -> float:
+            screen = times.to_screen(Fraction(round(seconds * 1000), 1000)) - zero
+            return clip.start + float(screen) * fps
+    else:
+
+        def place(seconds: float) -> float:
+            return clip.start + (seconds - source) * per_second
+
+    placed = ((place(a), place(b)) for a, b in sounds)
     return [(max(a, clip.start), min(b, clip.end)) for a, b in placed
             if b > clip.start and a < clip.end]  # fmt: skip
 

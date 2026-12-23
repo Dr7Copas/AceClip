@@ -132,7 +132,7 @@ def _part(segment: VideoSegment, skip: int, frames: int, rate: FrameRate) -> Vid
         segment,
         frames=frames,
         offset=segment.offset + skip,
-        source_start=segment.source_start + skip * rate.frame_duration * segment.speed,
+        source_start=segment.source_after(skip * rate.frame_duration),
     )
 
 

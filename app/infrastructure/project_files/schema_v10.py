@@ -41,9 +41,15 @@ class ClipEffectV10(_Strict):
     file: FileRefV9 | None
 
 
+class SpeedPointV10(_Strict):
+    time: FractionV2
+    percent: StrictInt
+
+
 class ClipV10(ClipV4):
     transition_out: TransitionV10 | None
     effects: list[ClipEffectV10]
+    speed_ramp: list[SpeedPointV10]
 
 
 class TrackV10(TrackV4):

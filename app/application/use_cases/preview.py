@@ -14,6 +14,7 @@ from app.domain.frame_rate import FrameRate
 from app.domain.media import MediaSource
 from app.domain.project import AceClipProject
 from app.domain.timeline import AnimatedValue, Clip, Keyframe, Timeline, TrackKind
+from app.domain.timeline.speed import Ramp, source_after, speed_map
 from app.domain.timing import frames_to_seconds
 
 
@@ -32,6 +33,7 @@ class PreviewSource:
     fade_in: int = 0  # quadros
     fade_out: int = 0
     duration: int = 0
+    ramp: Ramp = ()
 
     @property
     def is_photo(self) -> bool:
@@ -40,7 +42,15 @@ class PreviewSource:
 
     def seconds_at(self, frame: int, frame_rate: FrameRate) -> Fraction:
         elapsed = frames_to_seconds(max(0, frame - self.clip_start), frame_rate)
-        return self.source_in + elapsed * self.speed
+        return source_after(self.source_in, elapsed, self.speed, self.ramp)
+
+    def speed_at(self, frame: int, frame_rate: FrameRate) -> float:
+        """A velocidade do player nesse quadro. Numa rampa, arredondada em passos de 5%: o
+        player não gosta de mudar o ritmo a cada quadro."""
+        if not self.ramp:
+            return float(self.speed)
+        speed = speed_map(self.ramp).speed_at(self.seconds_at(frame, frame_rate))
+        return max(0.25, round(float(speed) * 20) / 20)
 
     def gain_at(self, frame: int, frame_rate: FrameRate | None = None) -> float:
         """Volume com os fades no quadro (1.0 = original; a exportação é a referência)."""
@@ -177,4 +187,5 @@ def _source(
         fade_in=sound.fade_in,
         fade_out=sound.fade_out,
         duration=clip.duration,
+        ramp=clip.ramp,
     )

@@ -33,6 +33,7 @@ from app.domain.timeline import (
     EffectKind,
     Interpolation,
     Keyframe,
+    SpeedPoint,
     Timeline,
     Track,
     TrackKind,
@@ -371,7 +372,12 @@ def reference_v10_project(reference_v9_project):
         "aaaa3333-3333-4333-8333-333333333333", photo.media_id, TrackKind.VIDEO, 0, 120, 60,
         Fraction(1800),
     )  # fmt: skip
-    timeline = Timeline((replace(video_track, clips=(first, second, still)), *others))
+    ramped = Clip(
+        "aaaa4444-4444-4444-8444-444444444444", first.media_id, TrackKind.VIDEO,
+        first.stream_index, 200, 20,
+        ramp=(SpeedPoint(Fraction(1, 3), 100), SpeedPoint(Fraction(3, 4), 35)),
+    )  # fmt: skip
+    timeline = Timeline((replace(video_track, clips=(first, second, still, ramped)), *others))
     style = replace(
         project.caption_style, animation=CaptionAnimation.BOUNCE, animation_speed=150,
         animation_intensity=80, scale=120, offset_y=-10, spacing=5, glow="#00e5ff", shadow=40,

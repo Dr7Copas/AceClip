@@ -40,6 +40,7 @@ from app.domain.timeline.operations import (
     set_effects,
     set_fades,
     set_framing,
+    set_ramp,
     set_speed,
     set_track_flags,
     set_transition,
@@ -48,6 +49,7 @@ from app.domain.timeline.operations import (
     trim_end,
     trim_start,
 )
+from app.domain.timeline.speed import Ramp, SpeedPoint
 
 __all__ = [
     "CENTER_FOCUS",
@@ -67,6 +69,8 @@ __all__ = [
     "EffectKind",
     "Interpolation",
     "Keyframe",
+    "Ramp",
+    "SpeedPoint",
     "Timeline",
     "TimelineError",
     "Track",
@@ -87,6 +91,7 @@ __all__ = [
     "set_effects",
     "set_fades",
     "set_framing",
+    "set_ramp",
     "set_speed",
     "set_track_flags",
     "set_transition",

@@ -62,14 +62,13 @@ def song_options(project: AceClipProject) -> list[SongOption]:
 def beats_in_clip(beats_ms: tuple[int, ...], clip: Clip, frame_rate: FrameRate) -> tuple[int, ...]:
     """Quadros da timeline das batidas que caem no trecho usado do clipe (arredonda para o
     quadro mais próximo)."""
-    per_frame = frame_rate.frame_duration * clip.speed  # segundos do arquivo por quadro
-    source_end = clip.source_in + clip.duration * per_frame
+    source_end = clip.source_at(clip.end, frame_rate)
     frames = []
     for beat in beats_ms:
         moment = Fraction(beat, 1000)
         if not clip.source_in <= moment < source_end:
             continue
-        frame = clip.start + math.floor((moment - clip.source_in) / per_frame + Fraction(1, 2))
+        frame = math.floor(clip.frame_at(moment, frame_rate) + Fraction(1, 2))
         if frame < clip.end:
             frames.append(frame)
     return tuple(frames)

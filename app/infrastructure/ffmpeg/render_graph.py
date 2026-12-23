@@ -18,6 +18,7 @@ from app.domain.export.plan import (
 )
 from app.domain.timeline.adjustments import AnimatedValue, Interpolation
 from app.domain.timeline.effects import ClipEffect
+from app.domain.timeline.speed import screen_between
 from app.infrastructure.ffmpeg.effect_graph import EffectScene, canvas_chain, lut_chain
 from app.infrastructure.ffmpeg.encoders import PROCESSOR, VideoEncoder
 from app.infrastructure.ffmpeg.graph_time import seconds_text as _seconds
@@ -28,6 +29,12 @@ from app.infrastructure.ffmpeg.photos import (
     is_photo,
     photo_chain,
     photo_input,
+)
+from app.infrastructure.ffmpeg.ramp_graph import (
+    SOURCE_TIME,
+    audio_chain,
+    picture_time,
+    with_source_time,
 )
 from app.infrastructure.ffmpeg.render_parts import overlapping
 from app.infrastructure.ffmpeg.transition_graph import transition_chain
@@ -167,7 +174,7 @@ def _video_chain(
     if segment.media is None:
         seconds = _seconds(segment.frames / plan.frame_rate.as_fraction() + _SEEK_MARGIN)
         return f"color=c=black:s={plan.width}x{plan.height}:r={rate}:d={seconds},{finish}"
-    duration = segment.frames / plan.frame_rate.as_fraction() * segment.speed
+    duration = _source_end(plan, segment) - segment.source_start
     video = segment.media.info.video
     photo = video.codec_name if is_photo(segment) else None
     index = add_input(segment.media.path, segment.source_start, duration, photo)
@@ -178,7 +185,7 @@ def _video_chain(
         # fps converte taxa variável; tpad repete o último quadro se o vídeo acabar antes.
         # velocidade antes do fps: os tempos encolhem/esticam e o fps repõe os quadros.
         source += (
-            f"setpts=(PTS-STARTPTS){_slower(segment.speed)},fps={rate},"
+            f"setpts={_screen_time(plan, segment)},fps={rate},"
             f"tpad=stop={segment.frames}:stop_mode=clone,"
         )
     scene = _scene(plan, segment, index)
@@ -209,10 +216,9 @@ def _framed_chain(
     """Zoom e posição: a imagem é escalada (encaixe × zoom) e sobreposta numa tela preta,
     com o ponto de foco no centro. Cor antes da escala (as bordas continuam pretas; o ``eq``
     não precisa lidar com tamanho variável); fade depois (a tela inteira vai ao preto)."""
-    time = _source_time(segment.source_start, segment.speed)
     start, end = segment.source_start, _source_end(plan, segment)
     zoom, focus_x, focus_y = (
-        _expression(AnimatedValue(base, keys).within(start, end), time)
+        _moving(AnimatedValue(base, keys), segment, start, end)
         for base, keys in (
             (segment.zoom, segment.zoom_keys),
             (segment.focus_x, segment.focus_x_keys),
@@ -243,23 +249,20 @@ def _scene(plan: RenderPlan, segment: VideoSegment, index: int) -> EffectScene:
     start, end = segment.source_start, _source_end(plan, segment)
 
     def amount(effect: ClipEffect, time: str) -> str:
-        return _expression(
-            effect.amount.within(start, end), _source_time(start, segment.speed, time)
-        )
+        return _moving(effect.amount, segment, start, end, time)
 
     return EffectScene(
         (plan.width, plan.height),
         plan.frame_rate.as_fraction(),
         _seconds(segment.frames / plan.frame_rate.as_fraction() + _SEEK_MARGIN),
         f"e{index}x",
-        start / segment.speed,
+        screen_between(Fraction(0), start, segment.speed, segment.ramp),
         amount,
     )
 
 
 def _source_end(plan: RenderPlan, segment: VideoSegment) -> Fraction:
-    length = segment.frames / plan.frame_rate.as_fraction() * segment.speed
-    return segment.source_start + length
+    return segment.source_after(segment.frames / plan.frame_rate.as_fraction())
 
 
 def _color(plan: RenderPlan, segment: VideoSegment) -> str:
@@ -274,15 +277,35 @@ def _color(plan: RenderPlan, segment: VideoSegment) -> str:
     ]
     if not any(v.base or v.keyframes for v in values):
         return ""
-    source = _source_time(segment.source_start, segment.speed)
     start, end = segment.source_start, _source_end(plan, segment)
-    brightness, contrast, saturation = (_expression(v.within(start, end), source) for v in values)
+    brightness, contrast, saturation = (_moving(v, segment, start, end) for v in values)
     animated = any(v.keyframes for v in values)
     return (
         "eq=" + ("eval=frame:" if animated else "") + f"brightness='({brightness})/300'"
         f":contrast='1+({contrast})/200'"
         f":saturation='1+({saturation})/100',"
     )
+
+
+def _screen_time(plan: RenderPlan, segment: VideoSegment) -> str:
+    if not segment.ramp:
+        return f"(PTS-STARTPTS){_slower(segment.speed)}"
+    start, end = segment.source_start, _source_end(plan, segment)
+    return f"'({picture_time(segment.ramp, start, end)})/TB'"
+
+
+def _moving(
+    value: AnimatedValue,
+    piece: VideoSegment | AudioPiece,
+    start: Fraction,
+    end: Fraction,
+    now: str = "t",
+) -> str:
+    """Valor animável no instante de tela ``now`` do trecho [start, end] do arquivo."""
+    value = value.within(start, end)
+    if not piece.ramp or not value.keyframes:
+        return _expression(value, _source_time(start, piece.speed, now))
+    return with_source_time(_expression(value, SOURCE_TIME), piece.ramp, start, end, now)
 
 
 def _source_time(start: Fraction, speed: Fraction, now: str = "t") -> str:
@@ -357,7 +380,7 @@ def _tempo(speed: Fraction) -> str:
 def _audio_chain(piece: AudioPiece, add_input: Callable, window_start: int = 0) -> str:
     """``window_start``: amostra (absoluta) em que começa a janela; um pedaço que começa
     antes dela é cortado no começo em vez de atrasado."""
-    source_length = piece.duration * piece.speed
+    source_length = piece.source_length
     index = add_input(piece.media.path, piece.source_start, source_length)
     delay = _samples(piece.timeline_start) - window_start
     cut = ""
@@ -366,10 +389,8 @@ def _audio_chain(piece: AudioPiece, add_input: Callable, window_start: int = 0) 
     effects = ""
     if piece.volume_keys:
         volume = AnimatedValue(piece.volume, piece.volume_keys)
-        level = _expression(
-            volume.within(piece.source_start, piece.source_start + source_length),
-            _source_time(piece.source_start, piece.speed),
-        )
+        end = piece.source_start + source_length
+        level = _moving(volume, piece, piece.source_start, end)
         # o volume muda uma vez por bloco: blocos de 5 ms para a rampa não chiar
         effects += f"asetnsamples=n={VOLUME_BLOCK}:p=0,volume=volume='({level})/100':eval=frame,"
     elif piece.volume != 100:
@@ -379,13 +400,21 @@ def _audio_chain(piece: AudioPiece, add_input: Callable, window_start: int = 0) 
     if piece.fade_out:
         start = piece.duration - piece.fade_out
         effects += f"afade=t=out:st={_seconds(start)}:d={_seconds(piece.fade_out)},"
+    if piece.ramp:
+        paced = audio_chain(
+            piece.ramp, piece.source_start, piece.duration, AUDIO_RATE, f"r{index}", _tempo
+        )
+    else:
+        paced = _tempo(piece.speed)
+    changed = piece.speed != 1 or piece.ramp
+    exact = f"apad,atrim=end_sample={_samples(piece.duration)}," if changed else ""
     return (
         f"[{index}:{piece.stream_index}]"
         f"aresample={AUDIO_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo,"
         f"atrim=end_sample={_samples(source_length)},asetpts=PTS-STARTPTS,"
         # atempo não entrega a contagem exata: completar e cortar no tamanho da timeline.
-        f"{_tempo(piece.speed)}"
-        f"{f'apad,atrim=end_sample={_samples(piece.duration)},' if piece.speed != 1 else ''}"
+        f"{paced}"
+        f"{exact}"
         f"{effects}{cut}adelay=delays={delay}S:all=1"
     )
 

@@ -304,7 +304,7 @@ def _cuts(project: AceClipProject, track_id: str) -> list[tuple[Clip, Clip]]:
 
 
 def _continues(project: AceClipProject, left: Clip, right: Clip) -> bool:
-    if left.media_id != right.media_id or left.speed != right.speed:
+    if left.media_id != right.media_id or (left.speed, left.ramp) != (right.speed, right.ramp):
         return False
     gap = right.source_in - left.source_at(left.end, project.frame_rate)
     return abs(gap) * project.frame_rate.as_fraction() < 2
@@ -333,8 +333,9 @@ def _window(project: AceClipProject, clip: Clip, start: int, end: int) -> FrameW
     """Quadros da timeline → trecho do arquivo. A taxa segue a velocidade do clipe: os quadros
     lidos ficam sempre a 1/``RATE`` s um do outro na tela."""
     first = clip.source_at(start, project.frame_rate)
-    seconds = clip.source_seconds(end - start, project.frame_rate)
+    seconds = clip.source_at(end, project.frame_rate) - first
+    screen = (end - start) * project.frame_rate.frame_duration
     return FrameWindow(
         clip.media_id, round(first * 1000), max(1, round(seconds * 1000)),
-        round(RATE * 1000 / clip.speed),
+        round(RATE * 1000 * screen / seconds),
     )  # fmt: skip

@@ -50,6 +50,7 @@ def build_render_plan(project: AceClipProject) -> RenderPlan:
             fade_in=frames_to_seconds(clip.fade_in, rate),
             fade_out=frames_to_seconds(clip.fade_out, rate),
             speed=clip.speed,
+            ramp=clip.ramp,
         )
         for track in timeline.tracks
         if track.kind is TrackKind.AUDIO and not track.muted
@@ -180,12 +181,13 @@ def clip_segment(
     return VideoSegment(
         frames,
         source,
-        clip.source_in + offset * rate.frame_duration * clip.speed,
+        clip.source_at(start, rate),
         offset=offset,
         clip_frames=clip.duration,
         fade_in=clip.fade_in,
         fade_out=clip.fade_out,
         speed=clip.speed,
+        ramp=clip.ramp,
         brightness=clip.brightness.base,
         contrast=clip.contrast.base,
         saturation=clip.saturation.base,
@@ -277,6 +279,7 @@ def looks_different(segment: VideoSegment, size: Resolution) -> bool:
         or bool(segment.brightness_keys or segment.contrast_keys or segment.saturation_keys)
         or segment.framed
         or bool(segment.effects)
+        or bool(segment.ramp)  # o player só acompanha a velocidade aos saltos
         or width * size.height != height * size.width
     )
 

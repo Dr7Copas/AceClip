@@ -175,7 +175,7 @@ def _pieces(
                 link_id=link_for(clip, start),
                 start=removed.new_position(start),
                 duration=duration,
-                source_in=clip.source_in + clip.source_seconds(start - clip.start, frame_rate),
+                source_in=clip.source_at(start, frame_rate),
                 fade_in=fade_in,
                 fade_out=fade_out,
                 transition_out=clip.transition_out if end == clip.end else None,

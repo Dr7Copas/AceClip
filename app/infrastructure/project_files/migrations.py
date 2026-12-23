@@ -130,7 +130,7 @@ def _v9_to_v10(document: Document) -> Document:
             _add_defaults(source["video"], {"still": False}, version=9)
     for track in document["timeline"]["tracks"]:
         for clip in track["clips"]:
-            _add_defaults(clip, {"effects": []}, version=9)
+            _add_defaults(clip, {"effects": [], "speed_ramp": []}, version=9)
     for caption in document["captions"]:
         _add_defaults(caption, {"emphasis": []}, version=9)
     _add_defaults(document["caption_style"], _V10_STYLE_DEFAULTS, version=9)

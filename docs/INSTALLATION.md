@@ -20,7 +20,7 @@ O `AppId` do `installer/aceclip.iss` **nunca muda**: é por ele que o Windows at
 ## Testar
 `$env:ACECLIP_TEST_INSTALLER = "1"` e `pytest tests/integration/test_installer_real.py` (~30 s): instala numa pasta temporária, abre um projeto pelo comando do dois cliques, atualiza e desinstala. É pulado se o AceClip já estiver instalado no PC (registro, pasta padrão ou atalho).
 
-Num PC com o AceClip instalado, a 1.1.0 foi testada com um instalador gêmeo: a mesma receita e os mesmos arquivos, com `AppId`, nome, atalho e extensão próprios. O roteiro incluiu atualizar da 1.0.0 com configurações e um projeto do formato 9.
+Num PC com o AceClip instalado, a 1.1.0 foi testada com um instalador gêmeo: a mesma receita e os mesmos arquivos, com `AppId`, nome, atalho e extensão próprios. O roteiro incluiu atualizar da 1.0.0 com a lista de projetos recentes e um projeto do formato 9 (a leitura das configurações antigas é coberta pelos testes de unidade).
 
 ## Pendente
 - Exportar e gerar legendas num PC confirmado sem placa NVIDIA (o teste da 8.4 funcionou, mas sem detalhes do PC: `TESTE_EM_OUTRO_PC.md`).

@@ -20,7 +20,7 @@ SHA-256: `33c2944f518879bb12208277bcbb104f5b2714ed5fa73ec47c3c167f5b23ce11`
 - Feche o AceClip e instale por cima da 1.0.0; projetos, configurações, biblioteca e modelos ficam.
 - O Windows avisa que o programa é desconhecido, porque o instalador não tem assinatura digital: **Mais informações › Executar assim mesmo**.
 - Projetos da 1.0.0 abrem na 1.1.0. Ao salvar por cima, a versão antiga fica guardada ao lado como `<nome>.v9-backup.aceclip`. **A 1.0.0 não abre projetos salvos pela 1.1.0.**
-- As legendas e os destaques precisam de um modelo de 574 MB, baixado pelo app com confirmação.
+- As legendas e os destaques precisam de um modelo de 574 MB, baixado pelo app com confirmação (Arquivo › Modelos de IA…). Quem já tem o arquivo usa **Instalar de um arquivo…**.
 
 ## Limitações
 - Exportação só em MP4 H.264, sem escolher codec ou qualidade. Placas AMD e Intel usam o processador.

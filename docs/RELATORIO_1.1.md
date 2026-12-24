@@ -8,7 +8,7 @@ Escrito em 2026-12-23, no fim da Etapa 9.20. Responde ao pedido de expansão de 
 
 **Atualização da Etapa 9.22 (2026-12-23):** as 66 imagens paradas e as 11 animações citadas abaixo saíram da Biblioteca a pedido do usuário; ficaram 522 sons e 7 fontes. O histórico de cada etapa, com medidas e limites, está em `CHANGELOG.md`; o plano, em `EXPANSAO_1.1.md`.
 
-**Situação:** o código está pronto e testado de forma automática. **Não há instalador 1.1.0** (Etapa 9.8, aberta): o programa instalado continua na 1.0.0. Ninguém conferiu ainda estas novidades usando o app à mão, salvo onde o CHANGELOG diz.
+**Situação:** o código está pronto e testado de forma automática. O instalador 1.1.0 foi gerado na Etapa 9.8 (`NOTAS_1.1.0.md`). O usuário usou o app à mão e aprovou as transições; o resto foi conferido por testes automáticos, salvo onde o CHANGELOG diz.
 
 ## 1. Recursos baixados e integrados
 
@@ -145,7 +145,7 @@ Um teste junta transição sugerida, zoom de impacto e palavra marcada, salva, r
 ## 7. Pendências e próximos passos
 
 1. **Usar o app à mão** com um vídeo de verdade e anotar o que incomoda.
-2. **9.8, instalador 1.1.0:** falta gerar e testar.
+2. **9.8, instalador 1.1.0:** ✅ feito.
 3. **9.18, `.prfpset`:** só com arquivos do usuário para medir.
 4. Ideias não começadas, por ordem de proveito provável: estilo por legenda, sons dentro dos presets, transição por máscara.
 5. Antes de divulgar o instalador: decidir como fornecer o código-fonte do FFmpeg e do Qt (`DECISIONS.md`, 8.2).

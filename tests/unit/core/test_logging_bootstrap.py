@@ -1,5 +1,6 @@
 import logging
 
+from app import __version__
 from app.core.logging_bootstrap import LOG_LEVEL_ENV, setup_logging
 
 
@@ -27,3 +28,9 @@ def test_unusable_dir_falls_back_to_console(tmp_path, isolated_logging, caplog):
 
     assert result is None
     assert any("indisponíveis" in r.getMessage() for r in caplog.records)
+
+
+def test_the_log_starts_with_the_version_of_the_program(tmp_path, isolated_logging, caplog):
+    setup_logging(tmp_path, {})
+
+    assert any(f"AceClip {__version__} iniciando" in r.getMessage() for r in caplog.records)

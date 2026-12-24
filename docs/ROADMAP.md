@@ -36,7 +36,7 @@
   - **Não conferido manualmente:** exportar e gerar legendas num PC confirmado sem placa NVIDIA; Windows 10; instalar para todos os usuários; as telas do instalador e a janela Sobre (o usuário informou só que o teste no outro PC funcionou).
   - **Decisão pendente do usuário:** como fornecer o código-fonte correspondente do FFmpeg (GPL) e do Qt (LGPL) antes de divulgar o instalador (ver DECISIONS.md, 8.2).
   - **Dívida técnica:** `ui/main_window.py` tem 767 linhas; o teste do instalador só roda com `ACECLIP_TEST_INSTALLER=1`.
-- **Fase 9 — Substituir o CapCut no uso do dia a dia (1.1.0):** pedido do usuário depois de testar a 1.0.0. 🚧 **Em andamento:** 9.1 cartão Projeto de vídeo, botão Play/Pause e atalhos no editor inteiro ✅.
+- **Fase 9 — Substituir o CapCut no uso do dia a dia (1.1.0):** pedido do usuário depois de testar a 1.0.0. ✅ **Concluída em 2026-12-23** (só a 9.18 depende de arquivos do usuário): 9.1 cartão Projeto de vídeo, botão Play/Pause e atalhos no editor inteiro ✅.
   - 9.2 retirada do Music Edits e da análise de batidas ✅ (o usuário não vai usar; os modelos prontos também saíram do plano).
   - Auditoria, pesquisa de fontes e plano da expansão ✅ em `docs/EXPANSAO_1.1.md` (só documento).
   - 9.3 cortar silêncios, com prévia e corte que fecha o espaço ✅.
@@ -59,7 +59,8 @@
   - 9.23 tela de enquadramento do Gameplay ✅: gravação inteira e resultado lado a lado, Cheia ou Empilhado (webcam e jogo), formato v11.
   - 9.24 Cheia com fundo borrado ✅: a caixa alarga até a imagem inteira, formato v12.
   - 9.25 mais transições ✅: 28 novas (43 no total), em grupos.
-  - **Abertas:** 9.8 (instalador 1.1.0) e 9.18 (`.prfpset`, se houver arquivos do usuário).
+  - 9.8 instalador 1.1.0 ✅ (`NOTAS_1.1.0.md`).
+  - **Aberta:** 9.18 (`.prfpset`, se houver arquivos do usuário).
   - **Plano:** Bloco A, automações sem mudar o formato (9.8 instalador 1.1.0). Bloco B, preview dos efeitos e formato v10 (9.10 a 9.14: transições, legendas animadas, efeitos, fotos como clipes). Bloco C, presets `.acepreset` e biblioteca (9.15 a 9.20).
   - 9.17 (antecipada, com a busca, os filtros e os favoritos da 9.16) biblioteca com 522 sons e 7 fontes de licença permissiva ✅ (`docs/ASSETS_FONTES.md`). Depois entraram 66 imagens transparentes da Brackeys ✅ (paradas). Com a 9.13, mais 11 animações em pixel art ✅.
   - A sincronização com batidas voltou só como botão opcional (decisão do usuário, 2026-12-22), sem o Music Edits nem modelos prontos.

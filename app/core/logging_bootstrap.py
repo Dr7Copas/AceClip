@@ -5,9 +5,9 @@ import os
 import platform
 import sys
 from collections.abc import Mapping
-from importlib import metadata
 from pathlib import Path
 
+from app import __version__
 from app.infrastructure.logging import (
     LoggingSetupError,
     configure_logging,
@@ -43,16 +43,9 @@ def setup_logging(log_dir: Path, environ: Mapping[str, str] = os.environ) -> Pat
         )
     _logger.info(
         "AceClip %s iniciando | Python %s | %s | log: %s",
-        _app_version(),
+        __version__,
         sys.version.split()[0],
         platform.platform(),
         log_file,
     )
     return log_file
-
-
-def _app_version() -> str:
-    try:
-        return metadata.version("aceclip")
-    except metadata.PackageNotFoundError:
-        return "desconhecida"

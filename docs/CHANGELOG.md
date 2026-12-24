@@ -1,6 +1,13 @@
 # Changelog
 
-## Não lançado
+## 1.1.0 — 2026-12-23
+
+Resumo para quem usa: `NOTAS_1.1.0.md`.
+
+### Fase 9 — Etapa 9.8 (instalador 1.1.0)
+- Versão 1.1.0. Os dados da 1.0.0 continuam no lugar.
+- O registro interno (log) mostra a versão certa do programa; antes, dizia "desconhecida" ou um número antigo.
+- O teste do instalador também procura a pasta e o atalho do AceClip antes de rodar: um aplicativo empacotado pode ler uma cópia do registro sem a instalação verdadeira, e o teste apagaria o atalho do usuário.
 
 - **Gameplay Clips** agora se chama **Modo vertical (Twitch, TikTok, Shorts)** na tela inicial. Só o nome mudou; os textos abaixo e o código ainda usam o antigo.
 

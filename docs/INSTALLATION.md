@@ -2,7 +2,7 @@
 
 ## Gerar o instalador
 1. `.\scripts\build.ps1` gera `dist\AceClip` (~50 s; precisa do FFmpeg no PATH ou em `ACECLIP_FFMPEG_DIR`).
-2. `.\.venv\Scripts\python.exe scripts\build_installer.py` gera `dist\installer\AceClip_Setup.exe` e mostra o tamanho e o SHA-256 (~4 min, 105 MB). Precisa do Inno Setup 6 (`winget install --id JRSoftware.InnoSetup -e`).
+2. `.\.venv\Scripts\python.exe scripts\build_installer.py` gera `dist\installer\AceClip_Setup.exe` e mostra o tamanho e o SHA-256 (~4 min, 116 MB). Precisa do Inno Setup 6 (`winget install --id JRSoftware.InnoSetup -e`).
 
 A versão vem de `app/__init__.py`; o `.iss` não compila sem ela.
 
@@ -18,7 +18,9 @@ A versão vem de `app/__init__.py`; o `.iss` não compila sem ela.
 O `AppId` do `installer/aceclip.iss` **nunca muda**: é por ele que o Windows atualiza e desinstala.
 
 ## Testar
-`$env:ACECLIP_TEST_INSTALLER = "1"` e `pytest tests/integration/test_installer_real.py` (~30 s): instala numa pasta temporária, abre um projeto pelo comando do dois cliques, atualiza e desinstala. É pulado se o AceClip já estiver instalado no PC.
+`$env:ACECLIP_TEST_INSTALLER = "1"` e `pytest tests/integration/test_installer_real.py` (~30 s): instala numa pasta temporária, abre um projeto pelo comando do dois cliques, atualiza e desinstala. É pulado se o AceClip já estiver instalado no PC (registro, pasta padrão ou atalho).
+
+Num PC com o AceClip instalado, a 1.1.0 foi testada com um instalador gêmeo: a mesma receita e os mesmos arquivos, com `AppId`, nome, atalho e extensão próprios. O roteiro incluiu atualizar da 1.0.0 com configurações e um projeto do formato 9.
 
 ## Pendente
 - Exportar e gerar legendas num PC confirmado sem placa NVIDIA (o teste da 8.4 funcionou, mas sem detalhes do PC: `TESTE_EM_OUTRO_PC.md`).

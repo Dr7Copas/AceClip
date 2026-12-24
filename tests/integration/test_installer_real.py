@@ -31,6 +31,10 @@ SETUP = ROOT / "dist" / "installer" / "AceClip_Setup.exe"
 BUILT = ROOT / "dist" / "AceClip"
 APP_ID = "{6CDE03B5-56C5-4B0F-A6C7-6D2AE4A80B62}"
 UNINSTALL_KEY = rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{APP_ID}_is1"
+DEFAULT_FOLDERS = [
+    Path(os.environ.get("LOCALAPPDATA", "C:/")) / "Programs" / "AceClip",
+    Path(os.environ.get("PROGRAMFILES", "C:/")) / "AceClip",
+]
 SILENT = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
 
 
@@ -61,10 +65,15 @@ def wait_for(condition, seconds: float = 60) -> bool:
 
 def test_install_open_upgrade_and_uninstall(tmp_path, isolated_logging):
     assert SETUP.is_file(), "gere com scripts\\build_installer.py"
-    if registry(UNINSTALL_KEY, "UninstallString") or registry(r"Software\Classes\.aceclip"):
+    shortcut = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/AceClip.lnk"
+    registered = registry(UNINSTALL_KEY, "UninstallString") or registry(
+        r"Software\Classes\.aceclip"
+    )
+    # um aplicativo empacotado (MSIX) que rode o teste lê uma cópia do registro, sem a instalação
+    # verdadeira: os arquivos também contam
+    if registered or shortcut.exists() or any(path.exists() for path in DEFAULT_FOLDERS):
         pytest.skip("o AceClip já está instalado neste PC")
     target = tmp_path / "Meus Programas" / "AceClip"
-    shortcut = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/AceClip.lnk"
     install = [str(SETUP), *SILENT, "/CURRENTUSER", f"/DIR={target}"]
     uninstaller = target / "unins000.exe"
     process = None

@@ -1,6 +1,6 @@
 # Expansão de efeitos e automações: auditoria, pesquisa e plano
 
-> **O resultado está em `RELATORIO_1.1.md`.** As seções 1 e 2 são a auditoria de antes do trabalho, atualizada em parte. Abertas: 9.8 (instalador) e 9.18 (`.prfpset`).
+> **O resultado está em `RELATORIO_1.1.md`.** As seções 1 e 2 são a auditoria de antes do trabalho, atualizada em parte. Aberta: 9.18 (`.prfpset`).
 
 Feito em 2026-12-22, a partir do pedido do usuário. **Nada daqui está pronto por constar neste documento:** é o levantamento (Etapas 1 e 2 do pedido) e o plano. Nenhum recurso externo foi baixado.
 
@@ -80,7 +80,7 @@ Regras de todas as etapas: botão ou opção escolhida pelo usuário, nunca auto
 | 9.5 ✅ | **Abaixar a música na fala** e nivelar a voz | Níveis medidos no arquivo exportado |
 | 9.6 ✅ | **Zoom automático e tremida** nos cortes ou falas fortes, com intensidade | Quadros exportados comparados |
 | 9.7 ✅ | **Sons nos cortes** (regras e volume escolhidos) e mais sons gerados | Posição do som no arquivo exportado |
-| 9.8 | Instalador **1.1.0** com o Bloco A | Testes do executável e do instalador |
+| 9.8 ✅ | Instalador **1.1.0** com o Bloco A | Testes do executável e do instalador |
 
 ### Bloco B — Preview e formato novo (uma só versão nova do projeto)
 | Etapa | Entrega |
